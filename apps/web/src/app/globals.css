@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+/* Design tokens: calm, text-first, high-contrast (WCAG 2.1 AA). */
+@theme {
+  --color-brand-50: #eef6ff;
+  --color-brand-100: #d9eaff;
+  --color-brand-600: #1f5fbf;
+  --color-brand-700: #184c99;
+  --color-ink: #1b2430;
+  --color-muted: #5b6573;
+  --color-line: #e3e7ec;
+  --color-canvas: #f7f8fa;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+
+html { color: var(--color-ink); background: var(--color-canvas); }
+:focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }

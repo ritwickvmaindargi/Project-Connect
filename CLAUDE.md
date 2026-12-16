@@ -1,0 +1,33 @@
+# Connect (working title): professional network and hiring platform
+
+Requirements: `docs/BRD.md` (source of truth). Decisions and guesses: `docs/DECISIONS.md`. API contract: `docs/openapi.json`.
+Current scope: Phase 0 (foundation) and Phase 1 (trust and hiring). Do not build items the BRD marks out of scope.
+
+## Layout
+- `packages/shared` – enums, limits, zod request schemas, `publishProblems` (job publish rules), display labels. Single file on purpose.
+- `apps/api` – Fastify API. `src/modules/*` = routes per area; `src/lib/*` = auth, notify, profile privacy, company roles, audit; `src/sweeps.ts` = time-based transitions; `src/db/migrations/*.sql` = schema.
+- `apps/web` – Next.js App Router, client components calling `/api/*` (rewritten to the API). UI kit in `src/components/ui.tsx`.
+
+## Commands
+```
+docker compose up -d            # Postgres + Redis (or use local services)
+cp apps/api/.env.example apps/api/.env
+pnpm install
+pnpm db:migrate && pnpm db:seed -- --demo
+pnpm dev:api    # http://localhost:4000, docs at /docs
+pnpm dev:worker # sweeps: expiry, reminders, auto-close
+pnpm dev:web    # http://localhost:3000
+pnpm --filter @connect/api test   # needs a connect_test database (TEST_DATABASE_URL)
+pnpm typecheck
+pnpm openapi    # regenerate docs/openapi.json after API changes
+```
+
+## Conventions
+- Validate every request with a schema from `packages/shared` via `parse()`; pass the same schema to `doc()` for OpenAPI.
+- Authorise in the handler: `requireUser` / `requireVerified` / `requirePlatform`, and `requireCompanyRole(db, user, companyId, min)` for company actions. `requireVerifiedCompany` for approve/publish (COM-03).
+- Any change to an employment entry goes through `updateEntry()` so it lands in the audit log (VER-07). Admin actions call `audit()`.
+- Notify through `notify()` (respects per-event preferences); never insert notifications directly.
+- Time-based rules live in `sweeps.ts` and take `now` so tests can move the clock.
+- Writes that touch several tables run in `db.begin()`.
+- Tests hit a real Postgres (`apps/api/test`). Each BRD acceptance criterion has a test; keep it that way.
+- SQL `date` columns are returned as `YYYY-MM-DD` strings.

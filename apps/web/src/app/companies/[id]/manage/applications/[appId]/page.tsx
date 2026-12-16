@@ -1,0 +1,63 @@
+"use client";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { api, fmtDate } from "@/lib/api";
+import { useAction, useApi } from "@/lib/hooks";
+import { Alert, Badge, Button, Card, ErrorText, Loading, PageHeader } from "@/components/ui";
+import { AppStatus, EntryStatus, label } from "@/components/status";
+
+const NEXT: Record<string, string[]> = {
+  applied: ["shortlisted", "interview", "hired", "rejected"], viewed: ["shortlisted", "interview", "hired", "rejected"],
+  shortlisted: ["interview", "hired", "rejected"], interview: ["hired", "rejected"],
+};
+
+export default function Applicant() {
+  const { id, appId } = useParams<{ id: string; appId: string }>();
+  const { data: a, error, reload } = useApi<any>(`/applications/${appId}`); // opening marks it Viewed (APP-06)
+  const { busy, error: actErr, run } = useAction();
+  if (error) return <Alert tone="bad">{error.message}</Alert>;
+  if (!a) return <Loading />;
+  const p = a.profileSnapshot;
+  return (
+    <div className="space-y-6">
+      <PageHeader title={p.name} subtitle={<>Applied {fmtDate(a.submittedAt)} for <Link href={`/companies/${id}/manage/jobs/${a.job.id}`} className="underline">{a.job.title}</Link> · expires {fmtDate(a.expiresAt)}</>}
+        actions={<AppStatus status={a.status} />} />
+      <Card title="Move this application">
+        <div className="flex flex-wrap gap-2">
+          {(NEXT[a.status] ?? []).map((s) => (
+            <Button key={s} size="sm" variant={s === "rejected" ? "danger" : "secondary"} busy={busy} onClick={() => run(async () => { await api(`/applications/${appId}/status`, { body: { status: s } }); reload(); })}>
+              {label("applicationStatus", s)}
+            </Button>
+          ))}
+          {!NEXT[a.status] && <p className="text-sm text-muted">This application is closed.</p>}
+        </div>
+        <p className="mt-2 text-xs text-muted">Shortlisted and Interview restart the 30-day expiry. The applicant sees every change with its date.</p>
+        <ErrorText error={actErr} />
+      </Card>
+      {a.note && <Card title="Note from the applicant"><p className="whitespace-pre-line text-sm">{a.note}</p></Card>}
+      <Card title="Profile at the time of applying">
+        <p className="text-sm">{p.headline}</p>
+        <p className="text-sm text-muted">{[p.primaryRole?.name, p.location?.name].filter(Boolean).join(" · ")} {p.isFresher && <Badge tone="info">Fresher</Badge>}</p>
+        {p.contact && <p className="mt-2 text-sm">Contact: <a className="underline" href={`mailto:${p.contact.email}`}>{p.contact.email}</a>{p.contact.phone && ` · ${p.contact.phone}`}</p>}
+        {p.summary && <p className="mt-3 whitespace-pre-line text-sm">{p.summary}</p>}
+        {p.skills?.length > 0 && <div className="mt-3 flex flex-wrap gap-1">{p.skills.map((s: any) => <Badge key={s.id}>{s.name}</Badge>)}</div>}
+        <h3 className="mt-4 text-sm font-semibold">Experience</h3>
+        <ul className="divide-y divide-line">
+          {p.experience.map((e: any) => (
+            <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span>{e.title} · {e.company.name} · {fmtDate(e.startDate)} – {e.isCurrent ? "Present" : fmtDate(e.endDate)}</span>
+              <EntryStatus status={e.status} exitStatus={e.exitStatus} />
+            </li>
+          ))}
+        </ul>
+        <h3 className="mt-4 text-sm font-semibold">Education and certifications (self-declared)</h3>
+        {p.education.map((x: any) => <p key={x.id} className="text-sm">{x.degree}{x.field && `, ${x.field}`} · {x.institution} · {x.startYear}–{x.endYear ?? "present"}</p>)}
+        {p.certifications.map((x: any) => <p key={x.id} className="text-sm">{x.name} · {x.issuer} · {fmtDate(x.issuedOn)}</p>)}
+        <p className="mt-4 text-sm"><Link href={`/people/${a.userId}`} className="underline">Current public profile</Link></p>
+      </Card>
+      <Card title="Timeline">
+        <ol className="space-y-1 text-sm">{a.timeline.map((t: any, i: number) => <li key={i}>{label("applicationStatus", t.status)} · {fmtDate(t.at)}</li>)}</ol>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,75 @@
+"use client";
+import Link from "next/link";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { EMPLOYMENT_TYPES, WORK_MODES } from "@connect/shared";
+import { api, fmtDate, qs, salaryText } from "@/lib/api";
+import { useTaxonomy } from "@/lib/taxonomy";
+import { Alert, Badge, Button, Card, Empty, Loading, PageHeader, Select, TextInput, VerifiedBadge } from "@/components/ui";
+import { label } from "@/components/status";
+
+function JobsInner() {
+  const sp = useSearchParams();
+  const router = useRouter();
+  const tax = useTaxonomy();
+  const init = Object.fromEntries(sp.entries());
+  const [f, setF] = useState<Record<string, string>>({ sort: "newest", ...init });
+  const [res, setRes] = useState<any>(null);
+  const ready = !!(init.locationId && init.roleId);
+  useEffect(() => {
+    if (!ready) return setRes(null);
+    api(`/jobs?${sp.toString()}`).then(setRes);
+  }, [sp, ready]);
+  if (!tax) return <Loading />;
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  const search = (page = 1) => router.push(`/jobs?${qs({ ...f, page: page > 1 ? page : undefined })}`);
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Jobs" subtitle="Every job shows its salary range and visa terms." />
+      <Card>
+        <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); search(); }}>
+          <Select label="Location *" value={f.locationId ?? ""} onChange={set("locationId")} placeholder="Choose…" options={tax.locations.map((l) => ({ value: l.id, label: l.name }))} />
+          <Select label="Role *" value={f.roleId ?? ""} onChange={set("roleId")} placeholder="Choose…" options={tax.roles.map((r) => ({ value: r.id, label: r.name }))} />
+          <Select label="Work mode" value={f.workMode ?? ""} onChange={set("workMode")} placeholder="Any" options={WORK_MODES.map((m) => ({ value: m, label: label("workMode", m) }))} />
+          <Select label="Employment type" value={f.employmentType ?? ""} onChange={set("employmentType")} placeholder="Any" options={EMPLOYMENT_TYPES.map((m) => ({ value: m, label: label("employmentType", m) }))} />
+          <TextInput label="Your experience (years)" type="number" min={0} value={f.experience ?? ""} onChange={set("experience")} />
+          <TextInput label="Minimum salary (per year, INR)" type="number" value={f.minSalary ?? ""} onChange={set("minSalary")} />
+          <Select label="Visa sponsorship" value={f.visaSponsorship ?? ""} onChange={set("visaSponsorship")} placeholder="Any" options={[{ value: "true", label: "Offered" }, { value: "false", label: "Not offered" }]} />
+          <Select label="Hires foreign nationals" value={f.hiringForeigners ?? ""} onChange={set("hiringForeigners")} placeholder="Any" options={[{ value: "true", label: "Yes" }, { value: "false", label: "No" }]} />
+          <Select label="Posted" value={f.postedWithinDays ?? ""} onChange={set("postedWithinDays")} placeholder="Any time" options={[{ value: "1", label: "Last 24 hours" }, { value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }]} />
+          <TextInput label="Keywords" value={f.q ?? ""} onChange={set("q")} placeholder="Title, company…" />
+          <Select label="Sort" value={f.sort ?? "newest"} onChange={set("sort")} options={[{ value: "newest", label: "Newest" }, { value: "salary", label: "Highest salary" }]} />
+          <div className="flex items-end"><Button type="submit" disabled={!f.locationId || !f.roleId}>Search</Button></div>
+        </form>
+      </Card>
+      {!ready ? <Alert>Choose a location and a role to see jobs.</Alert> : !res ? <Loading /> : (
+        <div className="space-y-3">
+          <p className="text-sm text-muted">{res.total} open job{res.total === 1 ? "" : "s"}</p>
+          {res.items.map((j: any) => (
+            <Card key={j.id}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <Link href={`/jobs/${j.id}`} className="text-lg font-medium hover:underline">{j.title}</Link>
+                  <div className="flex items-center gap-2 text-sm"><Link href={`/companies/${j.company.id}`} className="underline">{j.company.name}</Link> <VerifiedBadge verified={j.company.verified} />{j.hiringType === "on_behalf_of_client" && <Badge>Agency, for a client</Badge>}</div>
+                </div>
+                <div className="text-right text-sm font-medium">{salaryText(j.salary)}</div>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                <Badge>{j.locations.map((l: any) => l.name).join(", ")}</Badge><Badge>{label("workMode", j.workMode)}</Badge><Badge>{j.experience.min}–{j.experience.max} yrs</Badge>
+                <Badge tone={j.visaSponsorship ? "good" : "neutral"}>Visa sponsorship: {j.visaSponsorship ? "Yes" : "No"}</Badge>
+                <Badge tone={j.hiringForeigners ? "good" : "neutral"}>Foreign nationals: {j.hiringForeigners ? "Yes" : "No"}</Badge>
+                <span className="text-muted">Posted {fmtDate(j.publishedAt)}</span>
+              </div>
+            </Card>
+          ))}
+          {!res.items.length && <Empty>No open jobs match. Try fewer filters.</Empty>}
+          <div className="flex gap-2">
+            {res.page > 1 && <Button variant="secondary" onClick={() => search(res.page - 1)}>Previous</Button>}
+            {res.page * res.pageSize < res.total && <Button variant="secondary" onClick={() => search(res.page + 1)}>Next</Button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+export default function Page() { return <Suspense><JobsInner /></Suspense>; }
