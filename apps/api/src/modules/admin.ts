@@ -1,0 +1,214 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { AgencyReviewSchema, ReportResolveSchema, ReportSchema, SuspendSchema, TaxonomyItemSchema, TaxonomyKinds } from "@connect/shared";
+import type { Db } from "../db/index.js";
+import { audit } from "../lib/audit.js";
+import { requirePlatform, requireVerified } from "../lib/auth.js";
+import { badRequest, notFound } from "../lib/errors.js";
+import { companyStaff, notify } from "../lib/notify.js";
+import { doc, params, parse } from "../lib/validate.js";
+
+const KindParam = z.object({ kind: z.enum(TaxonomyKinds) });
+const KindIdParam = z.object({ kind: z.enum(TaxonomyKinds), id: z.coerce.number().int().positive() });
+
+async function suspendUser(db: Db, actorId: string, userId: string, suspended: boolean, reason: string) {
+  const [u] = await db`SELECT status FROM users WHERE id = ${userId}`;
+  if (!u || u.status === "deleted") throw notFound("User");
+  await db`UPDATE users SET status = ${suspended ? "suspended" : "active"}, suspended_reason = ${suspended ? reason : null} WHERE id = ${userId}`;
+  if (suspended) await db`UPDATE sessions SET revoked_at = now() WHERE user_id = ${userId} AND revoked_at IS NULL`;
+  await audit(db, actorId, suspended ? "admin.suspend_user" : "admin.restore_user", "user", userId, { status: u.status }, { status: suspended ? "suspended" : "active", reason });
+}
+async function suspendCompany(db: Db, actorId: string, companyId: string, suspended: boolean, reason: string) {
+  const [c] = await db`SELECT status, name FROM companies WHERE id = ${companyId}`;
+  if (!c) throw notFound("Company");
+  await db`UPDATE companies SET status = ${suspended ? "suspended" : "active"}, suspended_reason = ${suspended ? reason : null} WHERE id = ${companyId}`;
+  await audit(db, actorId, suspended ? "admin.suspend_company" : "admin.restore_company", "company", companyId, { status: c.status }, { status: suspended ? "suspended" : "active", reason });
+  await notify(db, await companyStaff(db, companyId, "admin"), "moderation_outcome", {
+    text: suspended ? `${c.name} has been suspended: ${reason}` : `${c.name} has been restored.`, link: `/companies/${companyId}`,
+  });
+}
+
+export default async function adminRoutes(app: FastifyInstance) {
+  const db = app.db;
+
+  // ---- Taxonomy (Phase 0 lists; ADM-02) -------------------------------------------------------
+  app.get("/taxonomy", { schema: doc({ tags: ["taxonomy"], summary: "Roles, skills, topics and locations", auth: false }) }, async (req) => {
+    const all = (req.query as any)?.all === "true" && req.user?.platformRole === "admin";
+    const f = all ? db`` : db`WHERE active`;
+    return {
+      roles: await db`SELECT id, name, industry, active FROM roles ${f} ORDER BY industry, name`,
+      skills: await db`SELECT id, name, industry, active FROM skills ${f} ORDER BY name`,
+      topics: await db`SELECT id, name, industry, active FROM topics ${f} ORDER BY name`,
+      locations: await db`SELECT id, name, state, country, active FROM locations ${f} ORDER BY name`,
+    };
+  });
+  app.post("/admin/taxonomy/:kind", { schema: doc({ tags: ["admin"], summary: "Add a list item", body: TaxonomyItemSchema }) }, async (req, reply) => {
+    const u = requirePlatform(req, "admin");
+    const { kind } = parse(KindParam, req.params);
+    const b = parse(TaxonomyItemSchema, req.body);
+    if (kind === "roles" && !b.industry) throw badRequest("Roles need an industry");
+    const row = kind === "locations"
+      ? { name: b.name, state: b.state ?? null, country: b.country ?? "IN", active: b.active }
+      : { name: b.name, industry: b.industry ?? null, active: b.active };
+    try {
+      const [r] = await db`INSERT INTO ${db(kind)} ${db(row)} RETURNING id`;
+      await audit(db, u.id, "taxonomy.add", kind, String(r.id), null, row);
+      reply.code(201);
+      return { id: r.id };
+    } catch (e: any) {
+      if (e?.code === "23505") throw badRequest("That item already exists");
+      throw e;
+    }
+  });
+  app.patch("/admin/taxonomy/:kind/:id", { schema: doc({ tags: ["admin"], summary: "Rename or deactivate a list item", body: TaxonomyItemSchema.partial() }) }, async (req) => {
+    const u = requirePlatform(req, "admin");
+    const { kind, id } = parse(KindIdParam, req.params);
+    const b = parse(TaxonomyItemSchema.partial(), req.body);
+    const fields: Record<string, unknown> = {};
+    if (b.name !== undefined) fields.name = b.name;
+    if (b.active !== undefined) fields.active = b.active;
+    if (kind !== "locations" && b.industry !== undefined) fields.industry = b.industry;
+    if (kind === "locations" && b.state !== undefined) fields.state = b.state;
+    if (!Object.keys(fields).length) return { ok: true };
+    const [before] = await db`SELECT * FROM ${db(kind)} WHERE id = ${id}`;
+    if (!before) throw notFound("Item");
+    await db`UPDATE ${db(kind)} SET ${db(fields as any)} WHERE id = ${id}`;
+    await audit(db, u.id, "taxonomy.update", kind, String(id), before, fields);
+    return { ok: true };
+  });
+
+  // ---- Reports (MOD-01, MOD-03) -------------------------------------------------------------
+  app.post("/reports", { schema: doc({ tags: ["moderation"], summary: "Report a profile, company, job, post or comment", body: ReportSchema }), config: { rateLimit: { max: 20, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const u = requireVerified(req);
+    const b = parse(ReportSchema, req.body);
+    const exists =
+      b.targetType === "user" ? await db`SELECT 1 FROM users WHERE id = ${b.targetId}`
+      : b.targetType === "company" ? await db`SELECT 1 FROM companies WHERE id = ${b.targetId}`
+      : b.targetType === "job" ? await db`SELECT 1 FROM jobs WHERE id = ${b.targetId}`
+      : [1]; // posts and comments arrive in Phase 2
+    if (!exists.length) throw notFound("Reported item");
+    const [r] = await db`INSERT INTO reports (reporter_id, target_type, target_id, kind, reason, details)
+      VALUES (${u.id}, ${b.targetType}, ${b.targetId}, ${b.kind}, ${b.reason}, ${b.details ?? null}) RETURNING id`;
+    reply.code(201);
+    return { id: r.id };
+  });
+
+  app.get("/admin/reports", { schema: doc({ tags: ["admin"], summary: "Moderation queue, oldest first (48-hour target)" }) }, async (req) => {
+    requirePlatform(req, "moderator");
+    const q = parse(z.object({ status: z.enum(["open", "actioned", "dismissed"]).default("open"), kind: z.enum(["report", "impersonation"]).optional() }), req.query);
+    const rows = await db`
+      SELECT r.*, rp.name AS reporter_name,
+        CASE r.target_type WHEN 'user' THEN (SELECT name FROM employee_profiles WHERE user_id = r.target_id)
+                           WHEN 'company' THEN (SELECT name FROM companies WHERE id = r.target_id)
+                           WHEN 'job' THEN (SELECT title FROM jobs WHERE id = r.target_id) END AS target_name,
+        extract(epoch FROM now() - r.created_at)/3600 AS age_hours
+      FROM reports r JOIN employee_profiles rp ON rp.user_id = r.reporter_id
+      WHERE r.status = ${q.status} ${q.kind ? db`AND r.kind = ${q.kind}` : db``}
+      ORDER BY r.created_at ASC LIMIT 200`;
+    return rows.map((r) => ({
+      id: r.id, targetType: r.target_type, targetId: r.target_id, targetName: r.target_name, kind: r.kind, reason: r.reason, details: r.details,
+      status: r.status, reporter: { id: r.reporter_id, name: r.reporter_name }, createdAt: r.created_at, ageHours: Math.round(Number(r.age_hours)),
+      overdue: Number(r.age_hours) > 48, resolutionNote: r.resolution_note,
+    }));
+  });
+
+  app.post("/admin/reports/:id/resolve", { schema: doc({ tags: ["admin"], summary: "Resolve a report, optionally suspending the target", body: ReportResolveSchema }) }, async (req) => {
+    const u = requirePlatform(req, "moderator");
+    const id = params(req.params);
+    const b = parse(ReportResolveSchema, req.body);
+    const [r] = await db`SELECT * FROM reports WHERE id = ${id}`;
+    if (!r) throw notFound("Report");
+    if (r.status !== "open") throw badRequest("This report is already resolved");
+    await db.begin(async (tx) => {
+      if (b.outcome === "actioned" && b.suspendTarget) {
+        const reason = b.note || `Report: ${r.reason}`;
+        if (r.target_type === "user") await suspendUser(tx, u.id, r.target_id, true, reason);
+        else if (r.target_type === "company") await suspendCompany(tx, u.id, r.target_id, true, reason);
+        else if (r.target_type === "job") {
+          await tx`UPDATE jobs SET status = 'deleted', deleted_at = now() WHERE id = ${r.target_id}`;
+          await audit(tx, u.id, "admin.remove_job", "job", r.target_id, null, { reason });
+        }
+      }
+      await tx`UPDATE reports SET status = ${b.outcome}, resolved_by = ${u.id}, resolved_at = now(), resolution_note = ${b.note ?? null} WHERE id = ${id}`;
+      await audit(tx, u.id, "report.resolve", "report", id, { status: "open" }, { status: b.outcome, suspendTarget: b.suspendTarget });
+      await notify(tx, [r.reporter_id], "moderation_outcome", {
+        text: b.outcome === "actioned" ? "Thanks for your report. We have taken action." : "Thanks for your report. We reviewed it and found no violation.",
+      });
+    });
+    return { ok: true };
+  });
+
+  // ---- Agency review (COM-02, A3) -----------------------------------------------------------
+  app.get("/admin/agencies", { schema: doc({ tags: ["admin"], summary: "Staffing agencies waiting for manual review" }) }, async (req) => {
+    requirePlatform(req, "moderator");
+    return db`SELECT c.id, c.name, c.domain, c.website, c.size_band AS "sizeBand", c.about, c.domain_verified_at AS "domainVerifiedAt", c.created_at AS "createdAt",
+                     p.name AS "ownerName"
+              FROM companies c JOIN employee_profiles p ON p.user_id = c.created_by
+              WHERE c.verification_status = 'under_review' ORDER BY c.domain_verified_at`;
+  });
+  app.post("/admin/companies/:id/review", { schema: doc({ tags: ["admin"], summary: "Approve or reject an agency", body: AgencyReviewSchema }) }, async (req) => {
+    const u = requirePlatform(req, "moderator");
+    const id = params(req.params);
+    const b = parse(AgencyReviewSchema, req.body);
+    const [c] = await db`SELECT * FROM companies WHERE id = ${id}`;
+    if (!c) throw notFound("Company");
+    if (c.verification_status !== "under_review") throw badRequest("This company is not waiting for review");
+    const status = b.approve ? "verified" : "rejected";
+    await db.begin(async (tx) => {
+      await tx`UPDATE companies SET verification_status = ${status}, verified_at = ${b.approve ? new Date() : null}, review_note = ${b.note ?? null} WHERE id = ${id}`;
+      await audit(tx, u.id, "admin.agency_review", "company", id, { verificationStatus: "under_review" }, { verificationStatus: status, note: b.note });
+      await notify(tx, await companyStaff(tx, id, "admin"), b.approve ? "company_verified" : "moderation_outcome", {
+        text: b.approve ? `${c.name} is now verified.` : `${c.name} was not approved as an agency${b.note ? `: ${b.note}` : "."}`, link: `/companies/${id}`,
+      });
+    });
+    return { ok: true };
+  });
+
+  // ---- Suspensions and lookups (ADM-03) -----------------------------------------------------
+  app.post("/admin/users/:id/suspend", { schema: doc({ tags: ["admin"], summary: "Suspend or restore a user", body: SuspendSchema }) }, async (req) => {
+    const u = requirePlatform(req, "moderator");
+    const id = params(req.params);
+    if (id === u.id) throw badRequest("You cannot suspend yourself");
+    const b = parse(SuspendSchema, req.body);
+    await db.begin((tx) => suspendUser(tx, u.id, id, b.suspended, b.reason));
+    return { ok: true };
+  });
+  app.post("/admin/companies/:id/suspend", { schema: doc({ tags: ["admin"], summary: "Suspend or restore a company", body: SuspendSchema }) }, async (req) => {
+    const u = requirePlatform(req, "moderator");
+    const b = parse(SuspendSchema, req.body);
+    await db.begin((tx) => suspendCompany(tx, u.id, params(req.params), b.suspended, b.reason));
+    return { ok: true };
+  });
+  app.get("/admin/users", { schema: doc({ tags: ["admin"], summary: "Find users by name or email" }) }, async (req) => {
+    requirePlatform(req, "moderator");
+    const q = parse(z.object({ q: z.string().trim().max(100).default("") }), req.query);
+    return db`SELECT u.id, u.email, u.status, u.platform_role AS "platformRole", u.created_at AS "createdAt", p.name FROM users u JOIN employee_profiles p ON p.user_id = u.id
+              WHERE u.email ILIKE ${"%" + q.q + "%"} OR p.name ILIKE ${"%" + q.q + "%"} ORDER BY u.created_at DESC LIMIT 50`;
+  });
+  app.get("/admin/companies", { schema: doc({ tags: ["admin"], summary: "Find companies" }) }, async (req) => {
+    requirePlatform(req, "moderator");
+    const q = parse(z.object({ q: z.string().trim().max(100).default("") }), req.query);
+    return db`SELECT id, name, domain, type, verification_status AS "verificationStatus", status, created_at AS "createdAt" FROM companies
+              WHERE name ILIKE ${"%" + q.q + "%"} OR domain ILIKE ${"%" + q.q + "%"} ORDER BY created_at DESC LIMIT 50`;
+  });
+  app.put("/admin/users/:id/platform-role", { schema: doc({ tags: ["admin"], summary: "Make someone a Moderator or Platform Admin", body: z.object({ role: z.enum(["user", "moderator", "admin"]) }) }) }, async (req) => {
+    const u = requirePlatform(req, "admin");
+    const id = params(req.params);
+    const b = parse(z.object({ role: z.enum(["user", "moderator", "admin"]) }), req.body);
+    if (id === u.id) throw badRequest("You cannot change your own platform role");
+    const [before] = await db`SELECT platform_role FROM users WHERE id = ${id}`;
+    if (!before) throw notFound("User");
+    await db`UPDATE users SET platform_role = ${b.role} WHERE id = ${id}`;
+    await audit(db, u.id, "admin.platform_role", "user", id, { role: before.platform_role }, { role: b.role });
+    return { ok: true };
+  });
+  app.get("/admin/audit", { schema: doc({ tags: ["admin"], summary: "Audit log (ADM-03)" }) }, async (req) => {
+    requirePlatform(req, "admin");
+    const q = parse(z.object({ targetType: z.string().max(40).optional(), targetId: z.string().max(80).optional(), adminOnly: z.enum(["true", "false"]).optional() }), req.query);
+    return db`SELECT a.id, a.actor_id AS "actorId", p.name AS "actorName", a.action, a.target_type AS "targetType", a.target_id AS "targetId", a.before, a.after, a.at
+              FROM audit_log a LEFT JOIN employee_profiles p ON p.user_id = a.actor_id
+              WHERE true ${q.targetType ? db`AND a.target_type = ${q.targetType}` : db``} ${q.targetId ? db`AND a.target_id = ${q.targetId}` : db``}
+              ${q.adminOnly === "true" ? db`AND (a.action LIKE 'admin.%' OR a.action LIKE 'report.%' OR a.action LIKE 'taxonomy.%')` : db``}
+              ORDER BY a.at DESC LIMIT 200`;
+  });
+}

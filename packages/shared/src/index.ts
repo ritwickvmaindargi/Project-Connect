@@ -1,0 +1,374 @@
+/**
+ * Shared enums, limits and request schemas used by the API (validation + OpenAPI)
+ * and by the web app (forms). Kept in a single file so it can be imported as
+ * TypeScript source from both NodeNext (api) and bundler (web) builds.
+ */
+import { z } from "zod";
+
+// ---------------------------------------------------------------------------
+// Enums (BRD s.5, s.7, s.8)
+// ---------------------------------------------------------------------------
+export const INDUSTRIES = ["it", "marketing"] as const;
+export const CAREER_STAGES = ["working", "fresher"] as const;
+export const PLATFORM_ROLES = ["user", "moderator", "admin"] as const;
+export const COMPANY_TYPES = ["company", "agency"] as const;
+export const SIZE_BANDS = ["1-10", "11-50", "51-200", "201-1000", "1001-5000", "5000+"] as const;
+export const COMPANY_ROLES = ["owner", "admin", "recruiter", "content_editor"] as const;
+export const COMPANY_VERIFICATION = ["unverified", "under_review", "verified", "rejected"] as const;
+export const WORK_MODES = ["onsite", "hybrid", "remote"] as const;
+export const EMPLOYMENT_TYPES = ["full_time", "contract", "intern"] as const;
+export const ENTRY_STATUSES = ["pending", "verified", "not_verified", "rejected"] as const;
+export const EXIT_STATUSES = ["none", "requested", "verified", "not_verified", "rejected", "disputed"] as const;
+export const JOB_STATUSES = ["draft", "open", "finalized", "deleted", "auto_closed"] as const;
+export const HIRING_TYPES = ["direct", "on_behalf_of_client"] as const;
+export const PAY_PERIODS = ["year", "month", "hour"] as const;
+export const APPLICATION_STATUSES = [
+  "applied",
+  "viewed",
+  "shortlisted",
+  "interview",
+  "hired",
+  "rejected",
+  "withdrawn",
+  "expired",
+  "position_finalized",
+  "job_removed",
+] as const;
+export const ACTIVE_APPLICATION_STATUSES = ["applied", "viewed", "shortlisted", "interview"] as const;
+export const REPORT_TARGETS = ["user", "company", "job", "post", "comment"] as const;
+export const REPORT_KINDS = ["report", "impersonation"] as const;
+export const REPORT_STATUSES = ["open", "actioned", "dismissed"] as const;
+
+export type Industry = (typeof INDUSTRIES)[number];
+export type CompanyRole = (typeof COMPANY_ROLES)[number];
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export type JobStatus = (typeof JOB_STATUSES)[number];
+export type EntryStatus = (typeof ENTRY_STATUSES)[number];
+export type ExitStatus = (typeof EXIT_STATUSES)[number];
+
+/** Company role rank: a role includes the powers of every lower rank, except content_editor which is separate. */
+export const COMPANY_ROLE_RANK: Record<CompanyRole, number> = { owner: 3, admin: 2, recruiter: 1, content_editor: 0 };
+
+// ---------------------------------------------------------------------------
+// Notification events (NOT-02). Posts/comments/tags arrive in Phase 2/3.
+// ---------------------------------------------------------------------------
+export const NOTIFICATION_TYPES = [
+  "new_follower",
+  "employment_approval_requested",
+  "employment_approved",
+  "employment_rejected",
+  "employment_corrected",
+  "employment_not_verified",
+  "employment_reminder",
+  "exit_requested",
+  "exit_approved",
+  "exit_rejected",
+  "exit_corrected",
+  "exit_recorded",
+  "application_received",
+  "application_status_changed",
+  "application_expiring",
+  "application_expired",
+  "job_finalized",
+  "job_deleted",
+  "company_role_granted",
+  "company_verified",
+  "moderation_outcome",
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+// ---------------------------------------------------------------------------
+// Limits and timings (configurable defaults, see docs/DECISIONS.md)
+// ---------------------------------------------------------------------------
+export const LIMITS = {
+  summaryMax: 1000,
+  skillsMax: 30,
+  applicationNoteMax: 500,
+  salaryMaxRatio: 2, // A4
+  applicationExpiryDays: 30, // APP-03
+  applicationWarnDay: 23, // APP-03
+  approvalTimeoutDays: 14, // VER-04
+  approvalReminderDay: 7, // VER-04
+  exitDisputeDays: 14, // VER-03
+  maxResubmits: 3, // VER-05
+  jobAutoCloseDays: 60, // A1 / JOB-09
+  minAge: 18, // A6
+} as const;
+
+// ---------------------------------------------------------------------------
+// Request schemas
+// ---------------------------------------------------------------------------
+const email = z.string().trim().toLowerCase().email().max(254);
+const password = z.string().min(10, "Use at least 10 characters").max(200);
+const id = z.string().uuid();
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
+
+export const SignupSchema = z.object({
+  email,
+  password,
+  name: z.string().trim().min(1).max(100),
+  careerStage: z.enum(CAREER_STAGES),
+  confirmAge18: z.literal(true, { error: "You must be 18 or over" }),
+  acceptTerms: z.literal(true, { error: "You must accept the terms and privacy policy" }),
+});
+export const LoginSchema = z.object({ email, password: z.string().min(1).max(200) });
+export const GoogleLoginSchema = z.object({
+  idToken: z.string().min(10),
+  careerStage: z.enum(CAREER_STAGES).optional(),
+  confirmAge18: z.boolean().optional(),
+  acceptTerms: z.boolean().optional(),
+});
+export const TokenSchema = z.object({ token: z.string().min(10).max(200) });
+export const ForgotPasswordSchema = z.object({ email });
+export const ResetPasswordSchema = z.object({ token: z.string().min(10).max(200), password });
+export const ChangePasswordSchema = z.object({ currentPassword: z.string().min(1), newPassword: password });
+
+export const ProfileUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  headline: z.string().trim().max(160).nullable().optional(),
+  locationId: z.number().int().positive().nullable().optional(),
+  industry: z.enum(INDUSTRIES).nullable().optional(),
+  primaryRoleId: z.number().int().positive().nullable().optional(),
+  skillIds: z.array(z.number().int().positive()).max(LIMITS.skillsMax).optional(),
+  summary: z.string().max(LIMITS.summaryMax).nullable().optional(),
+  careerStage: z.enum(CAREER_STAGES).optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+});
+export const OpenToWorkSchema = z.object({
+  openToWork: z.boolean(),
+  roleIds: z.array(z.number().int().positive()).max(10).default([]),
+  locationIds: z.array(z.number().int().positive()).max(10).default([]),
+});
+
+export const EducationSchema = z
+  .object({
+    institution: z.string().trim().min(1).max(200),
+    degree: z.string().trim().min(1).max(120),
+    field: z.string().trim().max(120).nullable().optional(),
+    startYear: z.number().int().min(1950).max(2100),
+    endYear: z.number().int().min(1950).max(2100).nullable().optional(),
+  })
+  .refine((v) => v.endYear == null || v.endYear >= v.startYear, { message: "End year is before start year", path: ["endYear"] });
+export const CertificationSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  issuer: z.string().trim().min(1).max(200),
+  issuedOn: isoDate,
+  expiresOn: isoDate.nullable().optional(),
+  credentialRef: z.string().trim().max(500).nullable().optional(),
+});
+
+export const CompanyCreateSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  type: z.enum(COMPANY_TYPES),
+  industry: z.enum(INDUSTRIES),
+  sizeBand: z.enum(SIZE_BANDS),
+  website: z.string().trim().url().max(300),
+  domain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(?!-)[a-z0-9-]+(\.[a-z0-9-]+)+$/, "Enter a domain like example.com"),
+  hqLocationId: z.number().int().positive().nullable().optional(),
+  about: z.string().max(5000).nullable().optional(),
+  // The creator's own employment entry at this company; it is verified when they verify the domain.
+  yourTitle: z.string().trim().min(1).max(160),
+  yourEmploymentType: z.enum(EMPLOYMENT_TYPES).default("full_time"),
+  yourStartDate: isoDate,
+});
+export const CompanyUpdateSchema = CompanyCreateSchema.omit({ domain: true, type: true, yourTitle: true, yourEmploymentType: true, yourStartDate: true }).partial();
+export const WorkEmailStartSchema = z.object({ workEmail: email });
+export const WorkEmailConfirmSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
+export const CompanyPolicySchema = z.object({
+  noticePeriodDays: z.number().int().min(0).max(365).nullable(),
+  buyoutAllowed: z.boolean().nullable(),
+  workMode: z.enum(WORK_MODES).nullable(),
+  probationMonths: z.number().int().min(0).max(24).nullable(),
+  relocationSupport: z.boolean().nullable(),
+  defaultVisaSponsorship: z.boolean().nullable(),
+  defaultHiringForeigners: z.boolean().nullable(),
+});
+export const MemberRoleSchema = z.object({ userId: id, role: z.enum(COMPANY_ROLES) });
+export const TransferOwnershipSchema = z.object({ userId: id });
+
+export const EmploymentCreateSchema = z
+  .object({
+    companyId: id,
+    title: z.string().trim().min(1).max(160),
+    employmentType: z.enum(EMPLOYMENT_TYPES),
+    location: z.string().trim().max(160).nullable().optional(),
+    startDate: isoDate,
+    endDate: isoDate.nullable().optional(),
+    isCurrent: z.boolean(),
+  })
+  .refine((v) => v.isCurrent || v.endDate, { message: "Add an end date or mark as current", path: ["endDate"] })
+  .refine((v) => !v.endDate || v.endDate >= v.startDate, { message: "End date is before start date", path: ["endDate"] });
+export const EmploymentResubmitSchema = z.object({
+  title: z.string().trim().min(1).max(160),
+  employmentType: z.enum(EMPLOYMENT_TYPES),
+  location: z.string().trim().max(160).nullable().optional(),
+  startDate: isoDate,
+});
+export const EmploymentDecisionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("approve") }),
+  z.object({ action: z.literal("reject"), reason: z.string().trim().min(3).max(500) }),
+  z
+    .object({ action: z.literal("correct"), title: z.string().trim().min(1).max(160).optional(), startDate: isoDate.optional() })
+    .refine((v) => v.title || v.startDate, { message: "Propose a title or a start date" }),
+]);
+export const CorrectionResponseSchema = z.object({ accept: z.boolean() });
+export const ExitRequestSchema = z.object({ endDate: isoDate });
+export const ExitDecisionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("approve") }),
+  z.object({ action: z.literal("reject"), reason: z.string().trim().min(3).max(500) }),
+  z.object({ action: z.literal("correct"), endDate: isoDate }),
+]);
+export const ExitRecordSchema = z.object({ endDate: isoDate });
+export const ExitDisputeSchema = z.object({ reason: z.string().trim().min(3).max(500) });
+
+const jobBase = z.object({
+  title: z.string().trim().min(3).max(160),
+  roleId: z.number().int().positive(),
+  description: z.string().trim().min(30).max(20000),
+  locationIds: z.array(z.number().int().positive()).min(1).max(20),
+  workMode: z.enum(WORK_MODES),
+  employmentType: z.enum(EMPLOYMENT_TYPES),
+  expMin: z.number().int().min(0).max(50),
+  expMax: z.number().int().min(0).max(50),
+  skillIds: z.array(z.number().int().positive()).max(30).default([]),
+  openings: z.number().int().min(1).max(1000).default(1),
+  salaryMin: z.number().int().positive().nullable(),
+  salaryMax: z.number().int().positive().nullable(),
+  currency: z.string().trim().length(3).toUpperCase().default("INR"),
+  payPeriod: z.enum(PAY_PERIODS).default("year"),
+  visaSponsorship: z.boolean().nullable(),
+  hiringForeigners: z.boolean().nullable(),
+  relocationSupport: z.boolean().nullable(),
+  hiringType: z.enum(HIRING_TYPES).nullable().optional(),
+  clientName: z.string().trim().max(160).nullable().optional(),
+});
+/** Drafts may be incomplete; publishing runs `publishProblems` (JOB-02). */
+export const JobDraftSchema = jobBase.refine((v) => v.expMax >= v.expMin, { message: "Maximum experience is below minimum", path: ["expMax"] });
+export const JobUpdateSchema = jobBase.partial();
+export const JobFinalizeSchema = z.object({ hiredCount: z.number().int().min(0).max(1000).nullable().optional() });
+
+export interface JobPublishFields {
+  salaryMin: number | null;
+  salaryMax: number | null;
+  currency: string | null;
+  payPeriod: string | null;
+  visaSponsorship: boolean | null;
+  hiringForeigners: boolean | null;
+  hiringType?: string | null;
+  expMin?: number | null;
+  expMax?: number | null;
+}
+/** JOB-02 / COM-07: returns human-readable problems that block publishing. */
+export function publishProblems(j: JobPublishFields, opts: { isAgency: boolean; salaryMaxRatio?: number }): { field: string; message: string }[] {
+  const ratio = opts.salaryMaxRatio ?? LIMITS.salaryMaxRatio;
+  const p: { field: string; message: string }[] = [];
+  if (j.salaryMin == null) p.push({ field: "salaryMin", message: "Minimum salary is required" });
+  if (j.salaryMax == null) p.push({ field: "salaryMax", message: "Maximum salary is required" });
+  if (!j.currency) p.push({ field: "currency", message: "Currency is required" });
+  if (!j.payPeriod) p.push({ field: "payPeriod", message: "Pay period is required" });
+  if (j.salaryMin != null && j.salaryMax != null) {
+    if (j.salaryMin > j.salaryMax) p.push({ field: "salaryMax", message: "Minimum salary must not exceed maximum" });
+    else if (j.salaryMax > j.salaryMin * ratio)
+      p.push({ field: "salaryMax", message: `Maximum salary must not exceed ${ratio} times the minimum` });
+  }
+  if (j.visaSponsorship == null) p.push({ field: "visaSponsorship", message: "State whether visa sponsorship is offered" });
+  if (j.hiringForeigners == null) p.push({ field: "hiringForeigners", message: "State whether foreign nationals can be hired" });
+  if (opts.isAgency && !j.hiringType) p.push({ field: "hiringType", message: "Agencies must mark the job Direct or On behalf of a client" });
+  if (j.expMin != null && j.expMax != null && j.expMax < j.expMin) p.push({ field: "expMax", message: "Maximum experience is below minimum" });
+  return p;
+}
+
+export const ApplySchema = z.object({ note: z.string().trim().max(LIMITS.applicationNoteMax).nullable().optional() });
+export const ApplicationStatusChangeSchema = z.object({ status: z.enum(["viewed", "shortlisted", "interview", "hired", "rejected"]) });
+export const BulkRejectSchema = z.object({ applicationIds: z.array(id).min(1).max(200) });
+
+export const JobSearchSchema = z.object({
+  locationId: z.coerce.number().int().positive().optional(),
+  roleId: z.coerce.number().int().positive().optional(),
+  workMode: z.enum(WORK_MODES).optional(),
+  employmentType: z.enum(EMPLOYMENT_TYPES).optional(),
+  experience: z.coerce.number().int().min(0).max(50).optional(),
+  minSalary: z.coerce.number().int().positive().optional(),
+  visaSponsorship: z.enum(["true", "false"]).optional(),
+  hiringForeigners: z.enum(["true", "false"]).optional(),
+  postedWithinDays: z.coerce.number().int().min(1).max(365).optional(),
+  companyId: z.string().uuid().optional(),
+  q: z.string().trim().max(100).optional(),
+  sort: z.enum(["newest", "salary"]).default("newest"),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
+});
+export const DirectorySearchSchema = z.object({
+  q: z.string().trim().max(100).default(""),
+  type: z.enum(["people", "companies"]).default("people"),
+  roleId: z.coerce.number().int().positive().optional(),
+  skillId: z.coerce.number().int().positive().optional(),
+  companyId: z.string().uuid().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const FollowSchema = z.object({ targetType: z.enum(["user", "company"]), targetId: id });
+export const BlockSchema = z.object({ targetType: z.enum(["user", "company"]), targetId: id, kind: z.enum(["block", "mute"]) });
+
+export const NotificationPrefSchema = z.object({
+  prefs: z.array(z.object({ type: z.enum(NOTIFICATION_TYPES), inApp: z.boolean(), email: z.boolean(), push: z.boolean() })),
+});
+
+export const ReportSchema = z.object({
+  targetType: z.enum(REPORT_TARGETS),
+  targetId: id,
+  kind: z.enum(REPORT_KINDS).default("report"),
+  reason: z.enum(["harassment", "defamation", "discrimination", "spam", "fake", "impersonation", "other"]),
+  details: z.string().trim().max(2000).nullable().optional(),
+});
+export const ReportResolveSchema = z.object({
+  outcome: z.enum(["actioned", "dismissed"]),
+  note: z.string().trim().max(1000).nullable().optional(),
+  suspendTarget: z.boolean().default(false),
+});
+export const SuspendSchema = z.object({ suspended: z.boolean(), reason: z.string().trim().min(3).max(500) });
+export const AgencyReviewSchema = z.object({ approve: z.boolean(), note: z.string().trim().max(1000).nullable().optional() });
+export const TaxonomyKinds = ["roles", "skills", "topics", "locations"] as const;
+export const TaxonomyItemSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  industry: z.enum(INDUSTRIES).nullable().optional(),
+  state: z.string().trim().max(120).nullable().optional(),
+  country: z.string().trim().length(2).toUpperCase().optional(),
+  active: z.boolean().default(true),
+});
+
+// ---------------------------------------------------------------------------
+// Display labels
+// ---------------------------------------------------------------------------
+export const LABELS = {
+  entryStatus: { pending: "Pending company approval", verified: "Verified", not_verified: "Not verified by company", rejected: "Rejected" },
+  exitStatus: {
+    none: "",
+    requested: "Exit pending company approval",
+    verified: "Exit verified",
+    not_verified: "Ended, not verified by company",
+    rejected: "Exit rejected",
+    disputed: "Exit disputed",
+  },
+  applicationStatus: {
+    applied: "Applied",
+    viewed: "Viewed",
+    shortlisted: "Shortlisted",
+    interview: "Interview",
+    hired: "Hired",
+    rejected: "Rejected",
+    withdrawn: "Withdrawn",
+    expired: "Expired",
+    position_finalized: "Position finalized",
+    job_removed: "Job removed",
+  },
+  workMode: { onsite: "On-site", hybrid: "Hybrid", remote: "Remote" },
+  employmentType: { full_time: "Full-time", contract: "Contract", intern: "Intern" },
+  companyRole: { owner: "Owner", admin: "Admin", recruiter: "Recruiter", content_editor: "Content editor" },
+  jobStatus: { draft: "Draft", open: "Open", finalized: "Position finalized", deleted: "Deleted", auto_closed: "Closed" },
+} as const;

@@ -1,0 +1,179 @@
+import type { FastifyInstance } from "fastify";
+import { CertificationSchema, EducationSchema, OpenToWorkSchema, ProfileUpdateSchema } from "@connect/shared";
+import { requireUser } from "../lib/auth.js";
+import { audit } from "../lib/audit.js";
+import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { buildProfile, profileGaps } from "../lib/profile.js";
+import { doc, params, parse } from "../lib/validate.js";
+import { SESSION_COOKIE } from "../lib/auth.js";
+
+const tags = ["profile"];
+
+export default async function profileRoutes(app: FastifyInstance) {
+  const db = app.db;
+
+  app.get("/me", { schema: doc({ tags, summary: "Current account, profile and company memberships" }) }, async (req) => {
+    const u = requireUser(req);
+    const profile = await buildProfile(db, u.id, { viewerId: u.id, self: true });
+    const memberships = await db`
+      SELECT m.company_id, m.role, c.name, c.verification_status, c.type FROM company_members m JOIN companies c ON c.id = m.company_id
+      WHERE m.user_id = ${u.id} ORDER BY c.name`;
+    const [unread] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM notifications WHERE user_id = ${u.id} AND read_at IS NULL`;
+    return {
+      account: { id: u.id, email: u.email, emailVerified: u.emailVerified, platformRole: u.platformRole },
+      profile,
+      applyReadiness: await profileGaps(db, u.id),
+      memberships: memberships.map((m) => ({ companyId: m.company_id, role: m.role, name: m.name, verificationStatus: m.verification_status, type: m.type })),
+      unreadNotifications: unread.n,
+    };
+  });
+
+  app.patch("/me/profile", { schema: doc({ tags, summary: "Update profile fields (EMP-01)", body: ProfileUpdateSchema }) }, async (req) => {
+    const u = requireUser(req);
+    const b = parse(ProfileUpdateSchema, req.body);
+    if (b.primaryRoleId) {
+      const [r] = await db`SELECT 1 FROM roles WHERE id = ${b.primaryRoleId} AND active`;
+      if (!r) throw badRequest("Unknown role");
+    }
+    if (b.locationId) {
+      const [l] = await db`SELECT 1 FROM locations WHERE id = ${b.locationId} AND active`;
+      if (!l) throw badRequest("Unknown location");
+    }
+    await db.begin(async (tx) => {
+      const fields: Record<string, unknown> = {};
+      const map: Record<string, string> = {
+        name: "name", headline: "headline", locationId: "location_id", industry: "industry",
+        primaryRoleId: "primary_role_id", summary: "summary", careerStage: "career_stage", phone: "phone",
+      };
+      for (const [k, col] of Object.entries(map)) if ((b as any)[k] !== undefined) fields[col] = (b as any)[k];
+      if (Object.keys(fields).length) {
+        await tx`UPDATE employee_profiles SET ${tx(fields as any)}, updated_at = now() WHERE user_id = ${u.id}`;
+      }
+      if (b.skillIds) {
+        const ids = [...new Set(b.skillIds)];
+        const valid = await tx`SELECT id FROM skills WHERE id = ANY(${ids}) AND active`;
+        if (valid.length !== ids.length) throw badRequest("Unknown skill");
+        await tx`DELETE FROM profile_skills WHERE user_id = ${u.id}`;
+        if (ids.length) await tx`INSERT INTO profile_skills ${tx(ids.map((skill_id) => ({ user_id: u.id, skill_id })))}`;
+      }
+    });
+    return buildProfile(db, u.id, { viewerId: u.id, self: true });
+  });
+
+  app.put("/me/open-to-work", { schema: doc({ tags, summary: "Set Open to work and preferences (EMP-06)", body: OpenToWorkSchema }) }, async (req) => {
+    const u = requireUser(req);
+    const b = parse(OpenToWorkSchema, req.body);
+    await db`UPDATE employee_profiles SET open_to_work = ${b.openToWork}, otw_role_ids = ${b.roleIds}, otw_location_ids = ${b.locationIds}, updated_at = now() WHERE user_id = ${u.id}`;
+    return { ok: true };
+  });
+
+  // Education and certifications (EMP-03). "Share to feed" (EMP-04) arrives with posts in Phase 2.
+  app.post("/me/education", { schema: doc({ tags, summary: "Add an education entry (self-declared)", body: EducationSchema }) }, async (req, reply) => {
+    const u = requireUser(req);
+    const b = parse(EducationSchema, req.body);
+    const [row] = await db`INSERT INTO education (user_id, institution, degree, field, start_year, end_year)
+      VALUES (${u.id}, ${b.institution}, ${b.degree}, ${b.field ?? null}, ${b.startYear}, ${b.endYear ?? null}) RETURNING id`;
+    reply.code(201);
+    return { id: row.id };
+  });
+  app.put("/me/education/:id", { schema: doc({ tags, summary: "Edit an education entry", body: EducationSchema }) }, async (req) => {
+    const u = requireUser(req);
+    const id = params(req.params);
+    const b = parse(EducationSchema, req.body);
+    const r = await db`UPDATE education SET institution = ${b.institution}, degree = ${b.degree}, field = ${b.field ?? null}, start_year = ${b.startYear}, end_year = ${b.endYear ?? null}
+      WHERE id = ${id} AND user_id = ${u.id}`;
+    if (!r.count) throw notFound("Education entry");
+    return { ok: true };
+  });
+  app.delete("/me/education/:id", { schema: doc({ tags, summary: "Delete an education entry" }) }, async (req) => {
+    const u = requireUser(req);
+    const r = await db`DELETE FROM education WHERE id = ${params(req.params)} AND user_id = ${u.id}`;
+    if (!r.count) throw notFound("Education entry");
+    return { ok: true };
+  });
+  app.post("/me/certifications", { schema: doc({ tags, summary: "Add a certification (self-declared)", body: CertificationSchema }) }, async (req, reply) => {
+    const u = requireUser(req);
+    const b = parse(CertificationSchema, req.body);
+    const [row] = await db`INSERT INTO certifications (user_id, name, issuer, issued_on, expires_on, credential_ref)
+      VALUES (${u.id}, ${b.name}, ${b.issuer}, ${b.issuedOn}, ${b.expiresOn ?? null}, ${b.credentialRef ?? null}) RETURNING id`;
+    reply.code(201);
+    return { id: row.id };
+  });
+  app.put("/me/certifications/:id", { schema: doc({ tags, summary: "Edit a certification", body: CertificationSchema }) }, async (req) => {
+    const u = requireUser(req);
+    const b = parse(CertificationSchema, req.body);
+    const r = await db`UPDATE certifications SET name = ${b.name}, issuer = ${b.issuer}, issued_on = ${b.issuedOn}, expires_on = ${b.expiresOn ?? null}, credential_ref = ${b.credentialRef ?? null}
+      WHERE id = ${params(req.params)} AND user_id = ${u.id}`;
+    if (!r.count) throw notFound("Certification");
+    return { ok: true };
+  });
+  app.delete("/me/certifications/:id", { schema: doc({ tags, summary: "Delete a certification" }) }, async (req) => {
+    const u = requireUser(req);
+    const r = await db`DELETE FROM certifications WHERE id = ${params(req.params)} AND user_id = ${u.id}`;
+    if (!r.count) throw notFound("Certification");
+    return { ok: true };
+  });
+
+  app.get("/users/:id", { schema: doc({ tags, summary: "Public profile, with Open to work only for permitted viewers", auth: false }) }, async (req) => {
+    const id = params(req.params);
+    const viewer = req.user?.id ?? null;
+    const p = await buildProfile(db, id, { viewerId: viewer, self: viewer === id });
+    if (!p || p.deleted || (p.suspended && viewer !== id)) throw notFound("Profile");
+    let viewerFollows = false;
+    if (viewer) {
+      const [f] = await db`SELECT 1 FROM follows WHERE follower_user_id = ${viewer} AND target_type = 'user' AND target_id = ${id}`;
+      viewerFollows = !!f;
+    }
+    return { ...p, viewerFollows };
+  });
+
+  // ACC-04: data export and account deletion (DPDP Act / GDPR).
+  app.get("/me/export", { schema: doc({ tags, summary: "Download all personal data as JSON (ACC-04)" }) }, async (req, reply) => {
+    const u = requireUser(req);
+    const [account] = await db`SELECT id, email, platform_role, email_verified_at, terms_accepted_at, age_confirmed_at, created_at FROM users WHERE id = ${u.id}`;
+    const data = {
+      exportedAt: new Date().toISOString(),
+      account,
+      consents: await db`SELECT kind, version, at FROM consents WHERE user_id = ${u.id}`,
+      profile: await buildProfile(db, u.id, { viewerId: u.id, self: true }),
+      employmentAuditTrail: await db`SELECT action, before, after, at FROM audit_log WHERE target_type = 'employment_entry' AND target_id IN (SELECT id::text FROM employment_entries WHERE user_id = ${u.id}) ORDER BY at`,
+      applications: await db`SELECT a.id, a.job_id, j.title AS job_title, a.note, a.status, a.submitted_at, a.profile_snapshot FROM applications a JOIN jobs j ON j.id = a.job_id WHERE a.user_id = ${u.id}`,
+      follows: await db`SELECT target_type, target_id, created_at FROM follows WHERE follower_user_id = ${u.id}`,
+      blocks: await db`SELECT blocked_type, blocked_id, kind, created_at FROM blocks WHERE blocker_user_id = ${u.id}`,
+      companyRoles: await db`SELECT company_id, role, created_at FROM company_members WHERE user_id = ${u.id}`,
+      notifications: await db`SELECT type, payload, read_at, created_at FROM notifications WHERE user_id = ${u.id} ORDER BY created_at DESC`,
+      reportsFiled: await db`SELECT target_type, target_id, reason, details, status, created_at FROM reports WHERE reporter_id = ${u.id}`,
+    };
+    reply.header("content-disposition", `attachment; filename="connect-export.json"`);
+    return data;
+  });
+
+  app.delete("/me", { schema: doc({ tags, summary: "Delete my account (ACC-04)" }) }, async (req, reply) => {
+    const u = requireUser(req);
+    const soleOwner = await db`
+      SELECT c.name FROM company_members m JOIN companies c ON c.id = m.company_id
+      WHERE m.user_id = ${u.id} AND m.role = 'owner'
+        AND NOT EXISTS (SELECT 1 FROM company_members o WHERE o.company_id = m.company_id AND o.role = 'owner' AND o.user_id <> ${u.id})`;
+    if (soleOwner.length) throw conflict(`Transfer ownership of ${soleOwner.map((c) => c.name).join(", ")} before deleting your account`);
+    await db.begin(async (tx) => {
+      await tx`UPDATE applications SET status = 'withdrawn', updated_at = now() WHERE user_id = ${u.id} AND status IN ('applied','viewed','shortlisted','interview')`;
+      await tx`DELETE FROM company_members WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM work_emails WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM follows WHERE follower_user_id = ${u.id} OR (target_type = 'user' AND target_id = ${u.id})`;
+      await tx`DELETE FROM profile_skills WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM education WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM certifications WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM notifications WHERE user_id = ${u.id}`;
+      await tx`UPDATE employee_profiles SET name = 'Deleted user', avatar_url = NULL, headline = NULL, summary = NULL, phone = NULL,
+                 open_to_work = false, otw_role_ids = '{}', otw_location_ids = '{}' WHERE user_id = ${u.id}`;
+      // Application snapshots are kept for the hiring company's records but stripped of contact details.
+      await tx`UPDATE applications SET profile_snapshot = profile_snapshot - 'contact' WHERE user_id = ${u.id}`;
+      await tx`UPDATE users SET status = 'deleted', deleted_at = now(), email = ${"deleted+" + u.id + "@deleted.invalid"},
+                 password_hash = NULL, google_sub = NULL WHERE id = ${u.id}`;
+      await tx`UPDATE sessions SET revoked_at = now() WHERE user_id = ${u.id}`;
+      await audit(tx, u.id, "account.delete", "user", u.id);
+    });
+    reply.clearCookie(SESSION_COOKIE, { path: "/" });
+    return { ok: true };
+  });
+}
