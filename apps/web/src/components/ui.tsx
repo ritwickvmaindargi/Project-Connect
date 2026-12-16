@@ -8,8 +8,8 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" | "ghost"; size?: "sm" | "md"; busy?: boolean };
 export function Button({ variant = "primary", size = "md", busy, className, children, disabled, ...p }: BtnProps) {
   const styles = {
-    primary: "bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/50",
-    secondary: "bg-white text-ink border border-line hover:bg-canvas disabled:opacity-50",
+    primary: "bg-brand-600 text-white shadow-sm hover:bg-brand-700 disabled:bg-brand-600/50",
+    secondary: "bg-white text-brand-700 border border-brand-200 hover:bg-brand-50 disabled:opacity-50",
     danger: "bg-white text-red-700 border border-red-200 hover:bg-red-50 disabled:opacity-50",
     ghost: "text-brand-700 hover:bg-brand-50 disabled:opacity-50",
   }[variant];
@@ -22,7 +22,7 @@ export function Button({ variant = "primary", size = "md", busy, className, chil
 
 export function ButtonLink({ href, children, variant = "primary" }: { href: string; children: React.ReactNode; variant?: "primary" | "secondary" }) {
   return (
-    <Link href={href} className={cx("inline-flex items-center rounded-md px-4 py-2 text-sm font-medium", variant === "primary" ? "bg-brand-600 text-white hover:bg-brand-700" : "border border-line bg-white hover:bg-canvas")}>
+    <Link href={href} className={cx("inline-flex items-center rounded-md px-4 py-2 text-sm font-medium", variant === "primary" ? "bg-brand-600 text-white shadow-sm hover:bg-brand-700" : "border border-brand-200 bg-white text-brand-700 hover:bg-brand-50")}>
       {children}
     </Link>
   );
@@ -111,10 +111,10 @@ export function MultiPick({ label, items, value, onChange, max, hint }: { label:
 
 export function Card({ children, className, title, actions }: { children: React.ReactNode; className?: string; title?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className={cx("rounded-lg border border-line bg-white p-5", className)}>
+    <section className={cx("rounded-lg border border-line bg-white p-5 shadow-sm", className)}>
       {(title || actions) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-base font-semibold">{title}</h2>}
+          {title && <h2 className="flex items-center gap-2 text-base font-semibold"><span aria-hidden className="h-4 w-1 rounded-full bg-accent-600" />{title}</h2>}
           {actions}
         </div>
       )}
@@ -125,7 +125,7 @@ export function Card({ children, className, title, actions }: { children: React.
 
 type Tone = "neutral" | "good" | "warn" | "bad" | "info";
 export function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone?: Tone }) {
-  const t = { neutral: "bg-gray-100 text-gray-700", good: "bg-green-50 text-green-800", warn: "bg-amber-50 text-amber-800", bad: "bg-red-50 text-red-800", info: "bg-brand-50 text-brand-700" }[tone];
+  const t = { neutral: "bg-canvas text-muted ring-1 ring-inset ring-line", good: "bg-green-50 text-green-800", warn: "bg-amber-50 text-amber-800", bad: "bg-red-50 text-red-800", info: "bg-brand-50 text-brand-700" }[tone];
   return <span className={cx("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", t)}>{children}</span>;
 }
 export const VerifiedBadge = ({ verified }: { verified: boolean }) => (verified ? <Badge tone="good">✓ Verified</Badge> : <Badge>Unverified</Badge>);
@@ -149,7 +149,7 @@ export function PageHeader({ title, subtitle, actions }: { title: React.ReactNod
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="text-2xl font-semibold text-brand-800">{title}</h1>
         {subtitle && <div className="mt-1 text-sm text-muted">{subtitle}</div>}
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}

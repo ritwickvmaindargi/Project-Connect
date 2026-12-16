@@ -8,13 +8,15 @@ export const metadata: Metadata = { title: "Connect", description: "Verified wor
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen font-sans antialiased">
+      <body className="flex min-h-screen flex-col font-sans antialiased">
         <SessionProvider>
           <a href="#main" className="sr-only focus:not-sr-only">Skip to content</a>
           <Nav />
-          <main id="main" className="mx-auto max-w-5xl px-4 py-8">{children}</main>
-          <footer className="mx-auto max-w-5xl px-4 pb-8 text-xs text-muted">
-            <a href="/terms" className="underline">Terms</a> · <a href="/privacy" className="underline">Privacy</a> · Connect (working title)
+          <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
+          <footer className="mt-8 border-t border-line bg-white">
+            <div className="mx-auto max-w-5xl px-4 py-6 text-xs text-muted">
+              <a href="/terms" className="underline hover:text-brand-700">Terms</a> · <a href="/privacy" className="underline hover:text-brand-700">Privacy</a> · Connect (working title)
+            </div>
           </footer>
         </SessionProvider>
       </body>

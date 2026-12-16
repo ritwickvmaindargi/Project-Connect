@@ -18,7 +18,7 @@ export default function Person() {
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold">{p.name} {p.isFresher && <Badge tone="info">Fresher</Badge>}</h1>
+            <h1 className="text-2xl font-semibold text-brand-800">{p.name} {p.isFresher && <Badge tone="info">Fresher</Badge>}</h1>
             <p className="text-muted">{p.headline}</p>
             <p className="mt-1 text-sm text-muted">{[p.primaryRole?.name, p.location?.name, p.industry === "it" ? "IT" : p.industry === "marketing" ? "Marketing" : null].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-sm text-muted">{p.followers} followers · {p.following} following · Verified work history: {p.verifiedWorkHistory.verified} of {p.verifiedWorkHistory.total}</p>

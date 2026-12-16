@@ -12,7 +12,7 @@ function Inner() {
   const { busy, error, run } = useAction();
   return (
     <Card className="mx-auto max-w-md">
-      <h1 className="mb-4 text-xl font-semibold">Choose a new password</h1>
+      <h1 className="mb-4 text-xl font-semibold text-brand-800">Choose a new password</h1>
       {done ? <div className="space-y-3"><Alert tone="good">Password changed. All other sessions were signed out.</Alert><ButtonLink href="/login">Log in</ButtonLink></div> : (
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await api("/auth/reset-password", { body: { token, password } }); setDone(true); }); }}>
           <TextInput label="New password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} hint="At least 10 characters" autoComplete="new-password" />
