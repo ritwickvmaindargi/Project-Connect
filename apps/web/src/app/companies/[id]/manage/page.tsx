@@ -278,17 +278,19 @@ function Manage() {
   if (error) return <Alert tone="bad">{error.message}</Alert>;
   if (!company) return <Loading />;
   const role = company.viewerRole;
-  if (!role || role === "content_editor") return <Alert tone="bad">You need a Recruiter, Admin or Owner role here.</Alert>;
+  if (role === "content_editor") return <Alert>Content editors manage the company&apos;s posts. <Link href={`/companies/${id}/blogs`} className="underline">Go to posts</Link></Alert>;
+  if (!role) return <Alert tone="bad">You need a Recruiter, Admin or Owner role here.</Alert>;
   const isAdmin = role === "owner" || role === "admin";
   const tabs = [
     { id: "overview", label: "Verification" },
     ...(isAdmin ? [{ id: "approvals", label: "Employment requests" }, { id: "members", label: "Members" }, { id: "policies", label: "Policies" }, { id: "profile", label: "Profile" }] : []),
     { id: "jobs", label: "Jobs" },
+    ...(isAdmin ? [{ id: "posts", label: "Posts" }] : []),
   ];
   return (
     <div>
       <PageHeader title={<span className="flex items-center gap-2">{company.name} <VerifiedBadge verified={company.verified} /></span>} subtitle={<>You are {label("companyRole", role)} · <Link href={`/companies/${id}`} className="underline">Public page</Link></>} />
-      <Tabs tabs={tabs} value={tab} onChange={(t) => router.replace(`/companies/${id}/manage?tab=${t}`)} />
+      <Tabs tabs={tabs} value={tab} onChange={(t) => (t === "posts" ? router.push(`/companies/${id}/blogs`) : router.replace(`/companies/${id}/manage?tab=${t}`))} />
       {tab === "overview" && <Overview company={company} role={role} reload={reload} />}
       {tab === "approvals" && isAdmin && <Approvals company={company} />}
       {tab === "members" && isAdmin && <Members company={company} role={role} />}

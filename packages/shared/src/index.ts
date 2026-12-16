@@ -50,7 +50,7 @@ export type ExitStatus = (typeof EXIT_STATUSES)[number];
 export const COMPANY_ROLE_RANK: Record<CompanyRole, number> = { owner: 3, admin: 2, recruiter: 1, content_editor: 0 };
 
 // ---------------------------------------------------------------------------
-// Notification events (NOT-02). Posts/comments/tags arrive in Phase 2/3.
+// Notification events (NOT-02). Photo tags arrive in Phase 3.
 // ---------------------------------------------------------------------------
 export const NOTIFICATION_TYPES = [
   "new_follower",
@@ -74,6 +74,9 @@ export const NOTIFICATION_TYPES = [
   "company_role_granted",
   "company_verified",
   "moderation_outcome",
+  "post_commented",
+  "comment_replied",
+  "post_liked",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -93,6 +96,15 @@ export const LIMITS = {
   maxResubmits: 3, // VER-05
   jobAutoCloseDays: 60, // A1 / JOB-09
   minAge: 18, // A6
+  diaryMax: 500, // POST-01
+  achievementNoteMax: 500, // POST-02
+  blogMax: 50000, // POST-04
+  blogTitleMax: 200,
+  commentMax: 1000, // CMT-01
+  dailyDiaries: 3, // POST-01, A5
+  dailyCompanyPosts: 3, // POST-05, A5
+  editWindowMinutes: 15, // POST-06, CMT-02
+  postDayTimeZone: "Asia/Kolkata", // P3: "per day" means a calendar day in India time
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -140,8 +152,14 @@ export const OpenToWorkSchema = z.object({
   locationIds: z.array(z.number().int().positive()).max(10).default([]),
 });
 
+/** EMP-04: optional "Share to feed" on education and certification entries creates an Achievement post. */
+const shareFields = {
+  shareToFeed: z.boolean().optional(),
+  shareNote: z.string().trim().max(LIMITS.achievementNoteMax).nullable().optional(),
+};
 export const EducationSchema = z
   .object({
+    ...shareFields,
     institution: z.string().trim().min(1).max(200),
     degree: z.string().trim().min(1).max(120),
     field: z.string().trim().max(120).nullable().optional(),
@@ -150,6 +168,7 @@ export const EducationSchema = z
   })
   .refine((v) => v.endYear == null || v.endYear >= v.startYear, { message: "End year is before start year", path: ["endYear"] });
 export const CertificationSchema = z.object({
+  ...shareFields,
   name: z.string().trim().min(1).max(200),
   issuer: z.string().trim().min(1).max(200),
   issuedOn: isoDate,
@@ -343,6 +362,58 @@ export const TaxonomyItemSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Content (Phase 2: POST, CMT, REA, FEED, SRCH-04)
+// ---------------------------------------------------------------------------
+export const POST_TYPES = ["diary", "achievement", "blog"] as const;
+export type PostType = (typeof POST_TYPES)[number];
+
+/** POST-01: diaries are plain text with no links. Returns a message when the text looks like it contains a link. */
+export function diaryLinkProblem(text: string): string | null {
+  const t = text.toLowerCase();
+  if (/(https?:\/\/|www\.)/.test(t)) return "Diaries cannot contain links";
+  if (/\b[a-z0-9-]{2,}\.(com|in|io|net|org|co|dev|ai|app|me|ly|xyz|info|biz|gg|tv|link|site)(\/|\b)(?!\.)/.test(t)) return "Diaries cannot contain links";
+  return null;
+}
+
+export const DiaryCreateSchema = z.object({
+  body: z.string().trim().min(1, "Write something first").max(LIMITS.diaryMax, `Keep it under ${LIMITS.diaryMax} characters`),
+  topicId: z.number().int().positive({ error: "Choose a topic" }),
+});
+export const DiaryUpdateSchema = DiaryCreateSchema.partial();
+
+const httpsUrl = z.string().trim().url().max(1000).refine((u) => u.startsWith("https://"), { message: "Use an https:// link" });
+export const BlogSchema = z.object({
+  title: z.string().trim().min(3).max(LIMITS.blogTitleMax),
+  body: z.string().trim().min(1).max(LIMITS.blogMax, `Keep it under ${LIMITS.blogMax.toLocaleString("en")} characters`),
+  topicId: z.number().int().positive({ error: "Choose a topic" }),
+  coverUrl: httpsUrl.nullable().optional(),
+  publish: z.boolean().default(false),
+});
+export const BlogUpdateSchema = BlogSchema.omit({ publish: true }).partial();
+export const AchievementUpdateSchema = z.object({ body: z.string().trim().max(LIMITS.achievementNoteMax) });
+
+export const CommentCreateSchema = z.object({
+  body: z.string().trim().min(1, "Write a comment first").max(LIMITS.commentMax),
+  parentId: id.nullable().optional(),
+  asCompanyId: id.nullable().optional(),
+});
+export const CommentUpdateSchema = z.object({ body: z.string().trim().min(1).max(LIMITS.commentMax) });
+
+export const FeedQuerySchema = z.object({
+  cursor: z.string().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  industry: z.enum(INDUSTRIES).optional(),
+  topicId: z.coerce.number().int().positive().optional(),
+});
+export const PostSearchSchema = z.object({
+  q: z.string().trim().max(100).default(""),
+  topicId: z.coerce.number().int().positive().optional(),
+  type: z.enum(POST_TYPES).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+// ---------------------------------------------------------------------------
 // Display labels
 // ---------------------------------------------------------------------------
 export const LABELS = {
@@ -370,5 +441,6 @@ export const LABELS = {
   workMode: { onsite: "On-site", hybrid: "Hybrid", remote: "Remote" },
   employmentType: { full_time: "Full-time", contract: "Contract", intern: "Intern" },
   companyRole: { owner: "Owner", admin: "Admin", recruiter: "Recruiter", content_editor: "Content editor" },
+  postType: { diary: "Diary", achievement: "Achievement", blog: "Blog" },
   jobStatus: { draft: "Draft", open: "Open", finalized: "Position finalized", deleted: "Deleted", auto_closed: "Closed" },
 } as const;

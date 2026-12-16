@@ -3,29 +3,39 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useTaxonomy } from "@/lib/taxonomy";
+import { PostCard } from "@/components/posts";
 import { Badge, Card, Empty, PageHeader, Select, Tabs, TextInput, VerifiedBadge } from "@/components/ui";
 
 export default function Search() {
   const tax = useTaxonomy();
-  const [type, setType] = useState<"people" | "companies">("people");
-  const [f, setF] = useState({ q: "", roleId: "", skillId: "" });
-  const [res, setRes] = useState<any>(null);
+  const [type, setType] = useState<"people" | "companies" | "posts">("people");
+  const [f, setF] = useState({ q: "", roleId: "", skillId: "", topicId: "" });
+  const [raw, setRes] = useState<any>(null);
+  const res = raw?.type === type ? raw : null;
   useEffect(() => {
-    const t = setTimeout(() => api(`/search?${qs({ type, ...(type === "people" ? f : { q: f.q }) })}`).then(setRes), 250);
+    setRes(null);
+    const url = type === "posts" ? `/posts/search?${qs({ q: f.q, topicId: f.topicId })}` : `/search?${qs({ type, ...(type === "people" ? { q: f.q, roleId: f.roleId, skillId: f.skillId } : { q: f.q }) })}`;
+    const t = setTimeout(() => api<any>(url).then((r) => setRes({ ...r, type })), 250);
     return () => clearTimeout(t);
   }, [type, f]);
   return (
     <div>
-      <PageHeader title="People and companies" />
-      <Tabs tabs={[{ id: "people", label: "People" }, { id: "companies", label: "Companies" }]} value={type} onChange={(t) => setType(t as any)} />
+      <PageHeader title="Search" />
+      <Tabs tabs={[{ id: "people", label: "People" }, { id: "companies", label: "Companies" }, { id: "posts", label: "Posts" }]} value={type} onChange={(t) => setType(t as any)} />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
-        <TextInput label="Search" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder={type === "people" ? "Name, headline, role or skill" : "Company name or domain"} />
+        <TextInput label="Search" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder={type === "people" ? "Name, headline, role or skill" : type === "posts" ? "Keywords in diaries and blogs" : "Company name or domain"} />
+        {type === "posts" && tax && <Select label="Topic" value={f.topicId} onChange={(e) => setF({ ...f, topicId: e.target.value })} placeholder="Any" options={tax.topics.map((r) => ({ value: r.id, label: r.name }))} />}
         {type === "people" && tax && <>
           <Select label="Role" value={f.roleId} onChange={(e) => setF({ ...f, roleId: e.target.value })} placeholder="Any" options={tax.roles.map((r) => ({ value: r.id, label: r.name }))} />
           <Select label="Skill" value={f.skillId} onChange={(e) => setF({ ...f, skillId: e.target.value })} placeholder="Any" options={tax.skills.map((r) => ({ value: r.id, label: r.name }))} />
         </>}
       </div>
-      <Card>
+      {type === "posts" ? (
+        <div className="space-y-3">
+          {(res?.items ?? []).map((p: any) => <PostCard key={p.id} post={p} />)}
+          {res && !res.items.length && <Card><Empty>No posts found.</Empty></Card>}
+        </div>
+      ) : <Card>
         <ul className="divide-y divide-line">
           {(res?.items ?? []).map((x: any) => (
             <li key={x.id} className="py-3">
@@ -44,7 +54,7 @@ export default function Search() {
           ))}
           {res && !res.items.length && <Empty>No results.</Empty>}
         </ul>
-      </Card>
+      </Card>}
     </div>
   );
 }

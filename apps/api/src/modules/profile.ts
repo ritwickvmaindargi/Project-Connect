@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { CertificationSchema, EducationSchema, OpenToWorkSchema, ProfileUpdateSchema } from "@connect/shared";
-import { requireUser } from "../lib/auth.js";
+import { requireUser, type AuthUser } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { buildProfile, profileGaps } from "../lib/profile.js";
@@ -8,6 +8,14 @@ import { doc, params, parse } from "../lib/validate.js";
 import { SESSION_COOKIE } from "../lib/auth.js";
 
 const tags = ["profile"];
+
+/** EMP-04: "Share to feed" creates an Achievement post (POST-02). Needs a verified email, like any post (ACC-01). */
+async function shareAchievement(db: any, u: AuthUser, kind: "education" | "certification", entryId: string, note: string | null | undefined) {
+  if (!u.emailVerified) return { shared: false, shareError: "Verify your email to share to the feed" };
+  const [p] = await db`INSERT INTO posts (type, author_user_id, body, ${db(kind === "education" ? "education_id" : "certification_id")}, published_at)
+    VALUES ('achievement', ${u.id}, ${note ?? ""}, ${entryId}, now()) RETURNING id`;
+  return { shared: true, postId: p.id as string };
+}
 
 export default async function profileRoutes(app: FastifyInstance) {
   const db = app.db;
@@ -74,7 +82,7 @@ export default async function profileRoutes(app: FastifyInstance) {
     const [row] = await db`INSERT INTO education (user_id, institution, degree, field, start_year, end_year)
       VALUES (${u.id}, ${b.institution}, ${b.degree}, ${b.field ?? null}, ${b.startYear}, ${b.endYear ?? null}) RETURNING id`;
     reply.code(201);
-    return { id: row.id };
+    return { id: row.id, ...(b.shareToFeed ? await shareAchievement(db, u, "education", row.id, b.shareNote) : {}) };
   });
   app.put("/me/education/:id", { schema: doc({ tags, summary: "Edit an education entry", body: EducationSchema }) }, async (req) => {
     const u = requireUser(req);
@@ -97,7 +105,7 @@ export default async function profileRoutes(app: FastifyInstance) {
     const [row] = await db`INSERT INTO certifications (user_id, name, issuer, issued_on, expires_on, credential_ref)
       VALUES (${u.id}, ${b.name}, ${b.issuer}, ${b.issuedOn}, ${b.expiresOn ?? null}, ${b.credentialRef ?? null}) RETURNING id`;
     reply.code(201);
-    return { id: row.id };
+    return { id: row.id, ...(b.shareToFeed ? await shareAchievement(db, u, "certification", row.id, b.shareNote) : {}) };
   });
   app.put("/me/certifications/:id", { schema: doc({ tags, summary: "Edit a certification", body: CertificationSchema }) }, async (req) => {
     const u = requireUser(req);
@@ -142,6 +150,10 @@ export default async function profileRoutes(app: FastifyInstance) {
       blocks: await db`SELECT blocked_type, blocked_id, kind, created_at FROM blocks WHERE blocker_user_id = ${u.id}`,
       companyRoles: await db`SELECT company_id, role, created_at FROM company_members WHERE user_id = ${u.id}`,
       notifications: await db`SELECT type, payload, read_at, created_at FROM notifications WHERE user_id = ${u.id} ORDER BY created_at DESC`,
+      posts: await db`SELECT id, type, author_company_id, title, body, status, published_at, edited_at, created_at FROM posts WHERE author_user_id = ${u.id} ORDER BY created_at DESC`,
+      comments: await db`SELECT id, post_id, parent_id, as_company_id, body, status, edited_at, created_at FROM comments WHERE author_user_id = ${u.id} ORDER BY created_at DESC`,
+      likes: await db`SELECT target_type, target_id, created_at FROM reactions WHERE user_id = ${u.id}`,
+      mutedTopics: await db`SELECT topic_id FROM topic_mutes WHERE user_id = ${u.id}`,
       reportsFiled: await db`SELECT target_type, target_id, reason, details, status, created_at FROM reports WHERE reporter_id = ${u.id}`,
     };
     reply.header("content-disposition", `attachment; filename="connect-export.json"`);
@@ -164,6 +176,11 @@ export default async function profileRoutes(app: FastifyInstance) {
       await tx`DELETE FROM education WHERE user_id = ${u.id}`;
       await tx`DELETE FROM certifications WHERE user_id = ${u.id}`;
       await tx`DELETE FROM notifications WHERE user_id = ${u.id}`;
+      // P10: personal posts and comments are deleted; blogs written for a company stay with the company.
+      await tx`UPDATE posts SET status = 'deleted', deleted_at = now() WHERE author_user_id = ${u.id} AND author_company_id IS NULL AND status <> 'deleted'`;
+      await tx`UPDATE comments SET status = 'deleted' WHERE author_user_id = ${u.id} AND as_company_id IS NULL`;
+      await tx`DELETE FROM reactions WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM topic_mutes WHERE user_id = ${u.id}`;
       await tx`UPDATE employee_profiles SET name = 'Deleted user', avatar_url = NULL, headline = NULL, summary = NULL, phone = NULL,
                  open_to_work = false, otw_role_ids = '{}', otw_location_ids = '{}' WHERE user_id = ${u.id}`;
       // Application snapshots are kept for the hiring company's records but stripped of contact details.

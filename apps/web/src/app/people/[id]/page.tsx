@@ -6,6 +6,7 @@ import { fmtDate } from "@/lib/api";
 import { Alert, Badge, Card, Loading, VerifiedBadge } from "@/components/ui";
 import { EntryStatus, label } from "@/components/status";
 import { BlockButton, FollowButton, ReportButton } from "@/components/ReportButton";
+import { PostList } from "@/components/posts";
 
 export default function Person() {
   const { id } = useParams<{ id: string }>();
@@ -76,6 +77,10 @@ export default function Person() {
           {p.certifications.map((x: any) => <p key={x.id} className="text-sm"><b>{x.name}</b> · {x.issuer} · {fmtDate(x.issuedOn)} {x.credentialRef && (x.credentialRef.startsWith("http") ? <a href={x.credentialRef} className="underline" rel="noopener nofollow">credential</a> : `(${x.credentialRef})`)} <span className="text-xs text-muted">Self-declared</span></p>)}
           {!p.certifications.length && <p className="text-sm text-muted">None listed.</p>}
         </Card>
+      </div>
+      <div>
+        <h2 className="mb-3 text-base font-semibold">Posts</h2>
+        <PostList path={`/users/${p.id}/posts`} empty="No posts yet." />
       </div>
       <ReportButton targetType="user" targetId={p.id} />
     </div>

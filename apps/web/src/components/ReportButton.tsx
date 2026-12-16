@@ -6,7 +6,7 @@ import { useSession } from "@/lib/session";
 import { Alert, Button, ErrorText, Select, TextArea } from "./ui";
 
 /** MOD-01 / MOD-03: report or flag impersonation. */
-export function ReportButton({ targetType, targetId }: { targetType: "user" | "company" | "job"; targetId: string }) {
+export function ReportButton({ targetType, targetId }: { targetType: "user" | "company" | "job" | "post" | "comment"; targetId: string }) {
   const { me } = useSession();
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);

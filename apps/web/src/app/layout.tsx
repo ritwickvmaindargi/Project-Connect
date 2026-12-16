@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./prose.css";
 import { Nav } from "@/components/Nav";
 import { SessionProvider } from "@/lib/session";
 

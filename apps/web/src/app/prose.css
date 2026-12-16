@@ -1,0 +1,15 @@
+/* Blog bodies (Markdown, P1): readable long-form text without a typography plugin. */
+.prose-connect { font-size: 15px; line-height: 1.7; }
+.prose-connect > * + * { margin-top: 0.9em; }
+.prose-connect h1 { font-size: 1.5rem; font-weight: 600; margin-top: 1.4em; }
+.prose-connect h2 { font-size: 1.25rem; font-weight: 600; margin-top: 1.4em; }
+.prose-connect h3 { font-size: 1.1rem; font-weight: 600; margin-top: 1.2em; }
+.prose-connect ul { list-style: disc; padding-left: 1.4em; }
+.prose-connect ol { list-style: decimal; padding-left: 1.4em; }
+.prose-connect li + li { margin-top: 0.25em; }
+.prose-connect a { color: var(--color-brand-700); text-decoration: underline; }
+.prose-connect img { max-width: 100%; border-radius: 0.375rem; }
+.prose-connect blockquote { border-left: 3px solid var(--color-line); padding-left: 1em; color: var(--color-muted); }
+.prose-connect code { background: var(--color-canvas); padding: 0.1em 0.3em; border-radius: 0.25rem; font-size: 0.9em; }
+.prose-connect pre { background: var(--color-canvas); padding: 0.8em 1em; border-radius: 0.375rem; overflow-x: auto; }
+.prose-connect pre code { background: none; padding: 0; }

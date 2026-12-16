@@ -1,0 +1,143 @@
+import { LIMITS } from "@connect/shared";
+import type { Db } from "../db/index.js";
+import type { AuthUser } from "./auth.js";
+import { getCompany, memberRole } from "./company.js";
+import { forbidden, tooMany } from "./errors.js";
+
+/** P2: roles that may write blogs and comment on behalf of a company (Owner, Admin, Content Editor). */
+export const POSTING_ROLES = ["owner", "admin", "content_editor"] as const;
+
+/** Checks the caller may publish as the company: a posting role, and the company is verified (COM-03) and active. */
+export async function requireCompanyPoster(db: Db, user: AuthUser, companyId: string, opts: { allowUnverified?: boolean } = {}) {
+  const company = await getCompany(db, companyId);
+  const role = await memberRole(db, companyId, user.id);
+  if (!role || !(POSTING_ROLES as readonly string[]).includes(role)) throw forbidden("Only Owners, Admins and Content Editors can post for this company");
+  if (company.status === "suspended") throw forbidden("This company is suspended");
+  if (!opts.allowUnverified && company.verification_status !== "verified") throw forbidden("The company must be verified before it can post");
+  return { company, role };
+}
+
+export async function isCompanyPoster(db: Db, userId: string | null, companyId: string | null) {
+  if (!userId || !companyId) return false;
+  const role = await memberRole(db, companyId, userId);
+  return !!role && (POSTING_ROLES as readonly string[]).includes(role);
+}
+
+/** Start of "today" in India time (P3), as a SQL fragment. */
+const todayStart = (db: Db) => db`(date_trunc('day', now() AT TIME ZONE ${LIMITS.postDayTimeZone}) AT TIME ZONE ${LIMITS.postDayTimeZone})`;
+
+/** POST-01 / A5: diaries published today by this person, deleted ones included (P3). */
+export async function diariesToday(db: Db, userId: string) {
+  const [r] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM posts WHERE type = 'diary' AND author_user_id = ${userId} AND published_at >= ${todayStart(db)}`;
+  return r.n;
+}
+/** POST-05 / A5: company feed posts published today (blogs now; team photos in Phase 3). Job posts do not count. */
+export async function companyPostsToday(db: Db, companyId: string) {
+  const [r] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM posts WHERE author_company_id = ${companyId} AND published_at >= ${todayStart(db)}`;
+  return r.n;
+}
+export async function assertDiaryQuota(db: Db, userId: string) {
+  if ((await diariesToday(db, userId)) >= LIMITS.dailyDiaries) throw tooMany(`You can post ${LIMITS.dailyDiaries} diaries a day. Try again tomorrow.`);
+}
+export async function assertCompanyQuota(db: Db, companyId: string) {
+  if ((await companyPostsToday(db, companyId)) >= LIMITS.dailyCompanyPosts) throw tooMany(`A company can publish ${LIMITS.dailyCompanyPosts} posts a day. Try again tomorrow.`);
+}
+
+/** True while the 15-minute edit window (POST-06, CMT-02) is open. */
+export const withinEditWindow = (from: Date | null) => !!from && Date.now() - from.getTime() <= LIMITS.editWindowMinutes * 60e3;
+
+/**
+ * Feed visibility for a viewer, as a SQL fragment on alias `p` (posts), `au` (author user), `co` (company):
+ * published, author and company active, nothing from accounts the viewer blocked or muted, nothing from
+ * people who blocked the viewer, and nothing in topics the viewer muted (FEED-02).
+ */
+export function visibleTo(db: Db, viewerId: string | null, opts: { includeMutes?: boolean } = {}) {
+  const mutes = opts.includeMutes !== false;
+  return db`
+    p.status = 'published' AND au.status = 'active' AND (co.id IS NULL OR co.status = 'active')
+    ${viewerId ? db`
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = ${viewerId} ${mutes ? db`` : db`AND b.kind = 'block'`}
+        AND ((p.author_company_id IS NULL AND b.blocked_type = 'user' AND b.blocked_id = p.author_user_id)
+          OR (p.author_company_id IS NOT NULL AND b.blocked_type = 'company' AND b.blocked_id = p.author_company_id)))
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = p.author_user_id AND p.author_company_id IS NULL
+        AND b.blocked_type = 'user' AND b.blocked_id = ${viewerId} AND b.kind = 'block')
+      ${mutes ? db`AND (p.topic_id IS NULL OR NOT EXISTS (SELECT 1 FROM topic_mutes tm WHERE tm.user_id = ${viewerId} AND tm.topic_id = p.topic_id))` : db``}
+    ` : db``}`;
+}
+
+/** Base FROM clause matching `visibleTo` aliases. */
+export const postFrom = (db: Db) => db`
+  posts p JOIN users au ON au.id = p.author_user_id JOIN employee_profiles ap ON ap.user_id = p.author_user_id
+  LEFT JOIN companies co ON co.id = p.author_company_id LEFT JOIN topics t ON t.id = p.topic_id`;
+
+/** Plain-text excerpt of a Markdown blog body: images dropped, links unwrapped, headings end with a colon. */
+const stripMarkdown = (s: string) =>
+  s.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s*(.+?)\s*#*$/gm, "$1:").replace(/^\s*(?:[-*+]|\d+\.)\s+/gm, "").replace(/^\s*>\s?/gm, "")
+    .replace(/[*_`~]+/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * Loads posts by id in the given order and shapes them for the API. `full` returns the whole blog body;
+ * lists get a short excerpt instead.
+ */
+export async function shapePosts(db: Db, ids: string[], viewerId: string | null, opts: { full?: boolean } = {}) {
+  if (!ids.length) return [];
+  const rows = await db`
+    SELECT p.*, ap.name AS author_name, ap.headline AS author_headline, ap.career_stage, ap.industry AS author_industry,
+      co.name AS company_name, co.verification_status AS company_verification, co.logo_url AS company_logo, co.industry AS company_industry,
+      t.name AS topic_name,
+      (SELECT count(*)::int FROM reactions r WHERE r.target_type = 'post' AND r.target_id = p.id) AS like_count,
+      (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id AND c.status = 'active') AS comment_count,
+      ${viewerId ? db`EXISTS (SELECT 1 FROM reactions r WHERE r.target_type = 'post' AND r.target_id = p.id AND r.user_id = ${viewerId})` : db`false`} AS viewer_liked,
+      ed.institution, ed.degree, ed.field AS ed_field, ed.start_year, ed.end_year,
+      ce.name AS cert_name, ce.issuer AS cert_issuer, ce.issued_on AS cert_issued_on, ce.credential_ref AS cert_ref
+    FROM posts p JOIN employee_profiles ap ON ap.user_id = p.author_user_id
+    LEFT JOIN companies co ON co.id = p.author_company_id LEFT JOIN topics t ON t.id = p.topic_id
+    LEFT JOIN education ed ON ed.id = p.education_id LEFT JOIN certifications ce ON ce.id = p.certification_id
+    WHERE p.id = ANY(${ids}::uuid[])`;
+  const posterOf = new Map<string, boolean>();
+  if (viewerId) {
+    const cos = [...new Set(rows.filter((r) => r.author_company_id).map((r) => r.author_company_id as string))];
+    if (cos.length) {
+      const m = await db`SELECT company_id FROM company_members WHERE user_id = ${viewerId} AND company_id = ANY(${cos}::uuid[]) AND role = ANY(${POSTING_ROLES as unknown as string[]})`;
+      for (const r of m) posterOf.set(r.company_id, true);
+    }
+  }
+  const byId = new Map(rows.map((r) => [r.id as string, r]));
+  return ids.map((id) => byId.get(id)).filter(Boolean).map((p: any) => {
+    const isCompany = !!p.author_company_id;
+    const owns = isCompany ? posterOf.has(p.author_company_id) : viewerId === p.author_user_id;
+    const editable = owns && (p.status === "draft" || (p.status === "published" && withinEditWindow(p.published_at)));
+    const body: string = p.body;
+    return {
+      id: p.id,
+      type: p.type,
+      status: p.status,
+      author: isCompany
+        ? { type: "company", id: p.author_company_id, name: p.company_name, verified: p.company_verification === "verified", logoUrl: p.company_logo }
+        : { type: "user", id: p.author_user_id, name: p.author_name, headline: p.author_headline, isFresher: p.career_stage === "fresher" },
+      // For company posts, the member who wrote it is shown only to the company's own posters.
+      writtenBy: isCompany && owns ? { id: p.author_user_id, name: p.author_name } : undefined,
+      industry: p.company_industry ?? p.author_industry ?? null,
+      title: p.title,
+      body: p.type === "blog" && !opts.full ? undefined : body,
+      excerpt: p.type === "blog" ? stripMarkdown(body).slice(0, 280) + (body.length > 280 ? "…" : "") : undefined,
+      topic: p.topic_id ? { id: p.topic_id, name: p.topic_name } : null,
+      coverUrl: p.cover_url,
+      achievement: p.type === "achievement"
+        ? p.education_id
+          ? { kind: "education", institution: p.institution, degree: p.degree, field: p.ed_field, startYear: p.start_year, endYear: p.end_year, selfDeclared: true }
+          : { kind: "certification", name: p.cert_name, issuer: p.cert_issuer, issuedOn: p.cert_issued_on, credentialRef: p.cert_ref, selfDeclared: true }
+        : undefined,
+      publishedAt: p.published_at,
+      createdAt: p.created_at,
+      editedAt: p.edited_at,
+      likeCount: p.like_count,
+      commentCount: p.comment_count,
+      viewerLiked: p.viewer_liked,
+      canEdit: editable,
+      editableUntil: p.status === "published" && owns ? new Date(p.published_at.getTime() + LIMITS.editWindowMinutes * 60e3) : null,
+      canDelete: owns && p.status !== "deleted" && p.status !== "removed",
+    };
+  });
+}
