@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useState } from "react";
-import { cx } from "./ui";
+import { Avatar, cx } from "./ui";
 
 function VerifyBanner({ email }: { email: string }) {
   const [sent, setSent] = useState(false);
@@ -36,7 +36,7 @@ export function Nav() {
               {me.memberships.map((m) => <span key={m.companyId}>{link(m.role === "content_editor" ? `/companies/${m.companyId}/blogs` : `/companies/${m.companyId}/manage`, m.name)}</span>)}
               {me.account.platformRole !== "user" && link("/admin", "Admin")}
               {link("/notifications", <>Notifications{me.unreadNotifications > 0 && <span className="ml-1 rounded-full bg-accent-100 px-1.5 text-xs font-semibold text-accent-700">{me.unreadNotifications}</span>}</>)}
-              {link("/me", me.profile?.name?.split(" ")[0] ?? "Me")}
+              {link("/me", <span className="flex items-center gap-1.5"><Avatar src={me.profile?.avatarUrl} name={me.profile?.name ?? "Me"} size={22} />{me.profile?.name?.split(" ")[0] ?? "Me"}</span>)}
               {link("/settings", "Settings")}
               <button className="rounded-md px-2.5 py-1.5 text-sm text-header-muted hover:bg-header-soft hover:text-header-ink" onClick={async () => { await api("/auth/logout", { method: "POST" }); await refresh(); router.push("/"); }}>
                 Log out

@@ -76,3 +76,21 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 - Image upload for blogs (with team photos, Phase 3).
 - Automated text filters on posts and comments (MOD-02) beyond the link rule and rate limits.
 - Mobile apps for Phase 2 screens (same API).
+
+## Phase 3 guesses
+
+- **Q1 Image storage.** Uploaded images (profile pictures, logos, team photos, blog images) are stored in Postgres (`media` table) so the free demo needs no extra storage account. Each image is checked, rotated, resized and re-encoded to WebP on upload (pictures 400×400, photos up to 1600 px), which strips EXIF and GPS data. Served at `/api/media/<id>` with a one-year cache. The browser shrinks photos before upload. Unused uploads are deleted after a day. Move to S3-compatible storage when traffic grows. Automated image moderation (MOD-02) is not built: it needs an outside service.
+- **Q2 Team photos.** Owners, Admins and Content Editors post them for a verified company; they count toward the company's 3 posts a day. They have no topic. The caption can be edited for 15 minutes; photos cannot be changed after posting.
+- **Q3 Who can be tagged.** Verified current employees (verified, current employment entry with no finished exit). Removing your own tag hides it for everyone; the company cannot re-add it to the same post.
+- **Q4 Off-topic flags.** Any signed-in, verified reader can flag a post that has a topic (diaries and blogs) as not about that topic, once, and can take the flag back. Authors cannot flag their own posts. At 3 flags for the current topic the post leaves that topic (Explore topic filter and post search by topic) but stays in the general feed and by link, with a label; the author is notified. Moderators see an Off-topic queue and either keep the post in its topic (later flags no longer move it) or confirm it. Changing the topic clears the flags' effect.
+- **Q5 Certifications auto-post.** Every new certification is posted to the feed as an Achievement straight away, with an optional note. Education keeps the optional Share to feed. The author can delete the post. Unverified emails cannot post, so the certification is saved without a post.
+- **Q6 Certification list.** A starter list of 30 common IT and Marketing certifications, editable by admins (Lists > Certifications). People pick from it, or type another; typed names that exactly match a list entry are linked automatically.
+- **Q7 Must-have certifications.** A job can name up to 2 from the list. Applicants need a matching, unexpired certification on their profile; otherwise Apply is blocked with a message naming what is missing. Changing them on an open job applies to new applications only. Certifications are self-declared, so this is a filter, not a proof.
+- **Q8 Saved jobs.** Private to the person. Closed jobs stay in the list, marked, until removed.
+- **Q9 Follow suggestions.** People: 3 points per shared company (current or past, not rejected), 2 for the same primary role, 1 for the same industry; top 8, excluding people already followed or blocked either way. Companies: verified companies you worked at, then same industry, then where people you follow work.
+- **Q10 Partial job edits.** Fixed: editing one field of a job no longer resets skills, openings, currency and pay period to their defaults.
+
+## Not in Phase 3 (to schedule)
+
+- Metrics dashboard (ADM-04) and preparation for more industries (BRD Phase 3 items not in Ritwick's list).
+- Automated image moderation; moving images to S3-compatible storage.

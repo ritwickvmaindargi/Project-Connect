@@ -3,7 +3,7 @@
   "info": {
     "title": "Connect API",
     "version": "0.1.0",
-    "description": "Professional network and hiring platform. Phases 0 to 2."
+    "description": "Professional network and hiring platform. Phases 0 to 3."
   },
   "components": {
     "securitySchemes": {
@@ -782,7 +782,7 @@
     },
     "/me/certifications": {
       "post": {
-        "summary": "Add a certification (self-declared)",
+        "summary": "Add a certification (self-declared). It is posted to the feed automatically.",
         "tags": [
           "profile"
         ],
@@ -793,12 +793,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "shareToFeed": {
-                    "type": "boolean"
-                  },
                   "shareNote": {
                     "type": "string",
                     "maxLength": 500,
+                    "nullable": true
+                  },
+                  "catalogId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
                     "nullable": true
                   },
                   "name": {
@@ -863,12 +866,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "shareToFeed": {
-                    "type": "boolean"
-                  },
                   "shareNote": {
                     "type": "string",
                     "maxLength": 500,
+                    "nullable": true
+                  },
+                  "catalogId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991,
                     "nullable": true
                   },
                   "name": {
@@ -2474,6 +2480,16 @@
                     "type": "string",
                     "maxLength": 160,
                     "nullable": true
+                  },
+                  "requiredCertIds": {
+                    "default": [],
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
                   }
                 },
                 "required": [
@@ -2606,7 +2622,6 @@
                     "maximum": 50
                   },
                   "skillIds": {
-                    "default": [],
                     "maxItems": 30,
                     "type": "array",
                     "items": {
@@ -2616,7 +2631,6 @@
                     }
                   },
                   "openings": {
-                    "default": 1,
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 1000
@@ -2634,13 +2648,11 @@
                     "nullable": true
                   },
                   "currency": {
-                    "default": "INR",
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 3
                   },
                   "payPeriod": {
-                    "default": "year",
                     "type": "string",
                     "enum": [
                       "year",
@@ -2672,6 +2684,15 @@
                     "type": "string",
                     "maxLength": 160,
                     "nullable": true
+                  },
+                  "requiredCertIds": {
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
                   }
                 }
               }
@@ -3816,7 +3837,9 @@
                             "moderation_outcome",
                             "post_commented",
                             "comment_replied",
-                            "post_liked"
+                            "post_liked",
+                            "photo_tagged",
+                            "post_off_topic"
                           ]
                         },
                         "inApp": {
@@ -3862,7 +3885,7 @@
     },
     "/taxonomy": {
       "get": {
-        "summary": "Roles, skills, topics and locations",
+        "summary": "Roles, skills, topics, locations and the certification list",
         "tags": [
           "taxonomy"
         ],
@@ -3903,6 +3926,11 @@
                     "type": "string",
                     "maxLength": 120,
                     "nullable": true
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
                   },
                   "country": {
                     "type": "string",
@@ -3976,6 +4004,11 @@
                     "type": "string",
                     "maxLength": 120,
                     "nullable": true
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
                   },
                   "country": {
                     "type": "string",
@@ -4155,6 +4188,76 @@
                 },
                 "required": [
                   "outcome"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/admin/off-topic": {
+      "get": {
+        "summary": "Posts readers flagged as not about their topic, waiting for review",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/admin/posts/{id}/off-topic": {
+      "post": {
+        "summary": "Keep a flagged post in its topic, or confirm it is off-topic",
+        "tags": [
+          "admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "keep": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "keep"
                 ]
               }
             }
@@ -4586,7 +4689,6 @@
                   "coverUrl": {
                     "type": "string",
                     "maxLength": 1000,
-                    "format": "uri",
                     "nullable": true
                   },
                   "publish": {
@@ -4991,7 +5093,8 @@
               "enum": [
                 "diary",
                 "achievement",
-                "blog"
+                "blog",
+                "team_photo"
               ]
             },
             "in": "query",
@@ -5019,6 +5122,199 @@
             "in": "query",
             "name": "pageSize",
             "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/companies/{id}/taggable-people": {
+      "get": {
+        "summary": "Verified current employees who can be tagged in a team photo",
+        "tags": [
+          "posts"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/companies/{id}/team-photos": {
+      "post": {
+        "summary": "Post 1-10 team photos with a caption and up to 20 tagged employees (POST-03)",
+        "tags": [
+          "posts"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mediaIds": {
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "caption": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "taggedUserIds": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  }
+                },
+                "required": [
+                  "mediaIds"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/posts/{id}/tags/me": {
+      "delete": {
+        "summary": "Remove my tag from a team photo (tag consent)",
+        "tags": [
+          "posts"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/posts/{id}/off-topic": {
+      "put": {
+        "summary": "Flag a post as not about its topic. Enough flags take it out of that topic.",
+        "tags": [
+          "posts"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Take back my off-topic flag",
+        "tags": [
+          "posts"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
           }
         ],
         "responses": {
@@ -5340,6 +5636,262 @@
             "in": "path",
             "name": "targetId",
             "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/media/{id}": {
+      "get": {
+        "summary": "An uploaded image (public, cached for a year)",
+        "tags": [
+          "media"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/me/avatar": {
+      "put": {
+        "summary": "Upload a profile picture (JPG, PNG or WebP, up to 10 MB). Cropped to a square.",
+        "tags": [
+          "media"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove my profile picture",
+        "tags": [
+          "media"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/companies/{id}/logo": {
+      "put": {
+        "summary": "Upload the company logo (Admin+)",
+        "tags": [
+          "media"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove the company logo (Admin+)",
+        "tags": [
+          "media"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/companies/{id}/media": {
+      "post": {
+        "summary": "Upload a photo for a team photo post or a blog (Owner, Admin, Content Editor). Attach it within a day or it is removed.",
+        "tags": [
+          "media"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/me/saved-jobs/{id}": {
+      "put": {
+        "summary": "Save a job for later",
+        "tags": [
+          "jobs"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a saved job",
+        "tags": [
+          "jobs"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/me/saved-jobs": {
+      "get": {
+        "summary": "My saved jobs, newest saved first. Closed jobs stay, marked by status.",
+        "tags": [
+          "jobs"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/me/suggestions": {
+      "get": {
+        "summary": "People and companies to follow, based on role, industry and shared companies (FOL-03)",
+        "tags": [
+          "follow"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
           }
         ],
         "responses": {

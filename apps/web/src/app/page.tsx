@@ -6,7 +6,8 @@ import { useAction, useApi } from "@/lib/hooks";
 import { useTaxonomy } from "@/lib/taxonomy";
 import { DiaryComposer, JobFeedCard, PostCard } from "@/components/posts";
 import { useSession } from "@/lib/session";
-import { Alert, Button, ButtonLink, Card, ErrorText, Loading, Tabs } from "@/components/ui";
+import { Alert, Avatar, Button, ButtonLink, Card, ErrorText, Loading, Tabs } from "@/components/ui";
+import { FollowButton } from "@/components/ReportButton";
 import { AppStatus } from "@/components/status";
 
 function Landing() {
@@ -91,6 +92,30 @@ function Feed() {
   );
 }
 
+/** FOL-03: people and companies to follow, by shared companies, role and industry. */
+function Suggestions() {
+  const { data, reload } = useApi<any>("/me/suggestions");
+  if (!data || (!data.people.length && !data.companies.length)) return null;
+  const row = (href: string, name: string, src: string | null, reason: string, type: "user" | "company", id: string, square = false) => (
+    <li key={id} className="flex items-center gap-2 py-2">
+      <Avatar src={src} name={name} size={36} square={square} />
+      <div className="min-w-0 flex-1 text-sm">
+        <Link href={href} className="block truncate font-medium hover:underline">{name}</Link>
+        <span className="block truncate text-xs text-muted">{reason}</span>
+      </div>
+      <FollowButton targetType={type} targetId={id} following={false} onChange={reload} />
+    </li>
+  );
+  return (
+    <Card title="Suggested for you">
+      <ul className="divide-y divide-line">
+        {data.people.slice(0, 5).map((p: any) => row(`/people/${p.id}`, p.name, p.avatarUrl, p.reason, "user", p.id))}
+        {data.companies.slice(0, 3).map((c: any) => row(`/companies/${c.id}`, c.name, c.logoUrl, c.reason, "company", c.id, true))}
+      </ul>
+    </Card>
+  );
+}
+
 function Dashboard() {
   const { me } = useSession();
   const apps = useApi<any[]>("/me/applications");
@@ -120,13 +145,19 @@ function Dashboard() {
               </ul>
             ) : <p className="text-sm text-muted">No active applications. <Link href="/jobs" className="underline">Find jobs</Link></p>}
           </Card>
+          <Suggestions />
           <Card title="Your companies">
             {me.memberships.length ? (
               <ul className="space-y-2 text-sm">
                 {me.memberships.map((m) => <li key={m.companyId}><Link href={m.role === "content_editor" ? `/companies/${m.companyId}/blogs` : `/companies/${m.companyId}/manage`} className="underline">{m.name}</Link> <span className="text-muted">· {m.role.replace("_", " ")}</span></li>)}
               </ul>
             ) : <p className="text-sm text-muted">Hiring? <Link href="/companies/new" className="underline">Create your company profile</Link> or ask your company&apos;s admin to give you a role.</p>}
-            {posters.length > 0 && <p className="mt-3 text-sm"><Link href={`/companies/${posters[0].companyId}/blogs/new`} className="text-brand-700 underline">Write a company blog post</Link></p>}
+            {posters.length > 0 && (
+              <p className="mt-3 flex flex-col gap-1 text-sm">
+                <Link href={`/companies/${posters[0].companyId}/blogs/new`} className="text-brand-700 underline">Write a company blog post</Link>
+                <Link href={`/companies/${posters[0].companyId}/blogs#team-photo`} className="text-brand-700 underline">Post a team photo</Link>
+              </p>
+            )}
           </Card>
           <p className="px-1 text-xs text-muted">A calm feed: posts appear in the order they were written. No ads, no reposts. <Link href="/settings#topics" className="underline">Mute topics</Link></p>
         </aside>

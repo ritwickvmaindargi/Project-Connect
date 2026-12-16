@@ -6,7 +6,8 @@ import { WORK_MODES } from "@connect/shared";
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
-import { Alert, Badge, Button, Card, Empty, ErrorText, Loading, PageHeader, Select, Tabs, TextArea, TextInput, VerifiedBadge, YesNo } from "@/components/ui";
+import { Alert, Avatar, Badge, Button, Card, Empty, ErrorText, ImagePickButton, Loading, PageHeader, Select, Tabs, TextArea, TextInput, VerifiedBadge, YesNo } from "@/components/ui";
+import { uploadImage } from "@/lib/upload";
 import { EntryStatus, label } from "@/components/status";
 import { JobForm, jobBody } from "@/components/JobForm";
 
@@ -253,12 +254,27 @@ function Jobs({ company }: { company: any }) {
   );
 }
 
+function CompanyLogo({ company, reload }: { company: any; reload: () => void }) {
+  const { busy, error, run } = useAction();
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <Avatar src={company.logoUrl} name={company.name} size={72} square />
+      <div className="flex gap-2">
+        <ImagePickButton busy={busy} onPick={([f]) => run(async () => { await uploadImage(`/companies/${company.id}/logo`, f); reload(); })}>{company.logoUrl ? "Change logo" : "Upload logo"}</ImagePickButton>
+        {company.logoUrl && <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(async () => { await api(`/companies/${company.id}/logo`, { method: "DELETE" }); reload(); })}>Remove</Button>}
+      </div>
+      <div className="w-full"><ErrorText error={error} /></div>
+    </div>
+  );
+}
+
 function ProfileTab({ company, reload }: { company: any; reload: () => void }) {
   const [f, setF] = useState({ name: company.name, website: company.website, about: company.about ?? "" });
   const { busy, error, run } = useAction();
   return (
     <Card title="Company profile">
       <div className="space-y-4">
+        <CompanyLogo company={company} reload={reload} />
         <TextInput label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         <TextInput label="Website" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
         <TextArea label="About" value={f.about} onChange={(e) => setF({ ...f, about: e.target.value })} rows={6} />

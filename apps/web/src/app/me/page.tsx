@@ -6,7 +6,8 @@ import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
 import { useTaxonomy } from "@/lib/taxonomy";
-import { Alert, Button, Card, Checkbox, ErrorText, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
+import { Alert, Avatar, Button, Card, Checkbox, ErrorText, ImagePickButton, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
+import { uploadImage } from "@/lib/upload";
 import { CompanyPicker } from "@/components/CompanyPicker";
 import { EntryStatus, label } from "@/components/status";
 import { fmtDate } from "@/lib/api";
@@ -54,6 +55,27 @@ function Basics() {
         {saved && !error && <Alert tone="good">Saved.</Alert>}
         <Button busy={busy} onClick={save}>Save profile</Button>
       </div>
+    </Card>
+  );
+}
+
+function ProfilePicture() {
+  const { me, refresh } = useSession();
+  const { busy, error, run } = useAction();
+  const p = me!.profile;
+  return (
+    <Card title="Profile picture">
+      <div className="flex flex-wrap items-center gap-4">
+        <Avatar src={p.avatarUrl} name={p.name} size={88} />
+        <div className="space-y-2">
+          <p className="text-sm text-muted">A clear photo of your face helps people recognise you. JPG, PNG or WebP, up to 10 MB. We crop it to a square and remove location data.</p>
+          <div className="flex gap-2">
+            <ImagePickButton busy={busy} onPick={([f]) => run(async () => { await uploadImage("/me/avatar", f); await refresh(); })}>{p.avatarUrl ? "Change picture" : "Upload picture"}</ImagePickButton>
+            {p.avatarUrl && <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(async () => { await api("/me/avatar", { method: "DELETE" }); await refresh(); })}>Remove</Button>}
+          </div>
+        </div>
+      </div>
+      <div className="mt-2"><ErrorText error={error} /></div>
     </Card>
   );
 }
@@ -195,6 +217,7 @@ function Experience() {
 
 function SelfDeclared({ kind }: { kind: "education" | "certifications" }) {
   const { me, refresh } = useSession();
+  const tax = useTaxonomy();
   const items = kind === "education" ? me!.profile.education : me!.profile.certifications;
   const blank = kind === "education" ? { institution: "", degree: "", field: "", startYear: "", endYear: "" } : { name: "", issuer: "", issuedOn: "", expiresOn: "", credentialRef: "" };
   const [f, setF] = useState<any>(null);
@@ -203,8 +226,9 @@ function SelfDeclared({ kind }: { kind: "education" | "certifications" }) {
   const save = () => run(async () => {
     const body = kind === "education"
       ? { institution: f.institution, degree: f.degree, field: f.field || null, startYear: Number(f.startYear), endYear: f.endYear ? Number(f.endYear) : null }
-      : { name: f.name, issuer: f.issuer, issuedOn: f.issuedOn, expiresOn: f.expiresOn || null, credentialRef: f.credentialRef || null };
-    const share = !f.id && f.shareToFeed ? { shareToFeed: true, shareNote: f.shareNote || null } : {};
+      : { catalogId: f.catalogId ? Number(f.catalogId) : null, name: f.catalogId ? "-" : f.name, issuer: f.catalogId ? "-" : f.issuer, issuedOn: f.issuedOn, expiresOn: f.expiresOn || null, credentialRef: f.credentialRef || null };
+    // Education: optional Share to feed (EMP-04). Certifications are always posted; the note is optional.
+    const share = f.id ? {} : kind === "education" ? (f.shareToFeed ? { shareToFeed: true, shareNote: f.shareNote || null } : {}) : { shareNote: f.shareNote || null };
     const r = await api<any>(f.id ? `/me/${kind}/${f.id}` : `/me/${kind}`, { method: f.id ? "PUT" : "POST", body: { ...body, ...share } });
     setShared(r?.shared ? r.postId : null);
     setF(null); await refresh();
@@ -216,8 +240,21 @@ function SelfDeclared({ kind }: { kind: "education" | "certifications" }) {
         <div className="mb-4 grid gap-3 rounded-md border border-line p-4 sm:grid-cols-2">
           {kind === "education"
             ? [input("institution", "Institution"), input("degree", "Degree"), input("field", "Field of study"), input("startYear", "Start year", "number"), input("endYear", "End year", "number")]
-            : [input("name", "Name"), input("issuer", "Issuer"), input("issuedOn", "Issue date", "date"), input("expiresOn", "Expiry date (optional)", "date"), input("credentialRef", "Credential ID or link (optional)")]}
-          {!f.id && (
+            : [
+                <div key="catalog" className="sm:col-span-2">
+                  <Select label="Certification" value={f.catalogId ?? ""} onChange={(e) => setF({ ...f, catalogId: e.target.value })} placeholder="Not on the list (type it below)"
+                    hint="Pick from the list so jobs that require it can recognise it." options={(tax?.certifications ?? []).map((c) => ({ value: c.id, label: `${c.name} · ${c.issuer}` }))} />
+                </div>,
+                ...(f.catalogId ? [] : [input("name", "Name"), input("issuer", "Issuer")]),
+                input("issuedOn", "Issue date", "date"), input("expiresOn", "Expiry date (optional)", "date"), input("credentialRef", "Credential ID or link (optional)"),
+              ]}
+          {!f.id && kind === "certifications" && (
+            <div className="space-y-2 sm:col-span-2">
+              <Alert>This certification will be posted to the feed as an Achievement as soon as you save it.</Alert>
+              <TextArea label="Add a note to the post (optional)" maxLength={500} value={f.shareNote ?? ""} onChange={(e) => setF({ ...f, shareNote: e.target.value })} hint={`${(f.shareNote ?? "").length}/500`} />
+            </div>
+          )}
+          {!f.id && kind === "education" && (
             <div className="space-y-2 sm:col-span-2">
               <Checkbox label="Share to feed as an Achievement post" checked={!!f.shareToFeed} onChange={(e) => setF({ ...f, shareToFeed: e.target.checked })} />
               {f.shareToFeed && <TextArea label="Add a note (optional)" maxLength={500} value={f.shareNote ?? ""} onChange={(e) => setF({ ...f, shareNote: e.target.value })} hint={`${(f.shareNote ?? "").length}/500`} />}
@@ -231,18 +268,18 @@ function SelfDeclared({ kind }: { kind: "education" | "certifications" }) {
         {items.map((x: any) => (
           <li key={x.id} className="flex items-center justify-between py-2">
             <span>
-              {kind === "education" ? <><b>{x.degree}</b>{x.field && `, ${x.field}`} · {x.institution} · {x.startYear}–{x.endYear ?? "present"}</> : <><b>{x.name}</b> · {x.issuer} · {fmtDate(x.issuedOn)}</>}
+              {kind === "education" ? <><b>{x.degree}</b>{x.field && `, ${x.field}`} · {x.institution} · {x.startYear}–{x.endYear ?? "present"}</> : <><b>{x.name}</b> · {x.issuer} · {fmtDate(x.issuedOn)}{x.expiresOn && <> · {x.expired ? "expired" : "expires"} {fmtDate(x.expiresOn)}</>}</>}
               <span className="ml-2 text-xs text-muted">Self-declared</span>
             </span>
             <span className="flex gap-1">
-              <Button size="sm" variant="ghost" onClick={() => setF(kind === "education" ? { ...x, field: x.field ?? "", endYear: x.endYear ?? "" } : { ...x, expiresOn: x.expiresOn ?? "", credentialRef: x.credentialRef ?? "" })}>Edit</Button>
+              <Button size="sm" variant="ghost" onClick={() => setF(kind === "education" ? { ...x, field: x.field ?? "", endYear: x.endYear ?? "" } : { ...x, catalogId: x.catalogId ?? "", expiresOn: x.expiresOn ?? "", credentialRef: x.credentialRef ?? "" })}>Edit</Button>
               <Button size="sm" variant="ghost" onClick={() => run(async () => { await api(`/me/${kind}/${x.id}`, { method: "DELETE" }); await refresh(); })}>Delete</Button>
             </span>
           </li>
         ))}
         {!items.length && !f && <li className="py-2 text-muted">None yet.</li>}
       </ul>
-      {shared && <div className="mt-2"><Alert tone="good">Shared to the feed. <Link href={`/posts/${shared}`} className="underline">See the post</Link></Alert></div>}
+      {shared && <div className="mt-2"><Alert tone="good">Posted to the feed. <Link href={`/posts/${shared}`} className="underline">See the post</Link></Alert></div>}
     </Card>
   );
 }
@@ -258,6 +295,7 @@ export default function MePage() {
       <PageHeader title="Your profile" subtitle={<Link href={`/people/${me.account.id}`} className="underline">See how others see it</Link>} />
       {welcome && <Alert tone="good">Welcome! We sent a verification link to {me.account.email}. Meanwhile, fill in your profile: it is your resume when you apply.</Alert>}
       {me.applyReadiness.length > 0 && <Alert tone="warn">To apply for jobs: {me.applyReadiness.join("; ")}.</Alert>}
+      <ProfilePicture />
       <Basics />
       <OpenToWork />
       <Experience />

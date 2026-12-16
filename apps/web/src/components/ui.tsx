@@ -170,6 +170,31 @@ export function Tabs({ tabs, value, onChange }: { tabs: { id: string; label: Rea
   );
 }
 
+/** Round profile picture or company logo, with initials when there is none. */
+export function Avatar({ src, name, size = 40, square }: { src?: string | null; name: string; size?: number; square?: boolean }) {
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+  const shape = square ? "rounded-md" : "rounded-full";
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" width={size} height={size} className={cx("shrink-0 bg-canvas object-cover", shape, square && "border border-line bg-white object-contain")} style={{ width: size, height: size }} />
+  ) : (
+    <span aria-hidden className={cx("grid shrink-0 place-items-center bg-brand-100 font-semibold text-brand-700", shape)} style={{ width: size, height: size, fontSize: Math.max(10, size * 0.38) }}>{initials}</span>
+  );
+}
+
+/** A button that opens a file picker for one image (JPG, PNG or WebP). */
+export function ImagePickButton({ children, onPick, busy, variant = "secondary", multiple }: { children: React.ReactNode; onPick: (files: File[]) => void; busy?: boolean; variant?: "primary" | "secondary" | "ghost"; multiple?: boolean }) {
+  const id = useId();
+  const styles = { primary: "bg-brand-600 text-white hover:bg-brand-700", secondary: "border border-brand-200 bg-white text-brand-700 hover:bg-brand-50", ghost: "text-brand-700 hover:bg-brand-50" }[variant];
+  return (
+    <label htmlFor={id} className={cx("inline-flex cursor-pointer items-center rounded-md px-2.5 py-1 text-sm font-medium", styles, busy && "pointer-events-none opacity-50")}>
+      {busy ? "Uploading…" : children}
+      <input id={id} type="file" accept="image/jpeg,image/png,image/webp" multiple={multiple} className="sr-only"
+        onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) onPick(f); }} />
+    </label>
+  );
+}
+
 export const Empty = ({ children }: { children: React.ReactNode }) => <p className="py-6 text-center text-sm text-muted">{children}</p>;
 export const Loading = () => <p className="py-6 text-center text-sm text-muted" aria-live="polite">Loading…</p>;
 export { cx };

@@ -8,7 +8,7 @@ import { badRequest, conflict, forbidden, notFound, unprocessable } from "../lib
 import { companyStaff, notify } from "../lib/notify.js";
 import { buildProfile, profileGaps } from "../lib/profile.js";
 import { doc, params, parse } from "../lib/validate.js";
-import { loadJob } from "./jobs.js";
+import { loadJob, missingCerts } from "./jobs.js";
 
 const tags = ["applications"];
 const ACTIVE = ["applied", "viewed", "shortlisted", "interview"];
@@ -70,6 +70,12 @@ export default async function applicationRoutes(app: FastifyInstance) {
     if (await memberRole(db, job.company_id, u.id)) throw forbidden("Members of the hiring company cannot apply to its jobs");
     const gaps = await profileGaps(db, u.id);
     if (gaps.length) throw unprocessable("Complete your profile before applying", gaps.map((message) => ({ field: "profile", message })));
+    // Phase 3: must-have certifications must be on the profile (and not expired) before applying.
+    const missing = await missingCerts(db, u.id, jobId);
+    if (missing.length) {
+      throw unprocessable(`This job needs ${missing.map((c) => c.name).join(" and ")} on your profile`,
+        missing.map((c) => ({ field: "certifications", message: `Add ${c.name} (${c.issuer}) to your profile` })));
+    }
     // A7: the hiring company sees a snapshot taken now, including contact details so it can reach the applicant (D8).
     const snapshot = await buildProfile(db, u.id, { viewerId: null, includeContact: true });
     try {

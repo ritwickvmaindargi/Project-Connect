@@ -6,10 +6,11 @@ import { LIMITS } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useTaxonomy } from "@/lib/taxonomy";
-import { Alert, Button, Card, ErrorText, Loading, PageHeader, Select, Tabs, TextInput } from "@/components/ui";
+import { Alert, Button, Card, ErrorText, ImagePickButton, Loading, PageHeader, Select, Tabs, TextInput } from "@/components/ui";
+import { uploadImage } from "@/lib/upload";
 import { Markdown } from "@/components/posts";
 
-/** POST-04 editor: title, topic, cover image link, Markdown body (headings, lists, links, inline images), draft or publish. */
+/** POST-04 editor: title, topic, cover image (upload or link), Markdown body (headings, lists, links, inline images), draft or publish. */
 export default function BlogEditor() {
   const { id, postId } = useParams<{ id: string; postId: string }>();
   const isNew = postId === "new";
@@ -20,6 +21,8 @@ export default function BlogEditor() {
   const [f, setF] = useState({ title: "", topicId: "", coverUrl: "", body: "" });
   const [view, setView] = useState("write");
   const { busy, error, run } = useAction();
+  const img = useAction();
+  const uploadBlogImage = (f: File) => img.run(async () => (await uploadImage<{ url: string }>(`/companies/${id}/media?purpose=blog_image`, f, "POST")).url);
   useEffect(() => {
     const p = existing.data;
     if (p) setF({ title: p.title ?? "", topicId: String(p.topic?.id ?? ""), coverUrl: p.coverUrl ?? "", body: p.body ?? "" });
@@ -50,21 +53,29 @@ export default function BlogEditor() {
           <TextInput label="Title" value={f.title} maxLength={LIMITS.blogTitleMax} onChange={(e) => setF({ ...f, title: e.target.value })} error={fe.title} />
           <div className="grid gap-4 sm:grid-cols-2">
             <Select label="Topic" value={f.topicId} onChange={(e) => setF({ ...f, topicId: e.target.value })} placeholder="Choose…" options={(tax?.topics ?? []).map((t) => ({ value: t.id, label: t.name }))} error={fe.topicId} />
-            <TextInput label="Cover image link (optional)" placeholder="https://…" value={f.coverUrl} onChange={(e) => setF({ ...f, coverUrl: e.target.value })} error={fe.coverUrl} hint="Image upload is coming; for now paste an https:// link." />
+            <div className="space-y-1">
+              <TextInput label="Cover image (optional)" placeholder="Upload, or paste an https:// link" value={f.coverUrl} onChange={(e) => setF({ ...f, coverUrl: e.target.value })} error={fe.coverUrl} />
+              <ImagePickButton busy={img.busy} onPick={async ([file]) => { const url = await uploadBlogImage(file); if (url) setF((x) => ({ ...x, coverUrl: url })); }}>Upload cover</ImagePickButton>
+            </div>
           </div>
+          <ErrorText error={img.error} />
           <div>
             <Tabs tabs={[{ id: "write", label: "Write" }, { id: "preview", label: "Preview" }]} value={view} onChange={setView} />
             {view === "write" ? (
               <>
                 <textarea aria-label="Body" value={f.body} maxLength={LIMITS.blogMax} onChange={(e) => setF({ ...f, body: e.target.value })}
                   className="min-h-96 w-full rounded-md border border-line px-3 py-2 font-mono text-sm focus:border-brand-600 focus:outline-none" />
+                <div className="mt-1"><ImagePickButton variant="ghost" busy={img.busy} onPick={async ([file]) => {
+                  const url = await uploadBlogImage(file);
+                  if (url) setF((x) => ({ ...x, body: `${x.body}${x.body && !x.body.endsWith("\n") ? "\n\n" : ""}![Describe the image](${url})\n` }));
+                }}>+ Insert image</ImagePickButton></div>
                 <p className="mt-1 text-xs text-muted">
                   {f.body.length.toLocaleString("en-IN")}/{LIMITS.blogMax.toLocaleString("en-IN")} · Formatting: <code>## Heading</code>, <code>- list item</code>, <code>[link text](https://…)</code>, <code>![image description](https://…)</code>, <code>**bold**</code>
                 </p>
               </>
             ) : (
               <div className="min-h-96 rounded-md border border-line p-4">
-                {f.coverUrl.startsWith("https://") && (
+                {(f.coverUrl.startsWith("https://") || f.coverUrl.startsWith("/api/media/")) && (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={f.coverUrl} alt="" className="mb-3 max-h-80 w-full rounded-md object-cover" />
                 )}

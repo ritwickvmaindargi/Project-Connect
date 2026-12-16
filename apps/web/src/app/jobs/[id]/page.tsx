@@ -9,6 +9,7 @@ import { useSession } from "@/lib/session";
 import { Alert, Badge, Button, ButtonLink, Card, ErrorText, Loading, TextArea, VerifiedBadge } from "@/components/ui";
 import { AppStatus, label } from "@/components/status";
 import { ReportButton } from "@/components/ReportButton";
+import { SaveJobButton } from "@/components/SaveJobButton";
 
 const yn = (v: boolean | null) => (v == null ? "Not stated" : v ? "Yes" : "No");
 const ACTIVE = ["applied", "viewed", "shortlisted", "interview"];
@@ -48,6 +49,18 @@ export default function JobDetail() {
             <div><dt className="text-muted">Experience</dt><dd>{j.experience.min}–{j.experience.max} years</dd></div>
             <div><dt className="text-muted">Openings</dt><dd>{j.openings}</dd></div>
           </dl>
+          {j.requiredCertifications.length > 0 && (
+            <div className="mt-4 rounded-md border border-accent-100 bg-accent-50 p-3 text-sm">
+              <div className="font-medium">Must-have certifications</div>
+              <ul className="mt-1 space-y-0.5">
+                {j.requiredCertifications.map((c: any) => {
+                  const missing = j.viewerMissingCertifications.some((m: any) => m.id === c.id);
+                  return <li key={c.id}>{me && !j.canManage ? (missing ? <span className="text-red-700">✗ </span> : <span className="text-green-700">✓ </span>) : "• "}{c.name} <span className="text-muted">· {c.issuer}</span></li>;
+                })}
+              </ul>
+              <p className="mt-1 text-xs text-muted">Applicants need these on their profile, and not expired.</p>
+            </div>
+          )}
           {j.skills.length > 0 && <div className="mt-4 flex flex-wrap gap-1">{j.skills.map((s: any) => <Badge key={s.id} tone="info">{s.name}</Badge>)}</div>}
           <div className="mt-4 whitespace-pre-line text-sm">{j.description}</div>
         </Card>
@@ -67,6 +80,11 @@ export default function JobDetail() {
           : !me ? <div className="mt-3"><ButtonLink href="/signup">Join to apply</ButtonLink></div>
           : active ? null
           : me.applyReadiness.length ? <Alert tone="warn">To apply: {me.applyReadiness.join("; ")}. <Link href="/me" className="underline">Edit profile</Link></Alert>
+          : j.viewerMissingCertifications.length ? (
+            <div className="mt-3"><Alert tone="warn">
+              You can apply once your profile has {j.viewerMissingCertifications.map((c: any) => c.name).join(" and ")}. <Link href="/me" className="underline">Add a certification</Link>
+            </Alert></div>
+          )
           : applying ? (
             <div className="mt-3 space-y-2">
               <p className="text-sm">Your profile is your resume. The company sees it as it is now, plus your email and phone so they can contact you.</p>
@@ -89,8 +107,10 @@ export default function JobDetail() {
             )}
           </Card>
         ))}
+        {me && !j.canManage && <SaveJobButton jobId={j.id} saved={j.viewerSaved} />}
         <ReportButton targetType="job" targetId={j.id} />
       </aside>
     </div>
   );
 }
+

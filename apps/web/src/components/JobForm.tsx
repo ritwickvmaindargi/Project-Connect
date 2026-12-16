@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { EMPLOYMENT_TYPES, PAY_PERIODS, publishProblems, WORK_MODES } from "@connect/shared";
+import { EMPLOYMENT_TYPES, LIMITS, PAY_PERIODS, publishProblems, WORK_MODES } from "@connect/shared";
 import { useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Button, ErrorText, Loading, MultiPick, Select, TextArea, TextInput, YesNo } from "./ui";
 import { label } from "./status";
@@ -10,6 +10,7 @@ export interface JobFormValue {
   title: string; roleId: number | ""; description: string; locationIds: number[]; workMode: string; employmentType: string;
   expMin: number; expMax: number; skillIds: number[]; openings: number; salaryMin: number | ""; salaryMax: number | ""; currency: string; payPeriod: string;
   visaSponsorship: boolean | null; hiringForeigners: boolean | null; relocationSupport: boolean | null; hiringType: string | null; clientName: string;
+  requiredCertIds: number[];
 }
 
 export function jobFromApi(j: any): JobFormValue {
@@ -17,7 +18,7 @@ export function jobFromApi(j: any): JobFormValue {
     title: j.title, roleId: j.role.id, description: j.description, locationIds: j.locations.map((l: any) => l.id), workMode: j.workMode, employmentType: j.employmentType,
     expMin: j.experience.min, expMax: j.experience.max, skillIds: j.skills.map((s: any) => s.id), openings: j.openings, salaryMin: j.salary.min ?? "", salaryMax: j.salary.max ?? "",
     currency: j.salary.currency, payPeriod: j.salary.period, visaSponsorship: j.visaSponsorship, hiringForeigners: j.hiringForeigners, relocationSupport: j.relocationSupport,
-    hiringType: j.hiringType, clientName: j.clientName ?? "",
+    hiringType: j.hiringType, clientName: j.clientName ?? "", requiredCertIds: (j.requiredCertifications ?? []).map((c: any) => c.id),
   };
 }
 
@@ -32,7 +33,7 @@ export function JobForm({ initial, policy, isAgency, onSubmit, submitLabel, busy
   const [v, setV] = useState<JobFormValue>(initial ?? {
     title: "", roleId: "", description: "", locationIds: [], workMode: policy?.workMode ?? "hybrid", employmentType: "full_time", expMin: 0, expMax: 3, skillIds: [], openings: 1,
     salaryMin: "", salaryMax: "", currency: "INR", payPeriod: "year", visaSponsorship: policy?.defaultVisaSponsorship ?? null, hiringForeigners: policy?.defaultHiringForeigners ?? null,
-    relocationSupport: policy?.relocationSupport ?? null, hiringType: isAgency ? null : "direct", clientName: "",
+    relocationSupport: policy?.relocationSupport ?? null, hiringType: isAgency ? null : "direct", clientName: "", requiredCertIds: [],
   });
   if (!tax) return <Loading />;
   const fe = error?.fields ?? {};
@@ -52,6 +53,9 @@ export function JobForm({ initial, policy, isAgency, onSubmit, submitLabel, busy
       </div>
       <MultiPick label="Locations" items={tax.locations} value={v.locationIds} onChange={(locationIds) => setV({ ...v, locationIds })} />
       <MultiPick label="Skills" items={tax.skills} value={v.skillIds} onChange={(skillIds) => setV({ ...v, skillIds })} max={30} />
+      <MultiPick label="Must-have certifications" items={tax.certifications.map((c) => ({ id: c.id, name: `${c.name} · ${c.issuer}` }))} value={v.requiredCertIds}
+        onChange={(requiredCertIds) => setV({ ...v, requiredCertIds })} max={LIMITS.requiredCertsMax}
+        hint="Optional. People without these on their profile cannot apply. Changes apply to new applications only" />
       <TextArea label="Description" value={v.description} onChange={set("description")} error={fe.description} rows={8} />
       <fieldset className="rounded-md border border-line p-4">
         <legend className="px-1 text-sm font-semibold">Pay and visa (required to publish)</legend>

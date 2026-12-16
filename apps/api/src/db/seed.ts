@@ -5,7 +5,7 @@
 import { fileURLToPath } from "node:url";
 import { hashPassword } from "../lib/crypto.js";
 import { createDb, type Sql } from "./index.js";
-import { LOCATIONS, ROLES, SKILLS, TOPICS } from "./taxonomy.js";
+import { CERTIFICATIONS, LOCATIONS, ROLES, SKILLS, TOPICS } from "./taxonomy.js";
 
 export async function seedTaxonomy(sql: Sql) {
   for (const industry of ["it", "marketing"] as const) {
@@ -13,6 +13,7 @@ export async function seedTaxonomy(sql: Sql) {
     for (const name of SKILLS[industry]) await sql`INSERT INTO skills (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
   }
   for (const name of TOPICS) await sql`INSERT INTO topics (name) VALUES (${name}) ON CONFLICT DO NOTHING`;
+  for (const [name, issuer, industry] of CERTIFICATIONS) await sql`INSERT INTO cert_catalog (name, issuer, industry) VALUES (${name}, ${issuer}, ${industry}) ON CONFLICT DO NOTHING`;
   for (const [name, state, country] of LOCATIONS) await sql`INSERT INTO locations (name, state, country) VALUES (${name}, ${state}, ${country}) ON CONFLICT DO NOTHING`;
 }
 
@@ -111,6 +112,26 @@ export async function seedDemoContent(sql: Sql) {
   return true;
 }
 
+/**
+ * Phase 3 demo content: a certification on Asha's profile (posted to the feed) and a must-have certification
+ * on one Acme job. Runs once (when no job has must-have certifications), so it also fills older demo databases.
+ */
+export async function seedPhase3Demo(sql: Sql) {
+  if ((await sql`SELECT 1 FROM job_required_certs LIMIT 1`).length) return false;
+  const [asha] = await sql`SELECT id FROM users WHERE email = 'asha@example.com'`;
+  const [job] = await sql`SELECT j.id FROM jobs j JOIN companies c ON c.id = j.company_id WHERE c.domain = 'acme.test' AND j.title LIKE 'Senior Backend%'`;
+  if (!asha || !job) return false;
+  const cert = async (name: string) => (await sql`SELECT id, name, issuer FROM cert_catalog WHERE name = ${name}`)[0];
+  const aws = await cert("AWS Certified Solutions Architect – Associate");
+  const cka = await cert("Certified Kubernetes Administrator (CKA)");
+  await sql`INSERT INTO job_required_certs (job_id, catalog_id) VALUES (${job.id}, ${cka.id})`;
+  const [c] = await sql`INSERT INTO certifications (user_id, catalog_id, name, issuer, issued_on, expires_on)
+    VALUES (${asha.id}, ${aws.id}, ${aws.name}, ${aws.issuer}, '2025-03-10', '2028-03-10') RETURNING id`;
+  await sql`INSERT INTO posts (type, author_user_id, certification_id, body, published_at)
+    VALUES ('achievement', ${asha.id}, ${c.id}, 'Passed the AWS Solutions Architect exam. Next up: Kubernetes.', now() - interval '1 hour')`;
+  return true;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sql = createDb();
   try {
@@ -123,6 +144,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       console.log("seeded demo data (password for all demo accounts: password1234)");
     }
     if (process.argv.includes("--demo") && (await seedDemoContent(sql))) console.log("seeded demo posts");
+    if (process.argv.includes("--demo") && (await seedPhase3Demo(sql))) console.log("seeded Phase 3 demo data");
   } finally {
     await sql.end();
   }

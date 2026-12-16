@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useApi } from "@/lib/hooks";
 import { fmtDate } from "@/lib/api";
-import { Alert, Badge, Card, Loading, VerifiedBadge } from "@/components/ui";
+import { Alert, Avatar, Badge, Card, Loading, VerifiedBadge } from "@/components/ui";
 import { EntryStatus, label } from "@/components/status";
 import { BlockButton, FollowButton, ReportButton } from "@/components/ReportButton";
 import { PostList } from "@/components/posts";
@@ -18,11 +18,14 @@ export default function Person() {
     <div className="space-y-6">
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-4">
+          <Avatar src={p.avatarUrl} name={p.name} size={88} />
           <div>
             <h1 className="text-2xl font-semibold text-brand-800">{p.name} {p.isFresher && <Badge tone="info">Fresher</Badge>}</h1>
             <p className="text-muted">{p.headline}</p>
             <p className="mt-1 text-sm text-muted">{[p.primaryRole?.name, p.location?.name, p.industry === "it" ? "IT" : p.industry === "marketing" ? "Marketing" : null].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-sm text-muted">{p.followers} followers · {p.following} following · Verified work history: {p.verifiedWorkHistory.verified} of {p.verifiedWorkHistory.total}</p>
+          </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <FollowButton targetType="user" targetId={p.id} following={p.viewerFollows} onChange={reload} />
@@ -74,7 +77,7 @@ export default function Person() {
           {!p.education.length && <p className="text-sm text-muted">None listed.</p>}
         </Card>
         <Card title="Certifications">
-          {p.certifications.map((x: any) => <p key={x.id} className="text-sm"><b>{x.name}</b> · {x.issuer} · {fmtDate(x.issuedOn)} {x.credentialRef && (x.credentialRef.startsWith("http") ? <a href={x.credentialRef} className="underline" rel="noopener nofollow">credential</a> : `(${x.credentialRef})`)} <span className="text-xs text-muted">Self-declared</span></p>)}
+          {p.certifications.map((x: any) => <p key={x.id} className="text-sm"><b>{x.name}</b> · {x.issuer} · {fmtDate(x.issuedOn)}{x.expired && <span className="text-muted"> · expired</span>} {x.credentialRef && (x.credentialRef.startsWith("http") ? <a href={x.credentialRef} className="underline" rel="noopener nofollow">credential</a> : `(${x.credentialRef})`)} <span className="text-xs text-muted">Self-declared</span></p>)}
           {!p.certifications.length && <p className="text-sm text-muted">None listed.</p>}
         </Card>
       </div>
