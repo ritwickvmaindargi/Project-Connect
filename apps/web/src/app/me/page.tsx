@@ -198,12 +198,15 @@ function SelfDeclared({ kind }: { kind: "education" | "certifications" }) {
   const items = kind === "education" ? me!.profile.education : me!.profile.certifications;
   const blank = kind === "education" ? { institution: "", degree: "", field: "", startYear: "", endYear: "" } : { name: "", issuer: "", issuedOn: "", expiresOn: "", credentialRef: "" };
   const [f, setF] = useState<any>(null);
+  const [shared, setShared] = useState<string | null>(null);
   const { busy, error, run } = useAction();
   const save = () => run(async () => {
     const body = kind === "education"
       ? { institution: f.institution, degree: f.degree, field: f.field || null, startYear: Number(f.startYear), endYear: f.endYear ? Number(f.endYear) : null }
       : { name: f.name, issuer: f.issuer, issuedOn: f.issuedOn, expiresOn: f.expiresOn || null, credentialRef: f.credentialRef || null };
-    await api(f.id ? `/me/${kind}/${f.id}` : `/me/${kind}`, { method: f.id ? "PUT" : "POST", body });
+    const share = !f.id && f.shareToFeed ? { shareToFeed: true, shareNote: f.shareNote || null } : {};
+    const r = await api<any>(f.id ? `/me/${kind}/${f.id}` : `/me/${kind}`, { method: f.id ? "PUT" : "POST", body: { ...body, ...share } });
+    setShared(r?.shared ? r.postId : null);
     setF(null); await refresh();
   });
   const input = (k: string, l: string, type = "text") => <TextInput key={k} label={l} type={type} value={f[k] ?? ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} />;
@@ -214,6 +217,12 @@ function SelfDeclared({ kind }: { kind: "education" | "certifications" }) {
           {kind === "education"
             ? [input("institution", "Institution"), input("degree", "Degree"), input("field", "Field of study"), input("startYear", "Start year", "number"), input("endYear", "End year", "number")]
             : [input("name", "Name"), input("issuer", "Issuer"), input("issuedOn", "Issue date", "date"), input("expiresOn", "Expiry date (optional)", "date"), input("credentialRef", "Credential ID or link (optional)")]}
+          {!f.id && (
+            <div className="space-y-2 sm:col-span-2">
+              <Checkbox label="Share to feed as an Achievement post" checked={!!f.shareToFeed} onChange={(e) => setF({ ...f, shareToFeed: e.target.checked })} />
+              {f.shareToFeed && <TextArea label="Add a note (optional)" maxLength={500} value={f.shareNote ?? ""} onChange={(e) => setF({ ...f, shareNote: e.target.value })} hint={`${(f.shareNote ?? "").length}/500`} />}
+            </div>
+          )}
           <div className="sm:col-span-2"><ErrorText error={error} /></div>
           <div className="flex gap-2"><Button busy={busy} onClick={save}>Save</Button><Button variant="ghost" onClick={() => setF(null)}>Cancel</Button></div>
         </div>
@@ -233,7 +242,7 @@ function SelfDeclared({ kind }: { kind: "education" | "certifications" }) {
         ))}
         {!items.length && !f && <li className="py-2 text-muted">None yet.</li>}
       </ul>
-      <p className="mt-2 text-xs text-muted">Sharing these to the feed as Achievement posts arrives with the feed in Phase 2.</p>
+      {shared && <div className="mt-2"><Alert tone="good">Shared to the feed. <Link href={`/posts/${shared}`} className="underline">See the post</Link></Alert></div>}
     </Card>
   );
 }

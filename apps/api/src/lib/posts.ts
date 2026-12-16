@@ -70,8 +70,11 @@ export const postFrom = (db: Db) => db`
   posts p JOIN users au ON au.id = p.author_user_id JOIN employee_profiles ap ON ap.user_id = p.author_user_id
   LEFT JOIN companies co ON co.id = p.author_company_id LEFT JOIN topics t ON t.id = p.topic_id`;
 
+/** Plain-text excerpt of a Markdown blog body: images dropped, links unwrapped, headings end with a colon. */
 const stripMarkdown = (s: string) =>
-  s.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[#>*_`~-]+/g, " ").replace(/\s+/g, " ").trim();
+  s.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s*(.+?)\s*#*$/gm, "$1:").replace(/^\s*(?:[-*+]|\d+\.)\s+/gm, "").replace(/^\s*>\s?/gm, "")
+    .replace(/[*_`~]+/g, "").replace(/\s+/g, " ").trim();
 
 /**
  * Loads posts by id in the given order and shapes them for the API. `full` returns the whole blog body;

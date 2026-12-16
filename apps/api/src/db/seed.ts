@@ -70,6 +70,47 @@ export async function seedDemo(sql: Sql) {
   }
 }
 
+/**
+ * Phase 2 demo content: diaries, an achievement, a company blog, follows, comments and likes.
+ * Runs once (when no posts exist), so it also fills a demo database seeded before Phase 2.
+ */
+export async function seedDemoContent(sql: Sql) {
+  if ((await sql`SELECT 1 FROM posts LIMIT 1`).length) return false;
+  const uid = async (email: string) => (await sql`SELECT id FROM users WHERE email = ${email}`)[0]?.id as string | undefined;
+  const [owner, rec, asha, kabir] = await Promise.all(["owner@acme.test", "recruiter@acme.test", "asha@example.com", "fresher@example.com"].map(uid));
+  const [acme] = await sql`SELECT id FROM companies WHERE domain = 'acme.test'`;
+  if (!owner || !rec || !asha || !kabir || !acme) return false;
+  const topic = async (n: string) => (await sql`SELECT id FROM topics WHERE name = ${n}`)[0].id as number;
+  const ago = (h: number) => new Date(Date.now() - h * 3600e3);
+  const post = async (o: Record<string, unknown>) => (await sql`INSERT INTO posts ${sql(o as any)} RETURNING id`)[0].id as string;
+
+  for (const [f, t] of [[asha, owner], [asha, kabir], [kabir, asha], [owner, asha], [rec, asha], [kabir, owner]]) {
+    await sql`INSERT INTO follows (follower_user_id, target_type, target_id) VALUES (${f}, 'user', ${t}) ON CONFLICT DO NOTHING`;
+  }
+  for (const f of [asha, kabir]) await sql`INSERT INTO follows (follower_user_id, target_type, target_id) VALUES (${f}, 'company', ${acme.id}) ON CONFLICT DO NOTHING`;
+
+  const d1 = await post({ type: "diary", author_user_id: owner, topic_id: await topic("Leadership"), published_at: ago(30),
+    body: "We stopped doing status meetings and moved to a written update every Friday. Two months in: fewer interruptions, better decisions, and people who were quiet in meetings now write the most thoughtful updates." });
+  const d2 = await post({ type: "diary", author_user_id: kabir, topic_id: await topic("Freshers"), published_at: ago(20),
+    body: "Third technical interview this month. What finally helped: explaining my thinking out loud before writing any code. The interviewer said that mattered more than the final answer." });
+  const [ed] = await sql`INSERT INTO education (user_id, institution, degree, field, start_year, end_year) VALUES (${kabir}, 'College of Engineering Pune', 'B.Tech', 'Computer Engineering', 2022, 2026) RETURNING id`;
+  await post({ type: "achievement", author_user_id: kabir, education_id: ed.id, published_at: ago(12), body: "Graduated! Grateful to my teachers and my batchmates." });
+  const blog = await post({ type: "blog", author_user_id: owner, author_company_id: acme.id, topic_id: await topic("Engineering"), published_at: ago(6),
+    title: "How we review code at Acme",
+    body: "Code review is where most of our learning happens. Here is what we have settled on after three years.\n\n## Small changes\n\nWe aim for pull requests a reviewer can read in fifteen minutes. Big changes are split behind a flag.\n\n## Two kinds of comments\n\n- **Must fix**: correctness, security, or something that will hurt users.\n- **Suggestion**: taste. The author decides.\n\n## Reply within a working day\n\nA review that waits a week costs more than a review that is a little rushed.\n\nWe are hiring backend engineers in Bengaluru: see our open jobs on the company page." });
+  const d3 = await post({ type: "diary", author_user_id: asha, topic_id: await topic("Engineering"), published_at: ago(2),
+    body: "Spent the day chasing a slow query. The fix was a missing index on a foreign key, again. Writing it down so future me checks that first." });
+
+  const c1 = (await sql`INSERT INTO comments (post_id, author_user_id, body, created_at) VALUES (${d3}, ${kabir}, 'Which tool did you use to find it? EXPLAIN ANALYZE?', ${ago(1.5)}) RETURNING id`)[0].id;
+  await sql`INSERT INTO comments (post_id, parent_id, author_user_id, body, created_at) VALUES (${d3}, ${c1}, ${asha}, 'Yes, EXPLAIN ANALYZE plus pg_stat_statements to find the worst offenders.', ${ago(1)})`;
+  await sql`INSERT INTO comments (post_id, author_user_id, as_company_id, body, created_at) VALUES (${blog}, ${rec}, ${acme.id}, 'Happy to answer questions about how reviews work for new joiners.', ${ago(5)})`;
+  await sql`INSERT INTO comments (post_id, author_user_id, body, created_at) VALUES (${d2}, ${owner}, 'Great advice for anyone interviewing. Thinking out loud is exactly what we look for.', ${ago(18)})`;
+  for (const [t, u] of [[d1, asha], [d1, rec], [d2, asha], [d2, owner], [blog, asha], [blog, kabir], [d3, kabir], [d3, owner]]) {
+    await sql`INSERT INTO reactions (target_type, target_id, user_id) VALUES ('post', ${t}, ${u}) ON CONFLICT DO NOTHING`;
+  }
+  return true;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sql = createDb();
   try {
@@ -81,6 +122,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       await seedDemo(sql);
       console.log("seeded demo data (password for all demo accounts: password1234)");
     }
+    if (process.argv.includes("--demo") && (await seedDemoContent(sql))) console.log("seeded demo posts");
   } finally {
     await sql.end();
   }

@@ -1,8 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useApi } from "@/lib/hooks";
+import { useEffect, useState } from "react";
+import { api, qs } from "@/lib/api";
+import { useAction, useApi } from "@/lib/hooks";
+import { useTaxonomy } from "@/lib/taxonomy";
+import { DiaryComposer, JobFeedCard, PostCard } from "@/components/posts";
 import { useSession } from "@/lib/session";
-import { Alert, ButtonLink, Card, Loading } from "@/components/ui";
+import { Alert, Button, ButtonLink, Card, ErrorText, Loading, Tabs } from "@/components/ui";
 import { AppStatus } from "@/components/status";
 
 function Landing() {
@@ -24,11 +28,65 @@ function Landing() {
   );
 }
 
+function Feed() {
+  const tax = useTaxonomy();
+  const [tab, setTab] = useState<"following" | "explore">("following");
+  const [industry, setIndustry] = useState("");
+  const [topicId, setTopicId] = useState("");
+  const [items, setItems] = useState<any[] | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+  const { busy, error, run } = useAction();
+  const path = (c?: string | null) => `/feed/${tab}?${qs({ cursor: c, industry: tab === "explore" ? industry : "", topicId: tab === "explore" ? topicId : "" })}`;
+  useEffect(() => {
+    setItems(null);
+    run(async () => { const r = await api<any>(path()); setItems(r.items); setCursor(r.nextCursor); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, industry, topicId, version]);
+  const more = () => run(async () => { const r = await api<any>(path(cursor)); setItems([...(items ?? []), ...r.items]); setCursor(r.nextCursor); });
+  const reload = () => setVersion((v) => v + 1);
+  return (
+    <div className="space-y-4">
+      <DiaryComposer onPosted={() => { setTab("following"); reload(); }} />
+      <Tabs tabs={[{ id: "following", label: "Following" }, { id: "explore", label: "Explore" }]} value={tab} onChange={(t) => setTab(t as any)} />
+      {tab === "explore" && (
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="Industry" value={industry} onChange={(e) => setIndustry(e.target.value)} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
+            <option value="">All industries</option><option value="it">IT</option><option value="marketing">Marketing</option>
+          </select>
+          <select aria-label="Topic" value={topicId} onChange={(e) => setTopicId(e.target.value)} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
+            <option value="">All topics</option>
+            {tax?.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </div>
+      )}
+      <ErrorText error={error} />
+      {items === null ? <Loading /> : (
+        <div className="space-y-3">
+          {items.map((i) => i.kind === "job" ? <JobFeedCard key={"j" + i.job.id} job={i.job} /> : <PostCard key={i.post.id} post={i.post} onChanged={reload} />)}
+          {!items.length && (
+            <Card>
+              <p className="text-sm text-muted">
+                {tab === "following"
+                  ? <>Nothing here yet. Follow people and companies to see their posts, in the order they were written. Try <button className="underline" onClick={() => setTab("explore")}>Explore</button> or <Link href="/search" className="underline">find people</Link>.</>
+                  : "No posts match these filters."}
+              </p>
+            </Card>
+          )}
+          {cursor && <div className="text-center"><Button variant="secondary" busy={busy} onClick={more}>Show older posts</Button></div>}
+          {items.length > 0 && !cursor && <p className="py-2 text-center text-xs text-muted">You&apos;re all caught up.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Dashboard() {
   const { me } = useSession();
   const apps = useApi<any[]>("/me/applications");
   if (!me) return null;
   const active = (apps.data ?? []).filter((a) => ["applied", "viewed", "shortlisted", "interview"].includes(a.status));
+  const posters = me.memberships.filter((m) => ["owner", "admin", "content_editor"].includes(m.role));
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Hello, {me.profile.name.split(" ")[0]}</h1>
@@ -37,28 +95,32 @@ function Dashboard() {
           Finish your profile to apply for jobs: {me.applyReadiness.join("; ")}. <Link href="/me" className="underline">Edit profile</Link>
         </Alert>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Active applications" actions={<Link href="/applications" className="text-sm text-brand-700 underline">All</Link>}>
-          {apps.loading ? <Loading /> : active.length ? (
-            <ul className="divide-y divide-line">
-              {active.slice(0, 5).map((a) => (
-                <li key={a.id} className="flex items-center justify-between py-2 text-sm">
-                  <Link href={`/jobs/${a.job.id}`} className="hover:underline">{a.job.title} · {a.job.company.name}</Link>
-                  <AppStatus status={a.status} />
-                </li>
-              ))}
-            </ul>
-          ) : <p className="text-sm text-muted">No active applications. <Link href="/jobs" className="underline">Find jobs</Link></p>}
-        </Card>
-        <Card title="Your companies">
-          {me.memberships.length ? (
-            <ul className="space-y-2 text-sm">
-              {me.memberships.map((m) => <li key={m.companyId}><Link href={`/companies/${m.companyId}/manage`} className="underline">{m.name}</Link> <span className="text-muted">· {m.role.replace("_", " ")}</span></li>)}
-            </ul>
-          ) : <p className="text-sm text-muted">Hiring? <Link href="/companies/new" className="underline">Create your company profile</Link> or ask your company&apos;s admin to give you a role.</p>}
-        </Card>
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+        <Feed />
+        <aside className="space-y-4">
+          <Card title="Active applications" actions={<Link href="/applications" className="text-sm text-brand-700 underline">All</Link>}>
+            {apps.loading ? <Loading /> : active.length ? (
+              <ul className="divide-y divide-line">
+                {active.slice(0, 5).map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                    <Link href={`/jobs/${a.job.id}`} className="hover:underline">{a.job.title} · {a.job.company.name}</Link>
+                    <AppStatus status={a.status} />
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted">No active applications. <Link href="/jobs" className="underline">Find jobs</Link></p>}
+          </Card>
+          <Card title="Your companies">
+            {me.memberships.length ? (
+              <ul className="space-y-2 text-sm">
+                {me.memberships.map((m) => <li key={m.companyId}><Link href={m.role === "content_editor" ? `/companies/${m.companyId}/blogs` : `/companies/${m.companyId}/manage`} className="underline">{m.name}</Link> <span className="text-muted">· {m.role.replace("_", " ")}</span></li>)}
+              </ul>
+            ) : <p className="text-sm text-muted">Hiring? <Link href="/companies/new" className="underline">Create your company profile</Link> or ask your company&apos;s admin to give you a role.</p>}
+            {posters.length > 0 && <p className="mt-3 text-sm"><Link href={`/companies/${posters[0].companyId}/blogs/new`} className="text-brand-700 underline">Write a company blog post</Link></p>}
+          </Card>
+          <p className="px-1 text-xs text-muted">A calm feed: posts appear in the order they were written. No ads, no reposts. <Link href="/settings#topics" className="underline">Mute topics</Link></p>
+        </aside>
       </div>
-      <p className="text-sm text-muted">The home feed (diaries, achievements and company blogs) arrives in Phase 2.</p>
     </div>
   );
 }

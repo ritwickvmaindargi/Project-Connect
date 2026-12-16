@@ -6,6 +6,7 @@ import { salaryText } from "@/lib/api";
 import { Alert, Badge, ButtonLink, Card, Loading, PageHeader, VerifiedBadge } from "@/components/ui";
 import { label } from "@/components/status";
 import { BlockButton, FollowButton, ReportButton } from "@/components/ReportButton";
+import { PostList } from "@/components/posts";
 
 const yn = (v: boolean | null) => (v == null ? "Not stated" : v ? "Yes" : "No");
 
@@ -23,6 +24,7 @@ export default function Company() {
         subtitle={<>{c.industry === "it" ? "IT" : "Marketing"} · {c.sizeBand} employees{c.hqLocation?.name && ` · ${c.hqLocation.name}`} · <a href={c.website} className="underline" rel="noopener nofollow">{c.domain}</a> · {c.followers} followers · {c.verifiedEmployees} verified employees</>}
         actions={<>
           <FollowButton targetType="company" targetId={c.id} following={c.viewerFollows} onChange={reload} />
+          {["owner", "admin", "content_editor"].includes(c.viewerRole) && <ButtonLink href={`/companies/${c.id}/blogs`} variant="secondary">Posts</ButtonLink>}
           {c.viewerRole && c.viewerRole !== "content_editor" && <ButtonLink href={`/companies/${c.id}/manage`} variant="secondary">Manage</ButtonLink>}
         </>}
       />
@@ -50,6 +52,10 @@ export default function Company() {
           {jobs.data && !jobs.data.some((j) => j.status === "open") && <li className="py-2 text-sm text-muted">No open jobs.</li>}
         </ul>
       </Card>
+      <div>
+        <h2 className="mb-3 text-base font-semibold">Posts</h2>
+        <PostList path={`/companies/${c.id}/posts`} empty="No posts yet." />
+      </div>
       <p className="text-sm text-muted">Work here? <Link href="/me" className="underline">Add it to your experience</Link> and the company&apos;s admins will be asked to approve it.</p>
       <div className="flex gap-2"><ReportButton targetType="company" targetId={c.id} /><BlockButton targetType="company" targetId={c.id} /></div>
     </div>

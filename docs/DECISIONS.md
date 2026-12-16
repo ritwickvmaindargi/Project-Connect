@@ -1,6 +1,6 @@
 # Decisions and assumptions
 
-Status of the open items in docs/BRD.md section 13, plus choices made while building Phase 0 and 1.
+Status of the open items in docs/BRD.md section 13, plus choices made while building Phases 0, 1 and 2.
 Items marked **Guess** were not in the BRD and need the product owner's confirmation.
 
 ## Stack (BRD s.10)
@@ -24,7 +24,7 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 | A2 | Shortlisted / Interview restart the 30-day timer | Built as written. |
 | A3 | Agencies label jobs Direct / On behalf of client; agencies manually reviewed | Built: domain verification puts agencies in Under review; Platform Admin approves. |
 | A4 | Max salary ≤ 2 × min | Built, configurable via `SALARY_MAX_RATIO`. |
-| A5 | Posting limits | Phase 2 (posts). |
+| A5 | Posting limits | Built in Phase 2: 3 diaries a day per person, 3 feed posts a day per company (see P3). |
 | A6 | Minimum age 18 | Built (sign-up checkbox, consent record). |
 | A7 | Recruiters see a snapshot taken at apply time | Built. |
 | A8 | Product name, topics, roles, skills | **Placeholder**: "Connect"; starter lists in `apps/api/src/db/taxonomy.ts`, editable in the admin console. |
@@ -55,3 +55,24 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 - Automated text filters / spam detection beyond rate limits (MOD-02/04).
 - Metrics dashboard (ADM-04, Should).
 - Mobile apps and push (planned right after Phase 1 web).
+
+## Phase 2 (content) guesses
+
+- **P1 Blog format and images.** Blog bodies are Markdown (headings, lists, links, bold, inline images), rendered without raw HTML; links and images must be http(s), images https. There is no image upload yet (no S3-compatible storage), so the cover image and inline images are https links. The cover is optional for now. Upload arrives with team photos in Phase 3.
+- **P2 Who posts for a company.** Owners, Admins and Content Editors can write, publish, edit and delete blogs and comment as the company. Recruiters cannot. The company must be verified to publish (COM-03); unverified companies can keep drafts.
+- **P3 "Per day".** A calendar day in India time (Asia/Kolkata). Deleted posts still count, so post-delete-repost cannot get around the limit. Achievement posts do not count toward the diary limit. Only published blogs count toward the company limit (drafts do not); job postings never count (POST-05).
+- **P4 Edit window for blogs.** The 15-minute window (POST-06) applies to published blogs too. Drafts can be edited any time with no Edited marker.
+- **P5 No links in diaries.** Rejected when the text contains `http(s)://`, `www.`, or a bare domain with a common ending (`.com`, `.in`, `.io`, ...). `Node.js`-style words are allowed.
+- **P6 Two-level comments.** Replying to a reply attaches to the same top-level comment. A deleted comment stays as "This comment was deleted" only while it has replies.
+- **P7 Likes are personal.** People like as themselves, never as a company. Likes on comments do not notify.
+- **P8 Notifications.** New events: `post_commented`, `comment_replied`, `post_liked`. In-app on, email off by default. The person who wrote a company blog is the one notified.
+- **P9 Visibility.** Single posts and post search are public by link; feeds need sign-in. A person who blocked you: you cannot see, like or comment on their posts. Muted accounts and muted topics are hidden from feeds (still reachable by link and search).
+- **P10 Account deletion.** Personal diaries, achievements and comments are deleted, likes removed. Blogs written for a company stay with the company.
+- **P11 Job cards.** The Following feed shows a card when a followed company publishes a job, while the job is open. Explore shows posts only.
+- **P12 Achievement topic.** Achievement posts have no topic, so they show under Explore only when no topic filter is set.
+
+## Not in Phase 2 (to schedule)
+
+- Image upload for blogs (with team photos, Phase 3).
+- Automated text filters on posts and comments (MOD-02) beyond the link rule and rate limits.
+- Mobile apps for Phase 2 screens (same API).

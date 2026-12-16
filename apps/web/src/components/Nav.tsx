@@ -28,12 +28,12 @@ export function Nav() {
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-2" aria-label="Main">
         <Link href="/" className="mr-3 text-lg font-semibold text-brand-700">Connect</Link>
         {link("/jobs", "Jobs")}
-        {link("/search", "People & companies")}
+        {link("/search", "Search")}
         {me && link("/applications", "My applications")}
         <div className="ml-auto flex items-center gap-1">
           {me ? (
             <>
-              {me.memberships.map((m) => link(`/companies/${m.companyId}/manage`, m.name))}
+              {me.memberships.map((m) => <span key={m.companyId}>{link(m.role === "content_editor" ? `/companies/${m.companyId}/blogs` : `/companies/${m.companyId}/manage`, m.name)}</span>)}
               {me.account.platformRole !== "user" && link("/admin", "Admin")}
               {link("/notifications", <>Notifications{me.unreadNotifications > 0 && <span className="ml-1 rounded-full bg-brand-600 px-1.5 text-xs text-white">{me.unreadNotifications}</span>}</>)}
               {link("/me", me.profile?.name?.split(" ")[0] ?? "Me")}

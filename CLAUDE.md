@@ -1,11 +1,11 @@
 # Connect (working title): professional network and hiring platform
 
 Requirements: `docs/BRD.md` (source of truth). Decisions and guesses: `docs/DECISIONS.md`. API contract: `docs/openapi.json`.
-Current scope: Phase 0 (foundation) and Phase 1 (trust and hiring). Do not build items the BRD marks out of scope.
+Current scope: Phase 0 (foundation), Phase 1 (trust and hiring) and Phase 2 (content: diaries, achievements, blogs, comments, likes, feed, post search). Do not build items the BRD marks out of scope.
 
 ## Layout
 - `packages/shared` – enums, limits, zod request schemas, `publishProblems` (job publish rules), display labels. Single file on purpose.
-- `apps/api` – Fastify API. `src/modules/*` = routes per area; `src/lib/*` = auth, notify, profile privacy, company roles, audit; `src/sweeps.ts` = time-based transitions; `src/db/migrations/*.sql` = schema.
+- `apps/api` – Fastify API. `src/modules/*` = routes per area (`posts.ts` = Phase 2 content and feed); `src/lib/*` = auth, notify, profile privacy, company roles, audit, `posts.ts` (posting roles, daily limits, feed visibility, post shaping); `src/sweeps.ts` = time-based transitions; `src/db/migrations/*.sql` = schema.
 - `apps/web` – Next.js App Router, client components calling `/api/*` (rewritten to the API). UI kit in `src/components/ui.tsx`.
 
 ## Commands
@@ -13,7 +13,7 @@ Current scope: Phase 0 (foundation) and Phase 1 (trust and hiring). Do not build
 docker compose up -d            # Postgres + Redis (or use local services)
 cp apps/api/.env.example apps/api/.env
 pnpm install
-pnpm db:migrate && pnpm db:seed -- --demo
+pnpm db:migrate && pnpm db:seed -- --demo   # --demo also adds sample posts once
 pnpm dev:api    # http://localhost:4000, docs at /docs
 pnpm dev:worker # sweeps: expiry, reminders, auto-close
 pnpm dev:web    # http://localhost:3000
@@ -29,5 +29,6 @@ pnpm openapi    # regenerate docs/openapi.json after API changes
 - Notify through `notify()` (respects per-event preferences); never insert notifications directly.
 - Time-based rules live in `sweeps.ts` and take `now` so tests can move the clock.
 - Writes that touch several tables run in `db.begin()`.
+- Posts: check daily limits inside `db.begin()` after the advisory lock (`assertDiaryQuota` / `assertCompanyQuota`). Feed and list queries use `postFrom()` + `visibleTo()` so blocks, mutes and suspensions apply everywhere; shape output with `shapePosts()`.
 - Tests hit a real Postgres (`apps/api/test`). Each BRD acceptance criterion has a test; keep it that way.
 - SQL `date` columns are returned as `YYYY-MM-DD` strings.

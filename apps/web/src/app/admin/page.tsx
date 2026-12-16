@@ -11,7 +11,7 @@ function Reports() {
   const { data, reload } = useApi<any[]>(`/admin/reports?status=${status}`);
   const { busy, error, run } = useAction();
   const [note, setNote] = useState<Record<string, string>>({});
-  const link = (r: any) => r.targetType === "user" ? `/people/${r.targetId}` : r.targetType === "company" ? `/companies/${r.targetId}` : r.targetType === "job" ? `/jobs/${r.targetId}` : "#";
+  const link = (r: any) => r.targetType === "user" ? `/people/${r.targetId}` : r.targetType === "company" ? `/companies/${r.targetId}` : r.targetType === "job" ? `/jobs/${r.targetId}` : r.postId ? `/posts/${r.postId}` : "#";
   const resolve = (r: any, outcome: string, suspendTarget = false) => run(async () => { await api(`/admin/reports/${r.id}/resolve`, { body: { outcome, suspendTarget, note: note[r.id] || null } }); reload(); });
   return (
     <Card title="Reports" actions={<Select label="" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: "open", label: "Open" }, { value: "actioned", label: "Actioned" }, { value: "dismissed", label: "Dismissed" }]} />}>
@@ -29,7 +29,7 @@ function Reports() {
                 <TextInput label="Note" value={note[r.id] ?? ""} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} />
                 <Button size="sm" variant="secondary" busy={busy} onClick={() => resolve(r, "dismissed")}>Dismiss</Button>
                 <Button size="sm" variant="secondary" busy={busy} onClick={() => resolve(r, "actioned")}>Actioned (no suspension)</Button>
-                <Button size="sm" variant="danger" busy={busy} onClick={() => resolve(r, "actioned", true)}>{r.targetType === "job" ? "Remove job" : "Suspend target"}</Button>
+                <Button size="sm" variant="danger" busy={busy} onClick={() => resolve(r, "actioned", true)}>{r.targetType === "job" ? "Remove job" : r.targetType === "post" ? "Remove post" : r.targetType === "comment" ? "Remove comment" : "Suspend target"}</Button>
               </div>
             )}
           </li>
