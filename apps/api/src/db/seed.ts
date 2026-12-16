@@ -75,7 +75,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     await seedTaxonomy(sql);
     console.log("seeded taxonomy");
-    if (process.argv.includes("--demo")) {
+    const already = (await sql`SELECT 1 FROM users WHERE email = 'admin@connect.local'`).length > 0;
+    if (process.argv.includes("--demo") && already) console.log("demo data already present, skipping");
+    else if (process.argv.includes("--demo")) {
       await seedDemo(sql);
       console.log("seeded demo data (password for all demo accounts: password1234)");
     }
