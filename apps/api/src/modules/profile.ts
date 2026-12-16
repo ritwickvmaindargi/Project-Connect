@@ -20,6 +20,17 @@ async function shareAchievement(db: any, u: AuthUser, kind: "education" | "certi
 export default async function profileRoutes(app: FastifyInstance) {
   const db = app.db;
 
+  /** Q6: link a certification to the catalogue (picked from the list, or typed with the exact list name). */
+  async function withCatalog<T extends { catalogId?: number | null; name: string; issuer: string }>(b: T) {
+    if (b.catalogId) {
+      const [c] = await db`SELECT id, name, issuer FROM cert_catalog WHERE id = ${b.catalogId} AND active`;
+      if (!c) throw badRequest("Unknown certification");
+      return { ...b, catalogId: c.id as number, name: c.name as string, issuer: c.issuer as string };
+    }
+    const [m] = await db`SELECT id FROM cert_catalog WHERE lower(name) = lower(${b.name}) AND active`;
+    return { ...b, catalogId: (m?.id as number) ?? null };
+  }
+
   app.get("/me", { schema: doc({ tags, summary: "Current account, profile and company memberships" }) }, async (req) => {
     const u = requireUser(req);
     const profile = await buildProfile(db, u.id, { viewerId: u.id, self: true });
@@ -75,7 +86,7 @@ export default async function profileRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  // Education and certifications (EMP-03). "Share to feed" (EMP-04) arrives with posts in Phase 2.
+  // Education and certifications (EMP-03). Education has an optional "Share to feed" (EMP-04).
   app.post("/me/education", { schema: doc({ tags, summary: "Add an education entry (self-declared)", body: EducationSchema }) }, async (req, reply) => {
     const u = requireUser(req);
     const b = parse(EducationSchema, req.body);
@@ -99,18 +110,21 @@ export default async function profileRoutes(app: FastifyInstance) {
     if (!r.count) throw notFound("Education entry");
     return { ok: true };
   });
-  app.post("/me/certifications", { schema: doc({ tags, summary: "Add a certification (self-declared)", body: CertificationSchema }) }, async (req, reply) => {
+  // Phase 3: a certification is posted to the feed as an Achievement as soon as it is added (Q5).
+  app.post("/me/certifications", { schema: doc({ tags, summary: "Add a certification (self-declared). It is posted to the feed automatically.", body: CertificationSchema }) }, async (req, reply) => {
     const u = requireUser(req);
-    const b = parse(CertificationSchema, req.body);
-    const [row] = await db`INSERT INTO certifications (user_id, name, issuer, issued_on, expires_on, credential_ref)
-      VALUES (${u.id}, ${b.name}, ${b.issuer}, ${b.issuedOn}, ${b.expiresOn ?? null}, ${b.credentialRef ?? null}) RETURNING id`;
+    const b = await withCatalog(parse(CertificationSchema, req.body));
+    if (b.expiresOn && b.expiresOn < b.issuedOn) throw badRequest("Expiry date is before the issue date", [{ field: "expiresOn", message: "Expiry date is before the issue date" }]);
+    const [row] = await db`INSERT INTO certifications (user_id, catalog_id, name, issuer, issued_on, expires_on, credential_ref)
+      VALUES (${u.id}, ${b.catalogId}, ${b.name}, ${b.issuer}, ${b.issuedOn}, ${b.expiresOn ?? null}, ${b.credentialRef ?? null}) RETURNING id`;
     reply.code(201);
-    return { id: row.id, ...(b.shareToFeed ? await shareAchievement(db, u, "certification", row.id, b.shareNote) : {}) };
+    return { id: row.id, ...(await shareAchievement(db, u, "certification", row.id, b.shareNote)) };
   });
   app.put("/me/certifications/:id", { schema: doc({ tags, summary: "Edit a certification", body: CertificationSchema }) }, async (req) => {
     const u = requireUser(req);
-    const b = parse(CertificationSchema, req.body);
-    const r = await db`UPDATE certifications SET name = ${b.name}, issuer = ${b.issuer}, issued_on = ${b.issuedOn}, expires_on = ${b.expiresOn ?? null}, credential_ref = ${b.credentialRef ?? null}
+    const b = await withCatalog(parse(CertificationSchema, req.body));
+    if (b.expiresOn && b.expiresOn < b.issuedOn) throw badRequest("Expiry date is before the issue date", [{ field: "expiresOn", message: "Expiry date is before the issue date" }]);
+    const r = await db`UPDATE certifications SET catalog_id = ${b.catalogId}, name = ${b.name}, issuer = ${b.issuer}, issued_on = ${b.issuedOn}, expires_on = ${b.expiresOn ?? null}, credential_ref = ${b.credentialRef ?? null}
       WHERE id = ${params(req.params)} AND user_id = ${u.id}`;
     if (!r.count) throw notFound("Certification");
     return { ok: true };
@@ -154,6 +168,9 @@ export default async function profileRoutes(app: FastifyInstance) {
       comments: await db`SELECT id, post_id, parent_id, as_company_id, body, status, edited_at, created_at FROM comments WHERE author_user_id = ${u.id} ORDER BY created_at DESC`,
       likes: await db`SELECT target_type, target_id, created_at FROM reactions WHERE user_id = ${u.id}`,
       mutedTopics: await db`SELECT topic_id FROM topic_mutes WHERE user_id = ${u.id}`,
+      savedJobs: await db`SELECT job_id, created_at FROM saved_jobs WHERE user_id = ${u.id}`,
+      offTopicFlags: await db`SELECT post_id, topic_id, created_at FROM post_flags WHERE user_id = ${u.id}`,
+      photoTags: await db`SELECT post_id, removed_at, created_at FROM post_tags WHERE user_id = ${u.id}`,
       reportsFiled: await db`SELECT target_type, target_id, reason, details, status, created_at FROM reports WHERE reporter_id = ${u.id}`,
     };
     reply.header("content-disposition", `attachment; filename="connect-export.json"`);
@@ -181,6 +198,10 @@ export default async function profileRoutes(app: FastifyInstance) {
       await tx`UPDATE comments SET status = 'deleted' WHERE author_user_id = ${u.id} AND as_company_id IS NULL`;
       await tx`DELETE FROM reactions WHERE user_id = ${u.id}`;
       await tx`DELETE FROM topic_mutes WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM post_tags WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM post_flags WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM saved_jobs WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM media WHERE owner_user_id = ${u.id} AND purpose = 'avatar'`;
       await tx`UPDATE employee_profiles SET name = 'Deleted user', avatar_url = NULL, headline = NULL, summary = NULL, phone = NULL,
                  open_to_work = false, otw_role_ids = '{}', otw_location_ids = '{}' WHERE user_id = ${u.id}`;
       // Application snapshots are kept for the hiring company's records but stripped of contact details.

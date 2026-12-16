@@ -3,6 +3,7 @@ import type { Db } from "../db/index.js";
 import type { AuthUser } from "./auth.js";
 import { getCompany, memberRole } from "./company.js";
 import { forbidden, tooMany } from "./errors.js";
+import { mediaUrl } from "./media.js";
 
 /** P2: roles that may write blogs and comment on behalf of a company (Owner, Admin, Content Editor). */
 export const POSTING_ROLES = ["owner", "admin", "content_editor"] as const;
@@ -31,7 +32,7 @@ export async function diariesToday(db: Db, userId: string) {
   const [r] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM posts WHERE type = 'diary' AND author_user_id = ${userId} AND published_at >= ${todayStart(db)}`;
   return r.n;
 }
-/** POST-05 / A5: company feed posts published today (blogs now; team photos in Phase 3). Job posts do not count. */
+/** POST-05 / A5: company feed posts published today (blogs and team photos). Job posts do not count. */
 export async function companyPostsToday(db: Db, companyId: string) {
   const [r] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM posts WHERE author_company_id = ${companyId} AND published_at >= ${todayStart(db)}`;
   return r.n;
@@ -83,12 +84,13 @@ const stripMarkdown = (s: string) =>
 export async function shapePosts(db: Db, ids: string[], viewerId: string | null, opts: { full?: boolean } = {}) {
   if (!ids.length) return [];
   const rows = await db`
-    SELECT p.*, ap.name AS author_name, ap.headline AS author_headline, ap.career_stage, ap.industry AS author_industry,
+    SELECT p.*, ap.name AS author_name, ap.headline AS author_headline, ap.avatar_url AS author_avatar, ap.career_stage, ap.industry AS author_industry,
       co.name AS company_name, co.verification_status AS company_verification, co.logo_url AS company_logo, co.industry AS company_industry,
       t.name AS topic_name,
       (SELECT count(*)::int FROM reactions r WHERE r.target_type = 'post' AND r.target_id = p.id) AS like_count,
       (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id AND c.status = 'active') AS comment_count,
       ${viewerId ? db`EXISTS (SELECT 1 FROM reactions r WHERE r.target_type = 'post' AND r.target_id = p.id AND r.user_id = ${viewerId})` : db`false`} AS viewer_liked,
+      ${viewerId ? db`EXISTS (SELECT 1 FROM post_flags f WHERE f.post_id = p.id AND f.user_id = ${viewerId} AND f.topic_id IS NOT DISTINCT FROM p.topic_id)` : db`false`} AS viewer_flagged,
       ed.institution, ed.degree, ed.field AS ed_field, ed.start_year, ed.end_year,
       ce.name AS cert_name, ce.issuer AS cert_issuer, ce.issued_on AS cert_issued_on, ce.credential_ref AS cert_ref
     FROM posts p JOIN employee_profiles ap ON ap.user_id = p.author_user_id
@@ -104,6 +106,23 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
     }
   }
   const byId = new Map(rows.map((r) => [r.id as string, r]));
+  // Team photos (POST-03): photos in order, and tags the tagged people have not removed.
+  const photoIds = rows.filter((r) => r.type === "team_photo").map((r) => r.id as string);
+  const photos = new Map<string, { id: string; url: string; width: number; height: number }[]>();
+  const tags = new Map<string, { id: string; name: string; avatarUrl: string | null }[]>();
+  if (photoIds.length) {
+    for (const m of await db`SELECT pm.post_id, m.id, m.width, m.height FROM post_media pm JOIN media m ON m.id = pm.media_id
+                             WHERE pm.post_id = ANY(${photoIds}::uuid[]) ORDER BY pm.position`) {
+      if (!photos.has(m.post_id)) photos.set(m.post_id, []);
+      photos.get(m.post_id)!.push({ id: m.id, url: mediaUrl(m.id), width: m.width, height: m.height });
+    }
+    for (const t of await db`SELECT pt.post_id, pt.user_id, ep.name, ep.avatar_url FROM post_tags pt JOIN users u ON u.id = pt.user_id
+                             JOIN employee_profiles ep ON ep.user_id = pt.user_id
+                             WHERE pt.post_id = ANY(${photoIds}::uuid[]) AND pt.removed_at IS NULL AND u.status = 'active' ORDER BY ep.name`) {
+      if (!tags.has(t.post_id)) tags.set(t.post_id, []);
+      tags.get(t.post_id)!.push({ id: t.user_id, name: t.name, avatarUrl: t.avatar_url });
+    }
+  }
   return ids.map((id) => byId.get(id)).filter(Boolean).map((p: any) => {
     const isCompany = !!p.author_company_id;
     const owns = isCompany ? posterOf.has(p.author_company_id) : viewerId === p.author_user_id;
@@ -115,7 +134,7 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
       status: p.status,
       author: isCompany
         ? { type: "company", id: p.author_company_id, name: p.company_name, verified: p.company_verification === "verified", logoUrl: p.company_logo }
-        : { type: "user", id: p.author_user_id, name: p.author_name, headline: p.author_headline, isFresher: p.career_stage === "fresher" },
+        : { type: "user", id: p.author_user_id, name: p.author_name, headline: p.author_headline, isFresher: p.career_stage === "fresher", avatarUrl: p.author_avatar },
       // For company posts, the member who wrote it is shown only to the company's own posters.
       writtenBy: isCompany && owns ? { id: p.author_user_id, name: p.author_name } : undefined,
       industry: p.company_industry ?? p.author_industry ?? null,
@@ -129,6 +148,13 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
           ? { kind: "education", institution: p.institution, degree: p.degree, field: p.ed_field, startYear: p.start_year, endYear: p.end_year, selfDeclared: true }
           : { kind: "certification", name: p.cert_name, issuer: p.cert_issuer, issuedOn: p.cert_issued_on, credentialRef: p.cert_ref, selfDeclared: true }
         : undefined,
+      photos: p.type === "team_photo" ? photos.get(p.id) ?? [] : undefined,
+      tagged: p.type === "team_photo" ? tags.get(p.id) ?? [] : undefined,
+      viewerTagged: p.type === "team_photo" && !!viewerId && (tags.get(p.id) ?? []).some((t) => t.id === viewerId),
+      // Q4: readers can flag a post with a topic as not about that topic; enough flags take it out of the topic.
+      offTopic: !!p.off_topic_at,
+      viewerFlaggedOffTopic: p.viewer_flagged,
+      canFlagOffTopic: !!viewerId && !owns && p.topic_id != null && p.status === "published",
       publishedAt: p.published_at,
       createdAt: p.created_at,
       editedAt: p.edited_at,

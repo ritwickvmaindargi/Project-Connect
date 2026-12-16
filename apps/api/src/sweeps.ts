@@ -126,8 +126,15 @@ export async function sweepJobs(sql: Sql, now = new Date()) {
   return jobs.length;
 }
 
+/** Q1: photos uploaded for a post that was never published are removed after a day. */
+export async function sweepMedia(sql: Sql, now = new Date()) {
+  const r = await sql`DELETE FROM media WHERE NOT attached AND created_at < ${new Date(now.getTime() - days(1))}`;
+  return r.count;
+}
+
 export async function runAllSweeps(sql: Sql, now = new Date()) {
   return {
+    media: await sweepMedia(sql, now),
     employment: await sweepEmployment(sql, now),
     applications: await sweepApplications(sql, now),
     jobs: await sweepJobs(sql, now),

@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   AchievementUpdateSchema, BlogSchema, BlogUpdateSchema, CommentCreateSchema, CommentUpdateSchema, DiaryCreateSchema, DiaryUpdateSchema,
-  FeedQuerySchema, LIMITS, PostSearchSchema, diaryLinkProblem,
+  FeedQuerySchema, LIMITS, PostSearchSchema, TeamPhotoSchema, TeamPhotoUpdateSchema, diaryLinkProblem,
 } from "@connect/shared";
 import type { Db } from "../db/index.js";
 import { requireUser, requireVerified } from "../lib/auth.js";
@@ -13,6 +13,7 @@ import {
   visibleTo, withinEditWindow,
 } from "../lib/posts.js";
 import { doc, params, parse } from "../lib/validate.js";
+import { attachBlogImages } from "./media.js";
 
 const tags = ["posts"];
 const LikeParams = z.object({ targetType: z.enum(["post", "comment"]), targetId: z.string().uuid() });
@@ -54,6 +55,9 @@ async function blockedByAuthor(db: Db, p: any, viewerId: string | null) {
 
 export default async function postRoutes(app: FastifyInstance) {
   const db = app.db;
+  /** FROM clause of verified current employees of a company (POST-03 tagging rule), aliased `ep`. */
+  const currentStaff = (companyId: string) => db`employment_entries e JOIN users tu ON tu.id = e.user_id JOIN employee_profiles ep ON ep.user_id = e.user_id
+    WHERE e.company_id = ${companyId} AND e.status = 'verified' AND e.is_current AND e.exit_status NOT IN ('verified','not_verified') AND tu.status = 'active'`;
   const postLimit = { rateLimit: { max: 30, timeWindow: "1 hour" } }; // MOD-04, on top of the daily limits
 
   // ---- Diaries (POST-01) ------------------------------------------------------------------
@@ -100,6 +104,7 @@ export default async function postRoutes(app: FastifyInstance) {
       const [p] = await tx`INSERT INTO posts (type, author_user_id, author_company_id, title, body, topic_id, cover_url, status, published_at)
         VALUES ('blog', ${u.id}, ${companyId}, ${b.title}, ${b.body}, ${b.topicId}, ${b.coverUrl ?? null}, ${b.publish ? "published" : "draft"}, ${b.publish ? new Date() : null})
         RETURNING id`;
+      await attachBlogImages(tx, companyId, b.coverUrl, b.body);
       return p.id as string;
     });
     reply.code(201);
@@ -133,6 +138,9 @@ export default async function postRoutes(app: FastifyInstance) {
       if (b.topicId !== undefined) { await checkTopic(db, b.topicId); fields.topic_id = b.topicId; }
     } else if (p.type === "achievement") {
       fields.body = parse(AchievementUpdateSchema, req.body).body;
+    } else if (p.type === "team_photo") {
+      await requireCompanyPoster(db, u, p.author_company_id);
+      fields.body = parse(TeamPhotoUpdateSchema, req.body).caption;
     } else {
       await requireCompanyPoster(db, u, p.author_company_id, { allowUnverified: p.status === "draft" });
       const b = parse(BlogUpdateSchema, req.body);
@@ -140,7 +148,10 @@ export default async function postRoutes(app: FastifyInstance) {
       if (b.body !== undefined) fields.body = b.body;
       if (b.topicId !== undefined) { await checkTopic(db, b.topicId); fields.topic_id = b.topicId; }
       if (b.coverUrl !== undefined) fields.cover_url = b.coverUrl;
+      await attachBlogImages(db, p.author_company_id, b.coverUrl, b.body);
     }
+    // Q4: a new topic starts with a clean slate; flags given for the old topic no longer count.
+    if (fields.topic_id !== undefined && fields.topic_id !== p.topic_id) { fields.off_topic_at = null; fields.off_topic_cleared_at = null; }
     if (Object.keys(fields).length) {
       await db`UPDATE posts SET ${db(fields as any)}, updated_at = now() ${p.status === "published" ? db`, edited_at = now()` : db``} WHERE id = ${p.id}`;
     }
@@ -251,7 +262,7 @@ export default async function postRoutes(app: FastifyInstance) {
     const cur = decodeCursor(q.cursor);
     const rows = await db`SELECT p.id, p.published_at FROM ${postFrom(db)}
       WHERE ${visibleTo(db, u.id)}
-      ${q.topicId ? db`AND p.topic_id = ${q.topicId}` : db``}
+      ${q.topicId ? db`AND p.topic_id = ${q.topicId} AND p.off_topic_at IS NULL` : db``}
       ${q.industry ? db`AND coalesce(co.industry, ap.industry) = ${q.industry}` : db``}
       ${cur ? db`AND (p.published_at, p.id) < (${cur.ts}, ${cur.id})` : db``}
       ORDER BY p.published_at DESC, p.id DESC LIMIT ${q.limit}`;
@@ -266,11 +277,95 @@ export default async function postRoutes(app: FastifyInstance) {
     const rows = await db`SELECT p.id, count(*) OVER()::int AS total FROM ${postFrom(db)}
       WHERE ${visibleTo(db, viewer, { includeMutes: false })}
       ${q.q ? db`AND p.search @@ websearch_to_tsquery('english', ${q.q})` : db``}
-      ${q.topicId ? db`AND p.topic_id = ${q.topicId}` : db``}
+      ${q.topicId ? db`AND p.topic_id = ${q.topicId} AND p.off_topic_at IS NULL` : db``}
       ${q.type ? db`AND p.type = ${q.type}` : db``}
       ORDER BY ${q.q ? db`ts_rank(p.search, websearch_to_tsquery('english', ${q.q})) DESC,` : db``} p.published_at DESC
       LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`;
     return { total: rows[0]?.total ?? 0, page: q.page, items: await shapePosts(db, rows.map((r) => r.id), viewer) };
+  });
+
+  // ---- Team photos (POST-03) -----------------------------------------------------------------------
+  app.get("/companies/:id/taggable-people", { schema: doc({ tags, summary: "Verified current employees who can be tagged in a team photo" }) }, async (req) => {
+    const u = requireVerified(req);
+    const companyId = params(req.params);
+    await requireCompanyPoster(db, u, companyId, { allowUnverified: true });
+    const { q } = parse(z.object({ q: z.string().trim().max(100).default("") }), req.query);
+    const rows = await db`SELECT DISTINCT ep.user_id AS id, ep.name, ep.headline, ep.avatar_url AS "avatarUrl" FROM ${currentStaff(companyId)}
+      ${q ? db`AND ep.name ILIKE ${"%" + q.replace(/[%_\\]/g, "") + "%"}` : db``} ORDER BY ep.name LIMIT 50`;
+    return rows;
+  });
+
+  app.post("/companies/:id/team-photos", { schema: doc({ tags, summary: "Post 1-10 team photos with a caption and up to 20 tagged employees (POST-03)", body: TeamPhotoSchema }), config: postLimit }, async (req, reply) => {
+    const u = requireVerified(req);
+    const companyId = params(req.params);
+    const b = parse(TeamPhotoSchema, req.body);
+    const { company } = await requireCompanyPoster(db, u, companyId);
+    const mediaIds = [...new Set(b.mediaIds)];
+    const media = await db`SELECT id FROM media WHERE id = ANY(${mediaIds}::uuid[]) AND company_id = ${companyId} AND purpose = 'team_photo' AND NOT attached`;
+    if (media.length !== mediaIds.length) throw badRequest("Upload the photos again: some were not found or are already used");
+    const tagIds = [...new Set(b.taggedUserIds)];
+    if (tagIds.length) {
+      const ok = await db`SELECT DISTINCT ep.user_id FROM ${currentStaff(companyId)} AND ep.user_id = ANY(${tagIds}::uuid[])`;
+      if (ok.length !== tagIds.length) throw badRequest(`Only verified current employees of ${company.name} can be tagged`, [{ field: "taggedUserIds", message: "Only verified current employees can be tagged" }]);
+    }
+    const id = await db.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${"company-posts:" + companyId}))`;
+      await assertCompanyQuota(tx, companyId);
+      const [p] = await tx`INSERT INTO posts (type, author_user_id, author_company_id, body, published_at) VALUES ('team_photo', ${u.id}, ${companyId}, ${b.caption}, now()) RETURNING id`;
+      await tx`INSERT INTO post_media ${tx(mediaIds.map((media_id, position) => ({ post_id: p.id, media_id, position })))}`;
+      await tx`UPDATE media SET attached = true WHERE id = ANY(${mediaIds}::uuid[])`;
+      if (tagIds.length) await tx`INSERT INTO post_tags ${tx(tagIds.map((user_id) => ({ post_id: p.id, user_id })))}`;
+      await notify(tx, tagIds.filter((t) => t !== u.id), "photo_tagged", {
+        text: `${company.name} tagged you in a team photo. You can remove the tag from the post.`, link: `/posts/${p.id}`, postId: p.id,
+      });
+      return p.id as string;
+    });
+    reply.code(201);
+    return (await shapePosts(db, [id], u.id, { full: true }))[0];
+  });
+
+  app.delete("/posts/:id/tags/me", { schema: doc({ tags, summary: "Remove my tag from a team photo (tag consent)" }) }, async (req) => {
+    const u = requireUser(req);
+    const r = await db`UPDATE post_tags SET removed_at = now() WHERE post_id = ${params(req.params)} AND user_id = ${u.id} AND removed_at IS NULL`;
+    if (!r.count) throw notFound("Tag");
+    return { ok: true };
+  });
+
+  // ---- Off-topic flags (Q4) ----------------------------------------------------------------------
+  app.put("/posts/:id/off-topic", { schema: doc({ tags, summary: "Flag a post as not about its topic. Enough flags take it out of that topic." }), config: { rateLimit: { max: 60, timeWindow: "1 hour" } } }, async (req) => {
+    const u = requireVerified(req);
+    const p = await visiblePost(params(req.params), u.id);
+    if (p.topic_id == null) throw badRequest("Only posts with a topic can be flagged as off-topic");
+    if (await ownsPost(db, u.id, p)) throw forbidden("You cannot flag your own post");
+    await db.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${"flags:" + p.id}))`;
+      await tx`INSERT INTO post_flags (post_id, user_id, topic_id) VALUES (${p.id}, ${u.id}, ${p.topic_id})
+               ON CONFLICT (post_id, user_id) DO UPDATE SET topic_id = EXCLUDED.topic_id, created_at = now()`;
+      const [c] = await tx`SELECT count(*)::int AS n FROM post_flags WHERE post_id = ${p.id} AND topic_id = ${p.topic_id}`;
+      const [cur] = await tx`SELECT off_topic_at, off_topic_cleared_at FROM posts WHERE id = ${p.id}`;
+      if (c.n >= LIMITS.offTopicFlagThreshold && !cur.off_topic_at && !cur.off_topic_cleared_at) {
+        await tx`UPDATE posts SET off_topic_at = now() WHERE id = ${p.id}`;
+        const [t] = await tx`SELECT name FROM topics WHERE id = ${p.topic_id}`;
+        await notify(tx, [p.author_user_id], "post_off_topic", {
+          text: `Readers said your post is not about ${t.name}. It no longer appears when people browse that topic. A moderator will review it.`, link: `/posts/${p.id}`, postId: p.id,
+        });
+      }
+    });
+    return { ok: true };
+  });
+  app.delete("/posts/:id/off-topic", { schema: doc({ tags, summary: "Take back my off-topic flag" }) }, async (req) => {
+    const u = requireUser(req);
+    const id = params(req.params);
+    await db.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${"flags:" + id}))`;
+      await tx`DELETE FROM post_flags WHERE post_id = ${id} AND user_id = ${u.id}`;
+      const [p] = await tx`SELECT topic_id, off_topic_at, off_topic_cleared_at FROM posts WHERE id = ${id}`;
+      if (p?.off_topic_at && !p.off_topic_cleared_at) {
+        const [c] = await tx`SELECT count(*)::int AS n FROM post_flags WHERE post_id = ${id} AND topic_id = ${p.topic_id}`;
+        if (c.n < LIMITS.offTopicFlagThreshold) await tx`UPDATE posts SET off_topic_at = NULL WHERE id = ${id}`;
+      }
+    });
+    return { ok: true };
   });
 
   // ---- Muted topics (FEED-02) ---------------------------------------------------------------------
@@ -303,7 +398,7 @@ export default async function postRoutes(app: FastifyInstance) {
     const viewer = req.user?.id ?? null;
     const p = await visiblePost(params(req.params), viewer);
     const rows = await db`
-      SELECT c.*, ap.name AS author_name, ap.headline AS author_headline, co.name AS company_name, co.verification_status,
+      SELECT c.*, ap.name AS author_name, ap.headline AS author_headline, ap.avatar_url AS author_avatar, co.name AS company_name, co.verification_status, co.logo_url AS company_logo,
         (SELECT count(*)::int FROM reactions r WHERE r.target_type = 'comment' AND r.target_id = c.id) AS like_count,
         ${viewer ? db`EXISTS (SELECT 1 FROM reactions r WHERE r.target_type = 'comment' AND r.target_id = c.id AND r.user_id = ${viewer})` : db`false`} AS viewer_liked
       FROM comments c JOIN users u ON u.id = c.author_user_id JOIN employee_profiles ap ON ap.user_id = c.author_user_id
@@ -322,8 +417,8 @@ export default async function postRoutes(app: FastifyInstance) {
         id: c.id, parentId: c.parent_id, status: c.status,
         body: gone ? null : c.body,
         author: gone ? null : c.as_company_id
-          ? { type: "company", id: c.as_company_id, name: c.company_name, verified: c.verification_status === "verified" }
-          : { type: "user", id: c.author_user_id, name: c.author_name, headline: c.author_headline },
+          ? { type: "company", id: c.as_company_id, name: c.company_name, verified: c.verification_status === "verified", logoUrl: c.company_logo }
+          : { type: "user", id: c.author_user_id, name: c.author_name, headline: c.author_headline, avatarUrl: c.author_avatar },
         createdAt: c.created_at, editedAt: c.edited_at, likeCount: c.like_count, viewerLiked: c.viewer_liked,
         canEdit: !gone && mine && withinEditWindow(c.created_at),
         canDelete: !gone && (mine || viewerOwnsPost),

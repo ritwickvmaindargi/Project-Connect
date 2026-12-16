@@ -8,6 +8,8 @@ import { badRequest, notFound } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
 import { doc, params, parse } from "../lib/validate.js";
 
+/** Admin list kinds map to tables; the certification list lives in cert_catalog. */
+const table = (kind: (typeof TaxonomyKinds)[number]) => (kind === "certifications" ? "cert_catalog" : kind);
 const KindParam = z.object({ kind: z.enum(TaxonomyKinds) });
 const KindIdParam = z.object({ kind: z.enum(TaxonomyKinds), id: z.coerce.number().int().positive() });
 
@@ -32,7 +34,7 @@ export default async function adminRoutes(app: FastifyInstance) {
   const db = app.db;
 
   // ---- Taxonomy (Phase 0 lists; ADM-02) -------------------------------------------------------
-  app.get("/taxonomy", { schema: doc({ tags: ["taxonomy"], summary: "Roles, skills, topics and locations", auth: false }) }, async (req) => {
+  app.get("/taxonomy", { schema: doc({ tags: ["taxonomy"], summary: "Roles, skills, topics, locations and the certification list", auth: false }) }, async (req) => {
     const all = (req.query as any)?.all === "true" && req.user?.platformRole === "admin";
     const f = all ? db`` : db`WHERE active`;
     return {
@@ -40,6 +42,7 @@ export default async function adminRoutes(app: FastifyInstance) {
       skills: await db`SELECT id, name, industry, active FROM skills ${f} ORDER BY name`,
       topics: await db`SELECT id, name, industry, active FROM topics ${f} ORDER BY name`,
       locations: await db`SELECT id, name, state, country, active FROM locations ${f} ORDER BY name`,
+      certifications: await db`SELECT id, name, issuer, industry, active FROM cert_catalog ${f} ORDER BY name`,
     };
   });
   app.post("/admin/taxonomy/:kind", { schema: doc({ tags: ["admin"], summary: "Add a list item", body: TaxonomyItemSchema }) }, async (req, reply) => {
@@ -47,11 +50,14 @@ export default async function adminRoutes(app: FastifyInstance) {
     const { kind } = parse(KindParam, req.params);
     const b = parse(TaxonomyItemSchema, req.body);
     if (kind === "roles" && !b.industry) throw badRequest("Roles need an industry");
+    if (kind === "certifications" && !b.issuer) throw badRequest("Certifications need an issuer");
     const row = kind === "locations"
       ? { name: b.name, state: b.state ?? null, country: b.country ?? "IN", active: b.active }
-      : { name: b.name, industry: b.industry ?? null, active: b.active };
+      : kind === "certifications"
+        ? { name: b.name, issuer: b.issuer!, industry: b.industry ?? null, active: b.active }
+        : { name: b.name, industry: b.industry ?? null, active: b.active };
     try {
-      const [r] = await db`INSERT INTO ${db(kind)} ${db(row)} RETURNING id`;
+      const [r] = await db`INSERT INTO ${db(table(kind))} ${db(row)} RETURNING id`;
       await audit(db, u.id, "taxonomy.add", kind, String(r.id), null, row);
       reply.code(201);
       return { id: r.id };
@@ -69,10 +75,11 @@ export default async function adminRoutes(app: FastifyInstance) {
     if (b.active !== undefined) fields.active = b.active;
     if (kind !== "locations" && b.industry !== undefined) fields.industry = b.industry;
     if (kind === "locations" && b.state !== undefined) fields.state = b.state;
+    if (kind === "certifications" && b.issuer !== undefined) fields.issuer = b.issuer;
     if (!Object.keys(fields).length) return { ok: true };
-    const [before] = await db`SELECT * FROM ${db(kind)} WHERE id = ${id}`;
+    const [before] = await db`SELECT * FROM ${db(table(kind))} WHERE id = ${id}`;
     if (!before) throw notFound("Item");
-    await db`UPDATE ${db(kind)} SET ${db(fields as any)} WHERE id = ${id}`;
+    await db`UPDATE ${db(table(kind))} SET ${db(fields as any)} WHERE id = ${id}`;
     await audit(db, u.id, "taxonomy.update", kind, String(id), before, fields);
     return { ok: true };
   });
@@ -147,6 +154,31 @@ export default async function adminRoutes(app: FastifyInstance) {
         text: b.outcome === "actioned" ? "Thanks for your report. We have taken action." : "Thanks for your report. We reviewed it and found no violation.",
       });
     });
+    return { ok: true };
+  });
+
+  // ---- Off-topic posts (Q4) ------------------------------------------------------------------
+  app.get("/admin/off-topic", { schema: doc({ tags: ["admin"], summary: "Posts readers flagged as not about their topic, waiting for review" }) }, async (req) => {
+    requirePlatform(req, "moderator");
+    const rows = await db`
+      SELECT p.id, p.type, coalesce(p.title, left(p.body, 140)) AS excerpt, p.off_topic_at, t.name AS topic,
+        coalesce(co.name, ap.name) AS author_name,
+        (SELECT count(*)::int FROM post_flags f WHERE f.post_id = p.id AND f.topic_id = p.topic_id) AS flags
+      FROM posts p JOIN employee_profiles ap ON ap.user_id = p.author_user_id LEFT JOIN companies co ON co.id = p.author_company_id
+      LEFT JOIN topics t ON t.id = p.topic_id
+      WHERE p.off_topic_at IS NOT NULL AND p.off_topic_cleared_at IS NULL AND p.status = 'published' ORDER BY p.off_topic_at LIMIT 200`;
+    return rows.map((r) => ({ id: r.id, type: r.type, excerpt: r.excerpt, topic: r.topic, authorName: r.author_name, flags: r.flags, flaggedAt: r.off_topic_at }));
+  });
+  app.post("/admin/posts/:id/off-topic", { schema: doc({ tags: ["admin"], summary: "Keep a flagged post in its topic, or confirm it is off-topic", body: z.object({ keep: z.boolean() }) }) }, async (req) => {
+    const u = requirePlatform(req, "moderator");
+    const id = params(req.params);
+    const { keep } = parse(z.object({ keep: z.boolean() }), req.body);
+    const [p] = await db`SELECT id, off_topic_at FROM posts WHERE id = ${id}`;
+    if (!p) throw notFound("Post");
+    // Keep: back in its topic, and further flags for this topic no longer move it. Confirm: stays out of the topic.
+    if (keep) await db`UPDATE posts SET off_topic_at = NULL, off_topic_cleared_at = now() WHERE id = ${id}`;
+    else await db`UPDATE posts SET off_topic_cleared_at = now() WHERE id = ${id}`;
+    await audit(db, u.id, keep ? "admin.keep_in_topic" : "admin.confirm_off_topic", "post", id, { offTopicAt: p.off_topic_at }, { keep });
     return { ok: true };
   });
 

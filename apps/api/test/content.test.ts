@@ -70,7 +70,7 @@ describe("Achievements (EMP-04, POST-02)", () => {
     const p = (await u.req("GET", `/posts/${r.body.postId}`)).body;
     expect(p).toMatchObject({ type: "achievement", body: "Proud!", achievement: { kind: "education", institution: "IIT Madras", selfDeclared: true } });
     const c = await u.req("POST", "/me/certifications", { name: "AWS SAA", issuer: "Amazon", issuedOn: "2024-05-01" });
-    expect(c.body.shared).toBeUndefined();
+    expect(c.body.shared).toBe(true); // Phase 3: certifications are always posted (Q5)
     // Achievements do not count toward the diary limit.
     expect((await u.req("GET", "/me/post-quota")).body.diaries.used).toBe(0);
     // Deleting the entry removes its card.

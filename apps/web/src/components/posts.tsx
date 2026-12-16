@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import { LIMITS, diaryLinkProblem } from "@connect/shared";
+import { LIMITS, MEDIA_PATH_RE, diaryLinkProblem } from "@connect/shared";
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
 import { useTaxonomy } from "@/lib/taxonomy";
-import { Badge, Button, Card, ErrorText, Select, TextArea, VerifiedBadge, cx } from "./ui";
+import { Avatar, Badge, Button, Card, ErrorText, Select, TextArea, VerifiedBadge, cx } from "./ui";
 import { label } from "./status";
 import { ReportButton } from "./ReportButton";
 
@@ -20,7 +20,7 @@ export function timeAgo(d: string) {
   return fmtDate(d);
 }
 
-/** Blog bodies are Markdown (P1). Raw HTML is never rendered; links and images must be http(s). */
+/** Blog bodies are Markdown (P1). Raw HTML is never rendered; links must be http(s); images https or uploaded here. */
 export function Markdown({ text }: { text: string }) {
   return (
     <div className="prose-connect">
@@ -30,7 +30,7 @@ export function Markdown({ text }: { text: string }) {
         components={{
           a: ({ href, children }) => <a href={href} rel="noopener nofollow ugc" target="_blank">{children}</a>,
           // eslint-disable-next-line @next/next/no-img-element
-          img: ({ src, alt }) => (typeof src === "string" && src.startsWith("https://") ? <img src={src} alt={alt ?? ""} loading="lazy" /> : null),
+          img: ({ src, alt }) => (typeof src === "string" && (src.startsWith("https://") || MEDIA_PATH_RE.test(src)) ? <img src={src} alt={alt ?? ""} loading="lazy" /> : null),
         }}
       >
         {text}
@@ -43,7 +43,9 @@ function AuthorLine({ post }: { post: any }) {
   const a = post.author;
   const href = a.type === "company" ? `/companies/${a.id}` : `/people/${a.id}`;
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+    <div className="flex min-w-0 items-center gap-3">
+    <Link href={href} tabIndex={-1} aria-hidden><Avatar src={a.type === "company" ? a.logoUrl : a.avatarUrl} name={a.name} size={40} square={a.type === "company"} /></Link>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
       <Link href={href} className="font-medium hover:underline">{a.name}</Link>
       {a.type === "company" && <VerifiedBadge verified={a.verified} />}
       {a.type === "user" && a.isFresher && <Badge tone="info">Fresher</Badge>}
@@ -51,6 +53,69 @@ function AuthorLine({ post }: { post: any }) {
       <span className="text-muted">· <Link href={`/posts/${post.id}`} className="hover:underline" title={post.publishedAt ? new Date(post.publishedAt).toLocaleString("en-IN") : ""}>{post.publishedAt ? timeAgo(post.publishedAt) : "Draft"}</Link></span>
       {post.editedAt && <span className="text-muted">· Edited</span>}
     </div>
+    </div>
+  );
+}
+
+/** Team photo post (POST-03): photo grid, caption and tagged people. */
+function TeamPhotoBlock({ post, onChanged }: { post: any; onChanged?: () => void }) {
+  const { run, busy } = useAction();
+  const photos: any[] = post.photos ?? [];
+  const [open, setOpen] = useState<number | null>(null);
+  const grid = photos.length === 1 ? "grid-cols-1" : photos.length === 2 || photos.length === 4 ? "grid-cols-2" : "grid-cols-3";
+  return (
+    <div className="mt-3 space-y-2">
+      {post.body && <p className="whitespace-pre-line text-[15px] leading-relaxed">{post.body}</p>}
+      <div className={cx("grid gap-1 overflow-hidden rounded-md", grid)}>
+        {photos.map((ph, i) => (
+          <button key={ph.id} type="button" onClick={() => setOpen(i)} className="block bg-canvas" aria-label={`Open photo ${i + 1} of ${photos.length}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ph.url} alt="" loading="lazy" className={cx("w-full object-cover", photos.length === 1 ? "max-h-[28rem]" : "aspect-square")} />
+          </button>
+        ))}
+      </div>
+      {post.tagged?.length > 0 && (
+        <p className="flex flex-wrap items-center gap-1 text-sm text-muted">
+          <span>With</span>
+          {post.tagged.map((t: any, i: number) => (
+            <span key={t.id}><Link href={`/people/${t.id}`} className="font-medium text-ink hover:underline">{t.name}</Link>{i < post.tagged.length - 1 ? "," : ""}</span>
+          ))}
+          {post.viewerTagged && (
+            <button className="ml-2 text-xs text-brand-700 underline" disabled={busy}
+              onClick={() => run(async () => { await api(`/posts/${post.id}/tags/me`, { method: "DELETE" }); onChanged?.(); })}>Remove my tag</button>
+          )}
+        </p>
+      )}
+      {open != null && (
+        <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4" onClick={() => setOpen(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photos[open].url} alt="" className="max-h-full max-w-full rounded" />
+          {photos.length > 1 && (
+            <div className="absolute bottom-4 flex gap-2" onClick={(e) => e.stopPropagation()}>
+              <Button size="sm" variant="secondary" onClick={() => setOpen((open + photos.length - 1) % photos.length)}>Previous</Button>
+              <span className="self-center text-sm text-white">{open + 1} / {photos.length}</span>
+              <Button size="sm" variant="secondary" onClick={() => setOpen((open + 1) % photos.length)}>Next</Button>
+            </div>
+          )}
+          <button className="absolute right-4 top-4 rounded-md bg-white/90 px-3 py-1 text-sm" onClick={() => setOpen(null)}>Close</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Readers can say a post is not about its topic. Enough flags take it out of that topic (Q4). */
+function OffTopicButton({ post }: { post: any }) {
+  const [flagged, setFlagged] = useState<boolean>(post.viewerFlaggedOffTopic);
+  const { busy, run } = useAction();
+  if (!post.canFlagOffTopic) return null;
+  return (
+    <button type="button" disabled={busy} aria-pressed={flagged}
+      title={flagged ? "Take back your flag" : `Flag this post as not about ${post.topic.name}`}
+      onClick={() => run(async () => { await api(`/posts/${post.id}/off-topic`, { method: flagged ? "DELETE" : "PUT" }); setFlagged(!flagged); })}
+      className={cx("inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm hover:bg-canvas", flagged ? "font-medium text-amber-800" : "text-muted")}>
+      <span aria-hidden>⚑</span> {flagged ? "Flagged off-topic" : "Off-topic?"}
+    </button>
   );
 }
 
@@ -104,6 +169,8 @@ export function PostCard({ post, full, onChanged }: { post: any; full?: boolean;
           {full ? <h1 className="text-2xl font-semibold">{post.title}</h1> : <Link href={`/posts/${post.id}`} className="text-lg font-semibold hover:underline">{post.title}</Link>}
           {full ? <div className="mt-3"><Markdown text={post.body ?? ""} /></div> : <p className="mt-1 text-sm text-muted">{post.excerpt} <Link href={`/posts/${post.id}`} className="text-brand-700 underline">Read</Link></p>}
         </div>
+      ) : post.type === "team_photo" && !editing ? (
+        <TeamPhotoBlock post={post} onChanged={onChanged} />
       ) : editing ? (
         <DiaryEditor post={post} onDone={() => { setEditing(false); onChanged?.(); }} />
       ) : (
@@ -112,10 +179,14 @@ export function PostCard({ post, full, onChanged }: { post: any; full?: boolean;
           {post.achievement && <AchievementBlock a={post.achievement} />}
         </>
       )}
+      {post.offTopic && post.topic && (
+        <p className="mt-2 rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-900">Readers say this post is not about {post.topic.name}, so it no longer shows under that topic.</p>
+      )}
       <ErrorText error={error} />
       <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-line pt-2">
         {post.status === "published" && <LikeButton targetType="post" targetId={post.id} liked={post.viewerLiked} count={post.likeCount} />}
         {post.status === "published" && !full && <Link href={`/posts/${post.id}#comments`} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-canvas">Comment{post.commentCount > 0 && ` · ${post.commentCount}`}</Link>}
+        {post.status === "published" && <OffTopicButton post={post} />}
         <span className="ml-auto flex gap-1">
           {post.canEdit && post.type !== "blog" && !editing && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>Edit</Button>}
           {post.canEdit && post.type === "blog" && <Link href={`/companies/${post.author.id}/blogs/${post.id}`} className="rounded-md px-2.5 py-1 text-sm text-brand-700 hover:bg-brand-50">Edit</Link>}
@@ -136,12 +207,12 @@ function DiaryEditor({ post, onDone }: { post: any; onDone: () => void }) {
   const [topicId, setTopicId] = useState(String(post.topic?.id ?? ""));
   const { busy, error, run } = useAction();
   const save = () => run(async () => {
-    await api(`/posts/${post.id}`, { method: "PATCH", body: post.type === "diary" ? { body, topicId: Number(topicId) } : { body } });
+    await api(`/posts/${post.id}`, { method: "PATCH", body: post.type === "diary" ? { body, topicId: Number(topicId) } : post.type === "team_photo" ? { caption: body } : { body } });
     onDone();
   });
   return (
     <div className="mt-2 space-y-2">
-      <TextArea label="Edit" value={body} maxLength={LIMITS.diaryMax} onChange={(e) => setBody(e.target.value)} hint={`${body.length}/${LIMITS.diaryMax}`} />
+      <TextArea label={post.type === "team_photo" ? "Edit caption" : "Edit"} value={body} maxLength={LIMITS.diaryMax} onChange={(e) => setBody(e.target.value)} hint={`${body.length}/${LIMITS.diaryMax}`} />
       {post.type === "diary" && tax && <Select label="Topic" value={topicId} onChange={(e) => setTopicId(e.target.value)} options={tax.topics.map((t) => ({ value: t.id, label: t.name }))} />}
       <ErrorText error={error} />
       <div className="flex gap-2"><Button size="sm" busy={busy} onClick={save}>Save</Button><Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button></div>
@@ -270,6 +341,7 @@ function CommentItem({ c, postId, companies, reload, parentId }: { c: any; postI
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-2 text-sm">
+        <Avatar src={a.type === "company" ? a.logoUrl : a.avatarUrl} name={a.name} size={24} square={a.type === "company"} />
         <Link href={a.type === "company" ? `/companies/${a.id}` : `/people/${a.id}`} className="font-medium hover:underline">{a.name}</Link>
         {a.type === "company" && <VerifiedBadge verified={a.verified} />}
         <span className="text-xs text-muted">{timeAgo(c.createdAt)}{c.editedAt && " · Edited"}</span>

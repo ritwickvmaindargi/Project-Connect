@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 
-export interface Item { id: number; name: string; industry?: string | null; state?: string | null; country?: string; active?: boolean }
-export interface Taxonomy { roles: Item[]; skills: Item[]; topics: Item[]; locations: Item[] }
+export interface Item { id: number; name: string; industry?: string | null; state?: string | null; country?: string; issuer?: string; active?: boolean }
+export interface Taxonomy { roles: Item[]; skills: Item[]; topics: Item[]; locations: Item[]; certifications: Item[] }
 
 let cache: Promise<Taxonomy> | null = null;
 export function useTaxonomy() {

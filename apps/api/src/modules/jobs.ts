@@ -37,6 +37,7 @@ export function jobView(j: any, extra: Record<string, unknown> = {}) {
     description: j.description,
     locations: j.locations ?? [],
     skills: j.skills ?? [],
+    requiredCertifications: j.required_certs ?? [], // must-haves: applicants need these on their profile
     workMode: j.work_mode,
     employmentType: j.employment_type,
     experience: { min: j.exp_min, max: j.exp_max },
@@ -63,14 +64,36 @@ async function withLists(db: Db, jobs: any[]) {
   const ids = jobs.map((j) => j.id);
   const locs = await db`SELECT jl.job_id, l.id, l.name FROM job_locations jl JOIN locations l ON l.id = jl.location_id WHERE jl.job_id = ANY(${ids}::uuid[]) ORDER BY l.name`;
   const skills = await db`SELECT js.job_id, s.id, s.name FROM job_skills js JOIN skills s ON s.id = js.skill_id WHERE js.job_id = ANY(${ids}::uuid[]) ORDER BY s.name`;
+  const certs = await db`SELECT jr.job_id, cc.id, cc.name, cc.issuer FROM job_required_certs jr JOIN cert_catalog cc ON cc.id = jr.catalog_id WHERE jr.job_id = ANY(${ids}::uuid[]) ORDER BY cc.name`;
   for (const j of jobs) {
     j.locations = locs.filter((l) => l.job_id === j.id).map((l) => ({ id: l.id, name: l.name }));
     j.skills = skills.filter((s) => s.job_id === j.id).map((s) => ({ id: s.id, name: s.name }));
+    j.required_certs = certs.filter((c) => c.job_id === j.id).map((c) => ({ id: c.id, name: c.name, issuer: c.issuer }));
   }
   return jobs;
 }
 
-async function setLists(db: Db, jobId: string, locationIds?: number[], skillIds?: number[]) {
+/**
+ * Must-have certifications (Phase 3) the user lacks for a job: no certification on their profile linked to that
+ * list entry, or only expired ones (Q7).
+ */
+export async function missingCerts(db: Db, userId: string, jobId: string) {
+  return db<{ id: number; name: string; issuer: string }[]>`
+    SELECT cc.id, cc.name, cc.issuer FROM job_required_certs jr JOIN cert_catalog cc ON cc.id = jr.catalog_id
+    WHERE jr.job_id = ${jobId} AND NOT EXISTS (
+      SELECT 1 FROM certifications c WHERE c.user_id = ${userId} AND c.catalog_id = jr.catalog_id AND (c.expires_on IS NULL OR c.expires_on >= current_date))
+    ORDER BY cc.name`;
+}
+
+async function setLists(db: Db, jobId: string, locationIds?: number[], skillIds?: number[], certIds?: number[]) {
+  if (certIds) {
+    const ids = [...new Set(certIds)];
+    if (ids.length > LIMITS.requiredCertsMax) throw badRequest(`Choose at most ${LIMITS.requiredCertsMax} must-have certifications`);
+    const valid = ids.length ? await db`SELECT id FROM cert_catalog WHERE id = ANY(${ids}) AND active` : [];
+    if (valid.length !== ids.length) throw badRequest("Unknown certification");
+    await db`DELETE FROM job_required_certs WHERE job_id = ${jobId}`;
+    if (ids.length) await db`INSERT INTO job_required_certs ${db(ids.map((catalog_id) => ({ job_id: jobId, catalog_id })))}`;
+  }
   if (locationIds) {
     const ids = [...new Set(locationIds)];
     const valid = await db`SELECT id FROM locations WHERE id = ANY(${ids}) AND active`;
@@ -135,7 +158,7 @@ export default async function jobRoutes(app: FastifyInstance) {
           ${b.relocationSupport ?? pol?.relocation_support ?? null},
           ${company.type === "agency" ? b.hiringType ?? null : "direct"}, ${b.hiringType === "on_behalf_of_client" ? b.clientName ?? null : null})
         RETURNING id`;
-      await setLists(tx, j.id, b.locationIds, b.skillIds);
+      await setLists(tx, j.id, b.locationIds, b.skillIds, b.requiredCertIds);
       await audit(tx, u.id, "job.create", "job", j.id, null, b);
       return j.id;
     });
@@ -161,7 +184,7 @@ export default async function jobRoutes(app: FastifyInstance) {
       if (Object.keys(fields).length) {
         await tx`UPDATE jobs SET ${tx(fields as any)}, updated_at = now() ${termsChanged ? tx`, terms_updated_at = now()` : tx``} WHERE id = ${j.id}`;
       }
-      await setLists(tx, j.id, b.locationIds, b.skillIds);
+      await setLists(tx, j.id, b.locationIds, b.skillIds, b.requiredCertIds);
       const before = Object.fromEntries(Object.keys(fields).map((f) => [f, j[f]]));
       await audit(tx, u.id, termsChanged ? "job.update_terms" : "job.update", "job", j.id, before, fields);
     });
@@ -232,7 +255,10 @@ export default async function jobRoutes(app: FastifyInstance) {
       ? await db`SELECT application_id, status, changed_at FROM application_status_history WHERE application_id = ANY(${myApps.map((a) => a.id)}::uuid[]) ORDER BY changed_at`
       : [];
     await withLists(db, [j]);
+    const saved = viewer ? (await db`SELECT 1 FROM saved_jobs WHERE user_id = ${viewer.id} AND job_id = ${id}`).length > 0 : false;
     return jobView(j, {
+      viewerSaved: saved,
+      viewerMissingCertifications: viewer && j.required_certs.length ? await missingCerts(db, viewer.id, id) : [],
       policies: pol ? {
         noticePeriodDays: pol.notice_period_days, buyoutAllowed: pol.buyout_allowed, workMode: pol.work_mode, probationMonths: pol.probation_months,
         relocationSupport: pol.relocation_support,
@@ -271,13 +297,17 @@ export default async function jobRoutes(app: FastifyInstance) {
       ORDER BY ${q.sort === "salary" ? db`j.salary_max DESC, j.published_at DESC` : db`j.published_at DESC`}
       LIMIT ${q.pageSize} OFFSET ${offset}`;
     await withLists(db, rows);
+    const savedIds = new Set<string>();
+    if (req.user && rows.length) {
+      for (const r of await db`SELECT job_id FROM saved_jobs WHERE user_id = ${req.user.id} AND job_id = ANY(${rows.map((r) => r.id)}::uuid[])`) savedIds.add(r.job_id);
+    }
     return {
       total: rows[0]?.total ?? 0,
       page: q.page,
       pageSize: q.pageSize,
       items: rows.map((j) => {
         const v = jobView(j);
-        return { ...v, description: v.description.slice(0, 280) };
+        return { ...v, description: v.description.slice(0, 280), viewerSaved: savedIds.has(j.id) };
       }),
     };
   });

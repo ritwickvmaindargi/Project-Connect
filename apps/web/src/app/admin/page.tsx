@@ -40,6 +40,33 @@ function Reports() {
   );
 }
 
+/** Posts readers flagged as not about their topic (Q4). */
+function OffTopic() {
+  const { data, reload } = useApi<any[]>("/admin/off-topic");
+  const { busy, error, run } = useAction();
+  const decide = (id: string, keep: boolean) => run(async () => { await api(`/admin/posts/${id}/off-topic`, { body: { keep } }); reload(); });
+  return (
+    <Card title="Flagged as off-topic">
+      <p className="mb-2 text-sm text-muted">These posts were flagged by readers as not matching their topic, so they no longer show when people browse that topic. Keep a post to put it back.</p>
+      <ErrorText error={error} />
+      <ul className="divide-y divide-line">
+        {(data ?? []).map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <span className="min-w-0">
+              <Badge tone="warn">{p.flags} flags</Badge> <b>{p.topic}</b> · {p.authorName}: <Link href={`/posts/${p.id}`} className="underline">{p.excerpt}</Link>
+            </span>
+            <span className="flex gap-1">
+              <Button size="sm" variant="secondary" busy={busy} onClick={() => decide(p.id, true)}>Keep in topic</Button>
+              <Button size="sm" variant="secondary" busy={busy} onClick={() => decide(p.id, false)}>Confirm off-topic</Button>
+            </span>
+          </li>
+        ))}
+        {data && !data.length && <Empty>Nothing flagged.</Empty>}
+      </ul>
+    </Card>
+  );
+}
+
 function Agencies() {
   const { data, reload } = useApi<any[]>("/admin/agencies");
   const { busy, error, run } = useAction();
@@ -101,22 +128,23 @@ function Accounts({ kind }: { kind: "users" | "companies" }) {
 function Taxonomy() {
   const { data, reload } = useApi<any>("/taxonomy?all=true");
   const [kind, setKind] = useState("roles");
-  const [f, setF] = useState({ name: "", industry: "it" });
+  const [f, setF] = useState({ name: "", industry: "it", issuer: "" });
   const { busy, error, run } = useAction();
   if (!data) return <Loading />;
   return (
     <Card title="Lists">
-      <Tabs tabs={["roles", "skills", "topics", "locations"].map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) }))} value={kind} onChange={setKind} />
+      <Tabs tabs={["roles", "skills", "topics", "locations", "certifications"].map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) }))} value={kind} onChange={setKind} />
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <TextInput label="New item" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        {kind === "certifications" && <TextInput label="Issuer" value={f.issuer} onChange={(e) => setF({ ...f, issuer: e.target.value })} />}
         {kind !== "locations" && <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} options={[{ value: "it", label: "IT" }, { value: "marketing", label: "Marketing" }, ...(kind !== "roles" ? [{ value: "", label: "Both" }] : [])]} />}
-        <Button busy={busy} onClick={() => run(async () => { await api(`/admin/taxonomy/${kind}`, { body: { name: f.name, ...(kind !== "locations" ? { industry: f.industry || null } : {}) } }); setF({ ...f, name: "" }); reload(); })}>Add</Button>
+        <Button busy={busy} onClick={() => run(async () => { await api(`/admin/taxonomy/${kind}`, { body: { name: f.name, ...(kind !== "locations" ? { industry: f.industry || null } : {}), ...(kind === "certifications" ? { issuer: f.issuer } : {}) } }); setF({ ...f, name: "", issuer: "" }); reload(); })}>Add</Button>
       </div>
       <ErrorText error={error} />
       <ul className="grid gap-1 text-sm sm:grid-cols-2">
         {data[kind].map((x: any) => (
           <li key={x.id} className="flex items-center justify-between rounded px-2 py-1 hover:bg-canvas">
-            <span className={x.active ? "" : "text-muted line-through"}>{x.name} {x.industry && <span className="text-xs text-muted">({x.industry})</span>}</span>
+            <span className={x.active ? "" : "text-muted line-through"}>{x.name} {x.issuer && <span className="text-xs text-muted">· {x.issuer}</span>} {x.industry && <span className="text-xs text-muted">({x.industry})</span>}</span>
             <Button size="sm" variant="ghost" onClick={() => run(async () => { await api(`/admin/taxonomy/${kind}/${x.id}`, { method: "PATCH", body: { active: !x.active } }); reload(); })}>{x.active ? "Deactivate" : "Activate"}</Button>
           </li>
         ))}
@@ -143,13 +171,14 @@ export default function Admin() {
   if (loading) return <Loading />;
   if (!me || me.account.platformRole === "user") return <Alert tone="bad">Platform staff only.</Alert>;
   const isAdmin = me.account.platformRole === "admin";
-  const tabs = [{ id: "reports", label: "Reports" }, { id: "agencies", label: "Agency review" }, { id: "users", label: "Users" }, { id: "companies", label: "Companies" },
+  const tabs = [{ id: "reports", label: "Reports" }, { id: "offtopic", label: "Off-topic" }, { id: "agencies", label: "Agency review" }, { id: "users", label: "Users" }, { id: "companies", label: "Companies" },
     ...(isAdmin ? [{ id: "lists", label: "Lists" }, { id: "audit", label: "Audit log" }] : [])];
   return (
     <div>
       <PageHeader title="Admin console" subtitle={isAdmin ? "Platform Admin" : "Moderator"} />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === "reports" && <Reports />}
+      {tab === "offtopic" && <OffTopic />}
       {tab === "agencies" && <Agencies />}
       {tab === "users" && <Accounts kind="users" />}
       {tab === "companies" && <Accounts kind="companies" />}

@@ -50,7 +50,7 @@ export type ExitStatus = (typeof EXIT_STATUSES)[number];
 export const COMPANY_ROLE_RANK: Record<CompanyRole, number> = { owner: 3, admin: 2, recruiter: 1, content_editor: 0 };
 
 // ---------------------------------------------------------------------------
-// Notification events (NOT-02). Photo tags arrive in Phase 3.
+// Notification events (NOT-02).
 // ---------------------------------------------------------------------------
 export const NOTIFICATION_TYPES = [
   "new_follower",
@@ -77,6 +77,8 @@ export const NOTIFICATION_TYPES = [
   "post_commented",
   "comment_replied",
   "post_liked",
+  "photo_tagged",
+  "post_off_topic",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -105,7 +107,18 @@ export const LIMITS = {
   dailyCompanyPosts: 3, // POST-05, A5
   editWindowMinutes: 15, // POST-06, CMT-02
   postDayTimeZone: "Asia/Kolkata", // P3: "per day" means a calendar day in India time
+  imageMaxBytes: 10 * 1024 * 1024, // POST-03: up to 10 MB each
+  teamPhotosMax: 10, // POST-03
+  teamPhotoCaptionMax: 500, // POST-03
+  teamPhotoTagsMax: 20, // POST-03
+  requiredCertsMax: 2, // Phase 3: must-have certifications per job
+  offTopicFlagThreshold: 3, // Q4: readers' off-topic flags before a post leaves its topic
 } as const;
+
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const MEDIA_PURPOSES = ["avatar", "logo", "team_photo", "blog_image"] as const;
+/** Path of an uploaded image as served through the web app's /api rewrite. */
+export const MEDIA_PATH_RE = /^\/api\/media\/[0-9a-f-]{36}$/;
 
 // ---------------------------------------------------------------------------
 // Request schemas
@@ -167,8 +180,10 @@ export const EducationSchema = z
     endYear: z.number().int().min(1950).max(2100).nullable().optional(),
   })
   .refine((v) => v.endYear == null || v.endYear >= v.startYear, { message: "End year is before start year", path: ["endYear"] });
+/** Phase 3: every certification is posted to the feed as an Achievement; shareNote is the optional note on that post. */
 export const CertificationSchema = z.object({
-  ...shareFields,
+  shareNote: shareFields.shareNote,
+  catalogId: z.number().int().positive().nullable().optional(), // from the certification list (needed for must-have matching)
   name: z.string().trim().min(1).max(200),
   issuer: z.string().trim().min(1).max(200),
   issuedOn: isoDate,
@@ -264,10 +279,14 @@ const jobBase = z.object({
   relocationSupport: z.boolean().nullable(),
   hiringType: z.enum(HIRING_TYPES).nullable().optional(),
   clientName: z.string().trim().max(160).nullable().optional(),
+  requiredCertIds: z.array(z.number().int().positive()).max(LIMITS.requiredCertsMax, `Choose at most ${LIMITS.requiredCertsMax} must-have certifications`).default([]),
 });
 /** Drafts may be incomplete; publishing runs `publishProblems` (JOB-02). */
 export const JobDraftSchema = jobBase.refine((v) => v.expMax >= v.expMin, { message: "Maximum experience is below minimum", path: ["expMax"] });
-export const JobUpdateSchema = jobBase.partial();
+/** Partial update: defaults are dropped so a field left out stays as it is (zod 4 applies defaults inside optional). */
+export const JobUpdateSchema = z.object(
+  Object.fromEntries(Object.entries(jobBase.shape).map(([k, v]) => [k, (v instanceof z.ZodDefault ? (v.unwrap() as z.ZodType) : v).optional()])),
+) as unknown as ReturnType<typeof jobBase.partial>;
 export const JobFinalizeSchema = z.object({ hiredCount: z.number().int().min(0).max(1000).nullable().optional() });
 
 export interface JobPublishFields {
@@ -352,11 +371,12 @@ export const ReportResolveSchema = z.object({
 });
 export const SuspendSchema = z.object({ suspended: z.boolean(), reason: z.string().trim().min(3).max(500) });
 export const AgencyReviewSchema = z.object({ approve: z.boolean(), note: z.string().trim().max(1000).nullable().optional() });
-export const TaxonomyKinds = ["roles", "skills", "topics", "locations"] as const;
+export const TaxonomyKinds = ["roles", "skills", "topics", "locations", "certifications"] as const;
 export const TaxonomyItemSchema = z.object({
   name: z.string().trim().min(1).max(120),
   industry: z.enum(INDUSTRIES).nullable().optional(),
   state: z.string().trim().max(120).nullable().optional(),
+  issuer: z.string().trim().min(1).max(160).optional(), // certifications
   country: z.string().trim().length(2).toUpperCase().optional(),
   active: z.boolean().default(true),
 });
@@ -364,7 +384,7 @@ export const TaxonomyItemSchema = z.object({
 // ---------------------------------------------------------------------------
 // Content (Phase 2: POST, CMT, REA, FEED, SRCH-04)
 // ---------------------------------------------------------------------------
-export const POST_TYPES = ["diary", "achievement", "blog"] as const;
+export const POST_TYPES = ["diary", "achievement", "blog", "team_photo"] as const;
 export type PostType = (typeof POST_TYPES)[number];
 
 /** POST-01: diaries are plain text with no links. Returns a message when the text looks like it contains a link. */
@@ -381,7 +401,8 @@ export const DiaryCreateSchema = z.object({
 });
 export const DiaryUpdateSchema = DiaryCreateSchema.partial();
 
-const httpsUrl = z.string().trim().url().max(1000).refine((u) => u.startsWith("https://"), { message: "Use an https:// link" });
+/** An https:// link, or an image uploaded here (/api/media/...). */
+const httpsUrl = z.string().trim().max(1000).refine((u) => MEDIA_PATH_RE.test(u) || (u.startsWith("https://") && z.string().url().safeParse(u).success), { message: "Use an https:// link or upload an image" });
 export const BlogSchema = z.object({
   title: z.string().trim().min(3).max(LIMITS.blogTitleMax),
   body: z.string().trim().min(1).max(LIMITS.blogMax, `Keep it under ${LIMITS.blogMax.toLocaleString("en")} characters`),
@@ -390,6 +411,12 @@ export const BlogSchema = z.object({
   publish: z.boolean().default(false),
 });
 export const BlogUpdateSchema = BlogSchema.omit({ publish: true }).partial();
+export const TeamPhotoSchema = z.object({
+  mediaIds: z.array(id).min(1, "Add at least one photo").max(LIMITS.teamPhotosMax, `Up to ${LIMITS.teamPhotosMax} photos`),
+  caption: z.string().trim().max(LIMITS.teamPhotoCaptionMax).default(""),
+  taggedUserIds: z.array(id).max(LIMITS.teamPhotoTagsMax, `Tag up to ${LIMITS.teamPhotoTagsMax} people`).default([]),
+});
+export const TeamPhotoUpdateSchema = z.object({ caption: z.string().trim().max(LIMITS.teamPhotoCaptionMax) });
 export const AchievementUpdateSchema = z.object({ body: z.string().trim().max(LIMITS.achievementNoteMax) });
 
 export const CommentCreateSchema = z.object({
@@ -441,6 +468,6 @@ export const LABELS = {
   workMode: { onsite: "On-site", hybrid: "Hybrid", remote: "Remote" },
   employmentType: { full_time: "Full-time", contract: "Contract", intern: "Intern" },
   companyRole: { owner: "Owner", admin: "Admin", recruiter: "Recruiter", content_editor: "Content editor" },
-  postType: { diary: "Diary", achievement: "Achievement", blog: "Blog" },
+  postType: { diary: "Diary", achievement: "Achievement", blog: "Blog", team_photo: "Team photo" },
   jobStatus: { draft: "Draft", open: "Open", finalized: "Position finalized", deleted: "Deleted", auto_closed: "Closed" },
 } as const;
