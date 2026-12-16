@@ -7,8 +7,11 @@ export type Tx = postgres.TransactionSql<{}>;
 export type Db = Sql | Tx;
 
 export function createDb(url = config.databaseUrl): Sql {
+  // Pooled connections (PgBouncer, e.g. Neon "-pooler" hosts) cannot use prepared statements.
+  const pooled = /-pooler\.|pgbouncer=true/.test(url);
   return postgres(url, {
     max: 10,
+    prepare: !pooled,
     onnotice: () => {},
     transform: { undefined: null },
     types: {
