@@ -29,9 +29,23 @@ async function setStatus(db: Db, app: { id: string; user_id: string; status: str
            WHERE id = ${app.id}`;
   await db`INSERT INTO application_status_history (application_id, status, changed_by) VALUES (${app.id}, ${status}, ${actorId})`;
   await notify(db, [app.user_id], "application_status_changed", {
-    text: `Your application for ${job.title} at ${job.company_name} is now ${LABELS.applicationStatus[status as keyof typeof LABELS.applicationStatus]}.`,
+    text: statusMessage(status, job.title, job.company_name),
     link: `/jobs/${job.id}`, applicationId: app.id, status,
   });
+}
+
+/** Applicant-facing wording. Good news (shortlisted, interview, hired) is congratulatory. */
+export function statusMessage(status: string, title: string, company: string) {
+  switch (status) {
+    case "shortlisted":
+      return `Congratulations! You've been shortlisted for ${title} at ${company}. The team will be in touch about next steps.`;
+    case "interview":
+      return `Congratulations! ${company} would like to interview you for ${title}. Look out for details from their team.`;
+    case "hired":
+      return `Congratulations! ${company} has hired you as ${title}. Wishing you a great start in your new role.`;
+    default:
+      return `Your application for ${title} at ${company} is now ${LABELS.applicationStatus[status as keyof typeof LABELS.applicationStatus] ?? status}.`;
+  }
 }
 
 function appView(a: any, history: any[] = []) {

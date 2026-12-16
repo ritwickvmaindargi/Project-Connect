@@ -85,6 +85,8 @@ describe("applications (APP)", () => {
     expect(job.myApplications[0].timeline.every((t: any) => t.at)).toBe(true);
     expect(job.counters).toEqual({ applications: 1, reviewed: 1 });
     expect(await types(a)).toContain("application_status_changed");
+    const texts = (await a.req("GET", "/notifications")).body.map((n: any) => n.text);
+    expect(texts.some((t: string) => t.startsWith("Congratulations! You've been shortlisted"))).toBe(true);
   });
 
   it("requires a minimum profile and allows one active application per job (APP-01/02)", async () => {
