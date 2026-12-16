@@ -14,3 +14,4 @@ export const forbidden = (message = "You do not have permission to do this") => 
 export const notFound = (what = "Resource") => new HttpError(404, "not_found", `${what} not found`);
 export const conflict = (message: string, details?: unknown) => new HttpError(409, "conflict", message, details);
 export const unprocessable = (message: string, details?: unknown) => new HttpError(422, "unprocessable", message, details);
+export const tooMany = (message: string) => new HttpError(429, "limit_reached", message);

@@ -1,0 +1,422 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import {
+  AchievementUpdateSchema, BlogSchema, BlogUpdateSchema, CommentCreateSchema, CommentUpdateSchema, DiaryCreateSchema, DiaryUpdateSchema,
+  FeedQuerySchema, LIMITS, PostSearchSchema, diaryLinkProblem,
+} from "@connect/shared";
+import type { Db } from "../db/index.js";
+import { requireUser, requireVerified } from "../lib/auth.js";
+import { badRequest, forbidden, notFound } from "../lib/errors.js";
+import { notify } from "../lib/notify.js";
+import {
+  assertCompanyQuota, assertDiaryQuota, companyPostsToday, diariesToday, isCompanyPoster, postFrom, requireCompanyPoster, shapePosts,
+  visibleTo, withinEditWindow,
+} from "../lib/posts.js";
+import { doc, params, parse } from "../lib/validate.js";
+
+const tags = ["posts"];
+const LikeParams = z.object({ targetType: z.enum(["post", "comment"]), targetId: z.string().uuid() });
+
+const encodeCursor = (ts: Date, id: string) => Buffer.from(`${ts.toISOString()}|${id}`).toString("base64url");
+function decodeCursor(c?: string): { ts: Date; id: string } | null {
+  if (!c) return null;
+  const [ts, id] = Buffer.from(c, "base64url").toString().split("|");
+  const d = new Date(ts);
+  if (isNaN(d.getTime()) || !/^[0-9a-f-]{36}$/.test(id ?? "")) throw badRequest("Invalid cursor");
+  return { ts: d, id };
+}
+
+async function checkTopic(db: Db, topicId: number) {
+  const [t] = await db`SELECT 1 FROM topics WHERE id = ${topicId} AND active`;
+  if (!t) throw badRequest("Unknown topic");
+}
+function checkDiaryText(body: string) {
+  const p = diaryLinkProblem(body);
+  if (p) throw badRequest(p, [{ field: "body", message: p }]);
+}
+
+async function loadPost(db: Db, id: string) {
+  const [p] = await db`SELECT * FROM posts WHERE id = ${id}`;
+  if (!p) throw notFound("Post");
+  return p;
+}
+/** May this user edit or delete the post (its author, or a posting member of the company for company posts)? */
+async function ownsPost(db: Db, userId: string, p: any) {
+  return p.author_company_id ? isCompanyPoster(db, userId, p.author_company_id) : p.author_user_id === userId;
+}
+
+/** Has the post's author (a person) blocked this viewer? Company posts have no personal block. */
+async function blockedByAuthor(db: Db, p: any, viewerId: string | null) {
+  if (!viewerId || p.author_company_id) return false;
+  const [b] = await db`SELECT 1 FROM blocks WHERE blocker_user_id = ${p.author_user_id} AND blocked_type = 'user' AND blocked_id = ${viewerId} AND kind = 'block'`;
+  return !!b;
+}
+
+export default async function postRoutes(app: FastifyInstance) {
+  const db = app.db;
+  const postLimit = { rateLimit: { max: 30, timeWindow: "1 hour" } }; // MOD-04, on top of the daily limits
+
+  // ---- Diaries (POST-01) ------------------------------------------------------------------
+  app.post("/posts", { schema: doc({ tags, summary: "Write an experience diary: plain text, 500 characters, one topic, 3 a day (POST-01)", body: DiaryCreateSchema }), config: postLimit }, async (req, reply) => {
+    const u = requireVerified(req);
+    const b = parse(DiaryCreateSchema, req.body);
+    checkDiaryText(b.body);
+    await checkTopic(db, b.topicId);
+    const id = await db.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${"diary:" + u.id}))`; // serialise the daily count
+      await assertDiaryQuota(tx, u.id);
+      const [p] = await tx`INSERT INTO posts (type, author_user_id, body, topic_id, published_at) VALUES ('diary', ${u.id}, ${b.body}, ${b.topicId}, now()) RETURNING id`;
+      return p.id as string;
+    });
+    reply.code(201);
+    return (await shapePosts(db, [id], u.id, { full: true }))[0];
+  });
+
+  app.get("/me/post-quota", { schema: doc({ tags, summary: "Diaries left today, and posts left today for each company I can post for" }) }, async (req) => {
+    const u = requireUser(req);
+    const cos = await db`SELECT m.company_id, c.name, c.verification_status FROM company_members m JOIN companies c ON c.id = m.company_id
+                         WHERE m.user_id = ${u.id} AND m.role IN ('owner','admin','content_editor')`;
+    return {
+      diaries: { used: await diariesToday(db, u.id), limit: LIMITS.dailyDiaries },
+      companies: await Promise.all(cos.map(async (c) => ({
+        companyId: c.company_id, name: c.name, verified: c.verification_status === "verified",
+        used: await companyPostsToday(db, c.company_id), limit: LIMITS.dailyCompanyPosts,
+      }))),
+    };
+  });
+
+  // ---- Company blogs (POST-04, POST-05) ------------------------------------------------------
+  app.post("/companies/:id/blogs", { schema: doc({ tags, summary: "Create a company blog as a draft, or publish it straight away (POST-04)", body: BlogSchema }), config: postLimit }, async (req, reply) => {
+    const u = requireVerified(req);
+    const companyId = params(req.params);
+    const b = parse(BlogSchema, req.body);
+    await requireCompanyPoster(db, u, companyId, { allowUnverified: !b.publish });
+    await checkTopic(db, b.topicId);
+    const id = await db.begin(async (tx) => {
+      if (b.publish) {
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${"company-posts:" + companyId}))`;
+        await assertCompanyQuota(tx, companyId);
+      }
+      const [p] = await tx`INSERT INTO posts (type, author_user_id, author_company_id, title, body, topic_id, cover_url, status, published_at)
+        VALUES ('blog', ${u.id}, ${companyId}, ${b.title}, ${b.body}, ${b.topicId}, ${b.coverUrl ?? null}, ${b.publish ? "published" : "draft"}, ${b.publish ? new Date() : null})
+        RETURNING id`;
+      return p.id as string;
+    });
+    reply.code(201);
+    return (await shapePosts(db, [id], u.id, { full: true }))[0];
+  });
+
+  app.post("/posts/:id/publish", { schema: doc({ tags, summary: "Publish a blog draft (counts toward the company's 3 posts a day)" }) }, async (req) => {
+    const u = requireVerified(req);
+    const p = await loadPost(db, params(req.params));
+    if (p.type !== "blog" || p.status !== "draft") throw badRequest("Only blog drafts can be published");
+    await requireCompanyPoster(db, u, p.author_company_id);
+    await db.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${"company-posts:" + p.author_company_id}))`;
+      await assertCompanyQuota(tx, p.author_company_id);
+      await tx`UPDATE posts SET status = 'published', published_at = now(), updated_at = now() WHERE id = ${p.id}`;
+    });
+    return (await shapePosts(db, [p.id], u.id, { full: true }))[0];
+  });
+
+  // ---- Edit and delete (POST-06) --------------------------------------------------------------
+  app.patch("/posts/:id", { schema: doc({ tags, summary: "Edit a post within 15 minutes of publishing (drafts any time); shows an Edited marker (POST-06)" }) }, async (req) => {
+    const u = requireVerified(req);
+    const p = await loadPost(db, params(req.params));
+    if (!(await ownsPost(db, u.id, p))) throw forbidden();
+    if (p.status === "deleted" || p.status === "removed") throw notFound("Post");
+    if (p.status === "published" && !withinEditWindow(p.published_at)) throw forbidden(`Posts can only be edited for ${LIMITS.editWindowMinutes} minutes after publishing`);
+    const fields: Record<string, unknown> = {};
+    if (p.type === "diary") {
+      const b = parse(DiaryUpdateSchema, req.body);
+      if (b.body !== undefined) { checkDiaryText(b.body); fields.body = b.body; }
+      if (b.topicId !== undefined) { await checkTopic(db, b.topicId); fields.topic_id = b.topicId; }
+    } else if (p.type === "achievement") {
+      fields.body = parse(AchievementUpdateSchema, req.body).body;
+    } else {
+      await requireCompanyPoster(db, u, p.author_company_id, { allowUnverified: p.status === "draft" });
+      const b = parse(BlogUpdateSchema, req.body);
+      if (b.title !== undefined) fields.title = b.title;
+      if (b.body !== undefined) fields.body = b.body;
+      if (b.topicId !== undefined) { await checkTopic(db, b.topicId); fields.topic_id = b.topicId; }
+      if (b.coverUrl !== undefined) fields.cover_url = b.coverUrl;
+    }
+    if (Object.keys(fields).length) {
+      await db`UPDATE posts SET ${db(fields as any)}, updated_at = now() ${p.status === "published" ? db`, edited_at = now()` : db``} WHERE id = ${p.id}`;
+    }
+    return (await shapePosts(db, [p.id], u.id, { full: true }))[0];
+  });
+
+  app.delete("/posts/:id", { schema: doc({ tags, summary: "Delete a post (any time). It still counts toward today's limit." }) }, async (req) => {
+    const u = requireUser(req);
+    const p = await loadPost(db, params(req.params));
+    if (!(await ownsPost(db, u.id, p))) throw forbidden();
+    if (p.status === "deleted" || p.status === "removed") return { ok: true };
+    await db`UPDATE posts SET status = 'deleted', deleted_at = now(), updated_at = now() WHERE id = ${p.id}`;
+    return { ok: true };
+  });
+
+  // ---- Read -------------------------------------------------------------------------------
+  app.get("/posts/:id", { schema: doc({ tags, summary: "A post with its like and comment counts. Drafts only for the company's posters.", auth: false }) }, async (req) => {
+    const viewer = req.user?.id ?? null;
+    const p = await loadPost(db, params(req.params));
+    if (p.status === "deleted" || p.status === "removed") throw notFound("Post");
+    if (p.status === "draft" && !(await isCompanyPoster(db, viewer, p.author_company_id))) throw notFound("Post");
+    const [active] = await db`SELECT 1 FROM users u LEFT JOIN companies c ON c.id = ${p.author_company_id}
+                              WHERE u.id = ${p.author_user_id} AND u.status = 'active' AND (c.id IS NULL OR c.status = 'active')`;
+    if (!active || (await blockedByAuthor(db, p, viewer))) throw notFound("Post");
+    return (await shapePosts(db, [p.id], viewer, { full: true }))[0];
+  });
+
+  app.get("/users/:id/posts", { schema: doc({ tags, summary: "A person's diaries and achievements, newest first", query: FeedQuerySchema, auth: false }) }, async (req) => {
+    const userId = params(req.params);
+    const q = parse(FeedQuerySchema, req.query);
+    const viewer = req.user?.id ?? null;
+    const cur = decodeCursor(q.cursor);
+    const rows = await db`SELECT p.id, p.published_at FROM ${postFrom(db)}
+      WHERE p.author_user_id = ${userId} AND p.author_company_id IS NULL AND ${visibleTo(db, viewer, { includeMutes: false })}
+      ${cur ? db`AND (p.published_at, p.id) < (${cur.ts}, ${cur.id})` : db``}
+      ORDER BY p.published_at DESC, p.id DESC LIMIT ${q.limit}`;
+    return page(rows, q.limit, viewer);
+  });
+
+  app.get("/companies/:id/posts", { schema: doc({ tags, summary: "A company's published posts; add drafts=true for its posters", auth: false }) }, async (req) => {
+    const companyId = params(req.params);
+    const q = parse(FeedQuerySchema.extend({ drafts: z.enum(["true", "false"]).optional() }), req.query);
+    const viewer = req.user?.id ?? null;
+    if (q.drafts === "true") {
+      if (!(await isCompanyPoster(db, viewer, companyId))) throw forbidden();
+      const rows = await db`SELECT id FROM posts WHERE author_company_id = ${companyId} AND status = 'draft' ORDER BY updated_at DESC LIMIT 100`;
+      return { items: await shapePosts(db, rows.map((r) => r.id), viewer), nextCursor: null };
+    }
+    const cur = decodeCursor(q.cursor);
+    const rows = await db`SELECT p.id, p.published_at FROM ${postFrom(db)}
+      WHERE p.author_company_id = ${companyId} AND ${visibleTo(db, viewer, { includeMutes: false })}
+      ${cur ? db`AND (p.published_at, p.id) < (${cur.ts}, ${cur.id})` : db``}
+      ORDER BY p.published_at DESC, p.id DESC LIMIT ${q.limit}`;
+    return page(rows, q.limit, viewer);
+  });
+
+  async function page(rows: any[], limit: number, viewer: string | null) {
+    const items = await shapePosts(db, rows.map((r) => r.id), viewer);
+    const last = rows[rows.length - 1];
+    return { items, nextCursor: rows.length === limit && last ? encodeCursor(last.published_at, last.id) : null };
+  }
+
+  // ---- Feed (FEED-01, FEED-02, POST-05 job cards) ---------------------------------------------
+  app.get("/feed/following", { schema: doc({ tags: ["feed"], summary: "Chronological posts from people and companies I follow, plus job cards from followed companies", query: FeedQuerySchema }) }, async (req) => {
+    const u = requireUser(req);
+    const q = parse(FeedQuerySchema, req.query);
+    const cur = decodeCursor(q.cursor);
+    const after = () => (cur ? db`AND (ts, id_) < (${cur.ts}, ${cur.id})` : db``);
+    const posts = await db`
+      SELECT * FROM (SELECT p.id AS id_, p.published_at AS ts FROM ${postFrom(db)}
+        WHERE ${visibleTo(db, u.id)} AND (
+          p.author_user_id = ${u.id} AND p.author_company_id IS NULL
+          OR (p.author_company_id IS NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = ${u.id} AND f.target_type = 'user' AND f.target_id = p.author_user_id))
+          OR (p.author_company_id IS NOT NULL AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = ${u.id} AND f.target_type = 'company' AND f.target_id = p.author_company_id)))
+      ) x WHERE true ${after()} ORDER BY ts DESC, id_ DESC LIMIT ${q.limit}`;
+    // Job postings appear once, as a job card, when a followed company publishes them. Only open jobs are shown.
+    const jobs = await db`
+      SELECT * FROM (SELECT j.id AS id_, j.published_at AS ts FROM jobs j JOIN companies c ON c.id = j.company_id
+        WHERE j.status = 'open' AND c.status = 'active'
+          AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = ${u.id} AND f.target_type = 'company' AND f.target_id = j.company_id)
+          AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = ${u.id} AND b.blocked_type = 'company' AND b.blocked_id = j.company_id)
+      ) x WHERE true ${after()} ORDER BY ts DESC, id_ DESC LIMIT ${q.limit}`;
+    type Row = { kind: "post" | "job"; id_: string; ts: Date };
+    const merged: Row[] = [...posts.map((r) => ({ kind: "post" as const, id_: r.id_ as string, ts: r.ts as Date })), ...jobs.map((r) => ({ kind: "job" as const, id_: r.id_ as string, ts: r.ts as Date }))]
+      .sort((a, b) => b.ts.getTime() - a.ts.getTime() || (b.id_ > a.id_ ? 1 : -1))
+      .slice(0, q.limit);
+    const shaped = new Map((await shapePosts(db, merged.filter((m) => m.kind === "post").map((m) => m.id_), u.id)).map((p) => [p.id, p]));
+    const jobIds = merged.filter((m) => m.kind === "job").map((m) => m.id_);
+    const jobRows = jobIds.length ? await db`
+      SELECT j.id, j.title, j.work_mode, j.employment_type, j.salary_min, j.salary_max, j.currency, j.pay_period, j.visa_sponsorship, j.published_at,
+        c.id AS company_id, c.name AS company_name, c.verification_status,
+        (SELECT array_agg(l.name ORDER BY l.name) FROM job_locations jl JOIN locations l ON l.id = jl.location_id WHERE jl.job_id = j.id) AS locations
+      FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = ANY(${jobIds}::uuid[])` : [];
+    const jobsById = new Map(jobRows.map((j) => [j.id, {
+      id: j.id, title: j.title, workMode: j.work_mode, employmentType: j.employment_type, locations: j.locations ?? [],
+      salary: { min: j.salary_min == null ? null : Number(j.salary_min), max: j.salary_max == null ? null : Number(j.salary_max), currency: j.currency, period: j.pay_period },
+      visaSponsorship: j.visa_sponsorship, publishedAt: j.published_at,
+      company: { id: j.company_id, name: j.company_name, verified: j.verification_status === "verified" },
+    }]));
+    const items = merged.map((m) => (m.kind === "post" ? { kind: "post", post: shaped.get(m.id_) } : { kind: "job", job: jobsById.get(m.id_) })).filter((i) => i.post || i.job);
+    const last = merged[merged.length - 1];
+    return { items, nextCursor: merged.length === q.limit && last ? encodeCursor(last.ts, last.id_) : null };
+  });
+
+  app.get("/feed/explore", { schema: doc({ tags: ["feed"], summary: "Latest posts from everyone, filterable by industry and topic (FEED-01)", query: FeedQuerySchema }) }, async (req) => {
+    const u = requireUser(req);
+    const q = parse(FeedQuerySchema, req.query);
+    const cur = decodeCursor(q.cursor);
+    const rows = await db`SELECT p.id, p.published_at FROM ${postFrom(db)}
+      WHERE ${visibleTo(db, u.id)}
+      ${q.topicId ? db`AND p.topic_id = ${q.topicId}` : db``}
+      ${q.industry ? db`AND coalesce(co.industry, ap.industry) = ${q.industry}` : db``}
+      ${cur ? db`AND (p.published_at, p.id) < (${cur.ts}, ${cur.id})` : db``}
+      ORDER BY p.published_at DESC, p.id DESC LIMIT ${q.limit}`;
+    const r = await page(rows, q.limit, u.id);
+    return { items: r.items.map((post) => ({ kind: "post", post })), nextCursor: r.nextCursor };
+  });
+
+  // ---- Post search (SRCH-04) --------------------------------------------------------------------
+  app.get("/posts/search", { schema: doc({ tags: ["search"], summary: "Search diaries, achievements and blogs by keyword and topic (SRCH-04)", query: PostSearchSchema, auth: false }) }, async (req) => {
+    const q = parse(PostSearchSchema, req.query);
+    const viewer = req.user?.id ?? null;
+    const rows = await db`SELECT p.id, count(*) OVER()::int AS total FROM ${postFrom(db)}
+      WHERE ${visibleTo(db, viewer, { includeMutes: false })}
+      ${q.q ? db`AND p.search @@ websearch_to_tsquery('english', ${q.q})` : db``}
+      ${q.topicId ? db`AND p.topic_id = ${q.topicId}` : db``}
+      ${q.type ? db`AND p.type = ${q.type}` : db``}
+      ORDER BY ${q.q ? db`ts_rank(p.search, websearch_to_tsquery('english', ${q.q})) DESC,` : db``} p.published_at DESC
+      LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`;
+    return { total: rows[0]?.total ?? 0, page: q.page, items: await shapePosts(db, rows.map((r) => r.id), viewer) };
+  });
+
+  // ---- Muted topics (FEED-02) ---------------------------------------------------------------------
+  app.get("/me/topic-mutes", { schema: doc({ tags: ["feed"], summary: "Topics I have muted" }) }, async (req) => {
+    const u = requireUser(req);
+    return db`SELECT t.id, t.name FROM topic_mutes m JOIN topics t ON t.id = m.topic_id WHERE m.user_id = ${u.id} ORDER BY t.name`;
+  });
+  app.put("/me/topic-mutes/:topicId", { schema: doc({ tags: ["feed"], summary: "Mute a topic" }) }, async (req) => {
+    const u = requireUser(req);
+    const { topicId } = parse(z.object({ topicId: z.coerce.number().int().positive() }), req.params);
+    await checkTopic(db, topicId);
+    await db`INSERT INTO topic_mutes (user_id, topic_id) VALUES (${u.id}, ${topicId}) ON CONFLICT DO NOTHING`;
+    return { ok: true };
+  });
+  app.delete("/me/topic-mutes/:topicId", { schema: doc({ tags: ["feed"], summary: "Unmute a topic" }) }, async (req) => {
+    const u = requireUser(req);
+    const { topicId } = parse(z.object({ topicId: z.coerce.number().int().positive() }), req.params);
+    await db`DELETE FROM topic_mutes WHERE user_id = ${u.id} AND topic_id = ${topicId}`;
+    return { ok: true };
+  });
+
+  // ---- Comments (CMT-01, CMT-02) --------------------------------------------------------------------
+  async function visiblePost(id: string, viewer: string | null) {
+    const p = await loadPost(db, id);
+    if (p.status !== "published" || (await blockedByAuthor(db, p, viewer))) throw notFound("Post");
+    return p;
+  }
+
+  app.get("/posts/:id/comments", { schema: doc({ tags: ["comments"], summary: "Comments on a post, two levels deep, oldest first", auth: false }) }, async (req) => {
+    const viewer = req.user?.id ?? null;
+    const p = await visiblePost(params(req.params), viewer);
+    const rows = await db`
+      SELECT c.*, ap.name AS author_name, ap.headline AS author_headline, co.name AS company_name, co.verification_status,
+        (SELECT count(*)::int FROM reactions r WHERE r.target_type = 'comment' AND r.target_id = c.id) AS like_count,
+        ${viewer ? db`EXISTS (SELECT 1 FROM reactions r WHERE r.target_type = 'comment' AND r.target_id = c.id AND r.user_id = ${viewer})` : db`false`} AS viewer_liked
+      FROM comments c JOIN users u ON u.id = c.author_user_id JOIN employee_profiles ap ON ap.user_id = c.author_user_id
+      LEFT JOIN companies co ON co.id = c.as_company_id
+      WHERE c.post_id = ${p.id} AND u.status = 'active'
+      ${viewer ? db`AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = ${viewer} AND b.kind = 'block'
+        AND ((c.as_company_id IS NULL AND b.blocked_type = 'user' AND b.blocked_id = c.author_user_id) OR (b.blocked_type = 'company' AND b.blocked_id = c.as_company_id)))` : db``}
+      ORDER BY c.created_at`;
+    const viewerOwnsPost = viewer ? await ownsPost(db, viewer, p) : false;
+    const posterCos = new Set<string>();
+    if (viewer) for (const r of await db`SELECT company_id FROM company_members WHERE user_id = ${viewer} AND role IN ('owner','admin','content_editor')`) posterCos.add(r.company_id);
+    const shape = (c: any) => {
+      const gone = c.status !== "active";
+      const mine = c.as_company_id ? posterCos.has(c.as_company_id) : c.author_user_id === viewer;
+      return {
+        id: c.id, parentId: c.parent_id, status: c.status,
+        body: gone ? null : c.body,
+        author: gone ? null : c.as_company_id
+          ? { type: "company", id: c.as_company_id, name: c.company_name, verified: c.verification_status === "verified" }
+          : { type: "user", id: c.author_user_id, name: c.author_name, headline: c.author_headline },
+        createdAt: c.created_at, editedAt: c.edited_at, likeCount: c.like_count, viewerLiked: c.viewer_liked,
+        canEdit: !gone && mine && withinEditWindow(c.created_at),
+        canDelete: !gone && (mine || viewerOwnsPost),
+        replies: [] as any[],
+      };
+    };
+    const top = new Map<string, any>();
+    for (const c of rows.filter((r) => !r.parent_id)) top.set(c.id, shape(c));
+    for (const c of rows.filter((r) => r.parent_id)) {
+      if (c.status !== "active") continue;
+      top.get(c.parent_id)?.replies.push(shape(c));
+    }
+    // A deleted comment is kept as a placeholder only while it still has replies.
+    return [...top.values()].filter((c) => c.status === "active" || c.replies.length);
+  });
+
+  app.post("/posts/:id/comments", { schema: doc({ tags: ["comments"], summary: "Comment as yourself or as a company you post for; up to 1,000 characters, two levels (CMT-01)", body: CommentCreateSchema }), config: { rateLimit: { max: 60, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const u = requireVerified(req);
+    const p = await visiblePost(params(req.params), u.id);
+    const b = parse(CommentCreateSchema, req.body);
+    if (b.asCompanyId) await requireCompanyPoster(db, u, b.asCompanyId);
+    let parentId: string | null = null;
+    let parentAuthor: string | null = null;
+    if (b.parentId) {
+      const [parent] = await db`SELECT id, parent_id, author_user_id, status FROM comments WHERE id = ${b.parentId} AND post_id = ${p.id}`;
+      if (!parent || parent.status !== "active") throw badRequest("The comment you are replying to is gone");
+      // Two levels only: a reply to a reply joins the same thread under the top-level comment.
+      parentId = parent.parent_id ?? parent.id;
+      parentAuthor = parent.author_user_id;
+    }
+    const [c] = await db`INSERT INTO comments (post_id, parent_id, author_user_id, as_company_id, body)
+      VALUES (${p.id}, ${parentId}, ${u.id}, ${b.asCompanyId ?? null}, ${b.body}) RETURNING id`;
+    const [me] = await db`SELECT name FROM employee_profiles WHERE user_id = ${u.id}`;
+    const actor = b.asCompanyId ? (await db`SELECT name FROM companies WHERE id = ${b.asCompanyId}`)[0].name : me.name;
+    const link = `/posts/${p.id}`;
+    const what = p.type === "blog" ? "blog post" : "post";
+    if (parentAuthor && parentAuthor !== u.id) {
+      await notify(db, [parentAuthor], "comment_replied", { text: `${actor} replied to your comment.`, link });
+    }
+    if (p.author_user_id !== u.id && p.author_user_id !== parentAuthor) {
+      await notify(db, [p.author_user_id], "post_commented", { text: `${actor} commented on your ${what}.`, link });
+    }
+    reply.code(201);
+    return { id: c.id };
+  });
+
+  app.patch("/comments/:id", { schema: doc({ tags: ["comments"], summary: "Edit your comment within 15 minutes (CMT-02)", body: CommentUpdateSchema }) }, async (req) => {
+    const u = requireVerified(req);
+    const [c] = await db`SELECT * FROM comments WHERE id = ${params(req.params)}`;
+    if (!c || c.status !== "active") throw notFound("Comment");
+    const mine = c.as_company_id ? await isCompanyPoster(db, u.id, c.as_company_id) : c.author_user_id === u.id;
+    if (!mine) throw forbidden();
+    if (!withinEditWindow(c.created_at)) throw forbidden(`Comments can only be edited for ${LIMITS.editWindowMinutes} minutes`);
+    const b = parse(CommentUpdateSchema, req.body);
+    await db`UPDATE comments SET body = ${b.body}, edited_at = now() WHERE id = ${c.id}`;
+    return { ok: true };
+  });
+
+  app.delete("/comments/:id", { schema: doc({ tags: ["comments"], summary: "Delete your comment, or remove a comment on your post (CMT-02)" }) }, async (req) => {
+    const u = requireUser(req);
+    const [c] = await db`SELECT * FROM comments WHERE id = ${params(req.params)}`;
+    if (!c || c.status !== "active") throw notFound("Comment");
+    const mine = c.as_company_id ? await isCompanyPoster(db, u.id, c.as_company_id) : c.author_user_id === u.id;
+    const post = await loadPost(db, c.post_id);
+    if (!mine && !(await ownsPost(db, u.id, post))) throw forbidden();
+    await db`UPDATE comments SET status = 'deleted' WHERE id = ${c.id}`;
+    return { ok: true };
+  });
+
+  // ---- Likes (REA-01) -----------------------------------------------------------------------------
+  app.put("/likes/:targetType/:targetId", { schema: doc({ tags: ["likes"], summary: "Like a post or comment (one per person)" }), config: { rateLimit: { max: 300, timeWindow: "1 hour" } } }, async (req) => {
+    const u = requireVerified(req);
+    const t = parse(LikeParams, req.params);
+    let post: any;
+    if (t.targetType === "post") post = await visiblePost(t.targetId, u.id);
+    else {
+      const [c] = await db`SELECT post_id, status FROM comments WHERE id = ${t.targetId}`;
+      if (!c || c.status !== "active") throw notFound("Comment");
+      await visiblePost(c.post_id, u.id);
+    }
+    const r = await db`INSERT INTO reactions (target_type, target_id, user_id) VALUES (${t.targetType}, ${t.targetId}, ${u.id}) ON CONFLICT DO NOTHING`;
+    if (r.count && post && post.author_user_id !== u.id) {
+      const [me] = await db`SELECT name FROM employee_profiles WHERE user_id = ${u.id}`;
+      await notify(db, [post.author_user_id], "post_liked", { text: `${me.name} liked your ${post.type === "blog" ? "blog post" : "post"}.`, link: `/posts/${post.id}` });
+    }
+    const [n] = await db`SELECT count(*)::int AS n FROM reactions WHERE target_type = ${t.targetType} AND target_id = ${t.targetId}`;
+    return { liked: true, likeCount: n.n };
+  });
+  app.delete("/likes/:targetType/:targetId", { schema: doc({ tags: ["likes"], summary: "Remove your like" }) }, async (req) => {
+    const u = requireUser(req);
+    const t = parse(LikeParams, req.params);
+    await db`DELETE FROM reactions WHERE target_type = ${t.targetType} AND target_id = ${t.targetId} AND user_id = ${u.id}`;
+    const [n] = await db`SELECT count(*)::int AS n FROM reactions WHERE target_type = ${t.targetType} AND target_id = ${t.targetId}`;
+    return { liked: false, likeCount: n.n };
+  });
+}

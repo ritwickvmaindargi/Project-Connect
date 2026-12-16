@@ -85,7 +85,8 @@ export default async function adminRoutes(app: FastifyInstance) {
       b.targetType === "user" ? await db`SELECT 1 FROM users WHERE id = ${b.targetId}`
       : b.targetType === "company" ? await db`SELECT 1 FROM companies WHERE id = ${b.targetId}`
       : b.targetType === "job" ? await db`SELECT 1 FROM jobs WHERE id = ${b.targetId}`
-      : [1]; // posts and comments arrive in Phase 2
+      : b.targetType === "post" ? await db`SELECT 1 FROM posts WHERE id = ${b.targetId} AND status = 'published'`
+      : await db`SELECT 1 FROM comments WHERE id = ${b.targetId} AND status = 'active'`;
     if (!exists.length) throw notFound("Reported item");
     const [r] = await db`INSERT INTO reports (reporter_id, target_type, target_id, kind, reason, details)
       VALUES (${u.id}, ${b.targetType}, ${b.targetId}, ${b.kind}, ${b.reason}, ${b.details ?? null}) RETURNING id`;
@@ -100,7 +101,10 @@ export default async function adminRoutes(app: FastifyInstance) {
       SELECT r.*, rp.name AS reporter_name,
         CASE r.target_type WHEN 'user' THEN (SELECT name FROM employee_profiles WHERE user_id = r.target_id)
                            WHEN 'company' THEN (SELECT name FROM companies WHERE id = r.target_id)
-                           WHEN 'job' THEN (SELECT title FROM jobs WHERE id = r.target_id) END AS target_name,
+                           WHEN 'job' THEN (SELECT title FROM jobs WHERE id = r.target_id)
+                           WHEN 'post' THEN (SELECT coalesce(title, left(body, 80)) FROM posts WHERE id = r.target_id)
+                           WHEN 'comment' THEN (SELECT left(body, 80) FROM comments WHERE id = r.target_id) END AS target_name,
+        CASE r.target_type WHEN 'post' THEN r.target_id WHEN 'comment' THEN (SELECT post_id FROM comments WHERE id = r.target_id) END AS post_id,
         extract(epoch FROM now() - r.created_at)/3600 AS age_hours
       FROM reports r JOIN employee_profiles rp ON rp.user_id = r.reporter_id
       WHERE r.status = ${q.status} ${q.kind ? db`AND r.kind = ${q.kind}` : db``}
@@ -108,7 +112,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     return rows.map((r) => ({
       id: r.id, targetType: r.target_type, targetId: r.target_id, targetName: r.target_name, kind: r.kind, reason: r.reason, details: r.details,
       status: r.status, reporter: { id: r.reporter_id, name: r.reporter_name }, createdAt: r.created_at, ageHours: Math.round(Number(r.age_hours)),
-      overdue: Number(r.age_hours) > 48, resolutionNote: r.resolution_note,
+      overdue: Number(r.age_hours) > 48, resolutionNote: r.resolution_note, postId: r.post_id ?? null,
     }));
   });
 
@@ -127,6 +131,14 @@ export default async function adminRoutes(app: FastifyInstance) {
         else if (r.target_type === "job") {
           await tx`UPDATE jobs SET status = 'deleted', deleted_at = now() WHERE id = ${r.target_id}`;
           await audit(tx, u.id, "admin.remove_job", "job", r.target_id, null, { reason });
+        } else if (r.target_type === "post") {
+          const [p] = await tx`UPDATE posts SET status = 'removed', removed_reason = ${reason}, updated_at = now() WHERE id = ${r.target_id} RETURNING author_user_id`;
+          await audit(tx, u.id, "admin.remove_post", "post", r.target_id, null, { reason });
+          if (p) await notify(tx, [p.author_user_id], "moderation_outcome", { text: `A post of yours was removed for breaking the community guidelines: ${reason}` });
+        } else if (r.target_type === "comment") {
+          const [c] = await tx`UPDATE comments SET status = 'removed' WHERE id = ${r.target_id} RETURNING author_user_id`;
+          await audit(tx, u.id, "admin.remove_comment", "comment", r.target_id, null, { reason });
+          if (c) await notify(tx, [c.author_user_id], "moderation_outcome", { text: `A comment of yours was removed for breaking the community guidelines: ${reason}` });
         }
       }
       await tx`UPDATE reports SET status = ${b.outcome}, resolved_by = ${u.id}, resolved_at = now(), resolution_note = ${b.note ?? null} WHERE id = ${id}`;
