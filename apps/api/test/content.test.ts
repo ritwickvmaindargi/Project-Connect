@@ -28,16 +28,15 @@ describe("Experience diaries (POST-01, POST-06, A5)", () => {
     expect((await unverified.req("POST", "/posts", diary("hi"))).status).toBe(403);
   });
 
-  it("are limited to 3 a day, and a deleted diary still counts", async () => {
+  it("are limited to 2 a day, and a deleted diary still counts", async () => {
     const u = await signup(ctx.app, ctx.sql);
     const first = await u.req("POST", "/posts", diary("one"));
-    await u.req("POST", "/posts", diary("two"));
     expect((await u.req("DELETE", `/posts/${first.body.id}`)).status).toBe(200);
-    expect((await u.req("POST", "/posts", diary("three"))).status).toBe(201);
-    const fourth = await u.req("POST", "/posts", diary("four"));
-    expect(fourth.status).toBe(429);
-    expect(fourth.body.error.message).toMatch(/3 diaries a day/);
-    expect((await u.req("GET", "/me/post-quota")).body.diaries).toEqual({ used: 3, limit: 3 });
+    expect((await u.req("POST", "/posts", diary("two"))).status).toBe(201);
+    const third = await u.req("POST", "/posts", diary("three"));
+    expect(third.status).toBe(429);
+    expect(third.body.error.message).toMatch(/2 diaries a day/);
+    expect((await u.req("GET", "/me/post-quota")).body.diaries).toEqual({ used: 2, limit: 2 });
     // Yesterday's posts (India time) do not count.
     await ctx.sql`UPDATE posts SET published_at = published_at - interval '1 day' WHERE author_user_id = ${u.id}`;
     expect((await u.req("POST", "/posts", diary("new day"))).status).toBe(201);
@@ -279,5 +278,68 @@ describe("Post search (SRCH-04) and moderation (MOD-01)", () => {
     expect((await reporter.req("GET", `/posts/${p.id}`)).status).toBe(404);
     const [n] = await ctx.sql`SELECT payload FROM notifications WHERE user_id = ${u.id} AND type = 'moderation_outcome'`;
     expect(n.payload.text).toMatch(/removed/);
+  });
+});
+
+describe("Automated text filters (MOD-02, MOD-04, R1-R3)", () => {
+  it("block bad language in English and Hinglish, including disguised spellings, and log it", async () => {
+    const u = await signup(ctx.app, ctx.sql);
+    for (const bad of ["This sprint was fucking chaos", "my manager is a chutiya", "what the f u c k", "sh!t happens", "total b*tch move"]) {
+      const r = await u.req("POST", "/posts", diary(bad));
+      expect(r.status, bad).toBe(400);
+      expect(r.body.error.message).toMatch(/offensive language/);
+    }
+    const [log] = await ctx.sql`SELECT after FROM audit_log WHERE action = 'content.filtered' AND actor_id = ${u.id} LIMIT 1`;
+    expect(log.after).toMatchObject({ rule: "bad_language", kind: "diary" });
+    // Ordinary words that contain swear words are fine.
+    expect((await u.req("POST", "/posts", diary("Class on Scunthorpe, Dickens and an assessment on the Galaxy A55."))).status).toBe(201);
+  });
+
+  it("block phone numbers, email addresses and spam lures, but allow scam warnings", async () => {
+    const u = await signup(ctx.app, ctx.sql);
+    expect((await u.req("POST", "/posts", diary("Call me on +91 98765 43210 for referrals"))).body.error.message).toMatch(/phone number/);
+    const post = (await u.req("POST", "/posts", diary("Looking for a Java role in Pune"))).body;
+    expect((await u.req("POST", `/posts/${post.id}/comments`, { body: "Send your CV to hr at hr@acme.in" })).body.error.message).toMatch(/email address/);
+    const spam = await u.req("POST", "/posts", diary("Earn Rs 50,000 per month from home! WhatsApp now, limited seats"));
+    expect(spam.status).toBe(400);
+    expect(spam.body.error.message).toMatch(/spam/);
+    expect((await u.req("POST", "/posts", diary("THIS IS A VERY IMPORTANT ANNOUNCEMENT FOR ALL OF YOU PEOPLE"))).body.error.message).toMatch(/capital/);
+    expect((await u.req("POST", "/posts", diary("Beware: a company asked me to pay a registration fee for a job offer. Never pay."))).status).toBe(201);
+  });
+
+  it("block the same diary twice in a week, also when editing", async () => {
+    const u = await signup(ctx.app, ctx.sql);
+    const p = (await u.req("POST", "/posts", diary("Paired with a senior on a tricky bug today."))).body;
+    const again = await u.req("POST", "/posts", diary("paired with a senior on a tricky bug today!"));
+    expect(again.status).toBe(400);
+    expect(again.body.error.message).toMatch(/already posted/);
+    // Editing a post to its own text is fine.
+    expect((await u.req("PATCH", `/posts/${p.id}`, { body: "Paired with a senior on a tricky bug today." })).status).toBe(200);
+    expect((await u.req("PATCH", `/posts/${p.id}`, { body: "Paired with a f**king senior" })).status).toBe(400);
+  });
+
+  it("apply to comments, with copy-paste comments limited and short ones allowed", async () => {
+    const author = await signup(ctx.app, ctx.sql);
+    const c = await signup(ctx.app, ctx.sql);
+    const posts: string[] = [];
+    for (const t of ["Post A about Kafka", "Post B about Redis"]) posts.push((await author.req("POST", "/posts", diary(t))).body.id);
+    await ctx.sql`UPDATE posts SET published_at = published_at - interval '1 day' WHERE author_user_id = ${author.id}`;
+    for (const t of ["Post C about Go", "Post D about Rust"]) posts.push((await author.req("POST", "/posts", diary(t))).body.id);
+    expect((await c.req("POST", `/posts/${posts[0]}/comments`, { body: "Bakwas, you idiot bhenchod" })).status).toBe(400);
+    expect((await c.req("POST", `/posts/${posts[0]}/comments`, { body: "DM me on 9876543210" })).status).toBe(400);
+    for (const id of posts) expect((await c.req("POST", `/posts/${id}/comments`, { body: "Congratulations!" })).status).toBe(201);
+    const pasted = "Great post, check out my profile for career tips";
+    for (const id of posts.slice(0, 3)) expect((await c.req("POST", `/posts/${id}/comments`, { body: pasted })).status).toBe(201);
+    const fourth = await c.req("POST", `/posts/${posts[3]}/comments`, { body: pasted });
+    expect(fourth.status).toBe(400);
+    expect(fourth.body.error.message).toMatch(/same comment/);
+  });
+
+  it("apply to company blogs, where links and emails are allowed", async () => {
+    const { owner, companyId } = await verifiedCompany(ctx.app, ctx.sql, "filterco.test");
+    const ok = await owner.req("POST", `/companies/${companyId}/blogs`, { title: "Hiring", body: "Read [our post](https://filterco.test/blog) or write to jobs@filterco.test", topicId: topic, publish: true });
+    expect(ok.status).toBe(201);
+    const bad = await owner.req("POST", `/companies/${companyId}/blogs`, { title: "Shitty week", body: "x", topicId: topic, publish: false });
+    expect(bad.status).toBe(400);
   });
 });

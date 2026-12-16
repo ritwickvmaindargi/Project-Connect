@@ -103,7 +103,7 @@ export const LIMITS = {
   blogMax: 50000, // POST-04
   blogTitleMax: 200,
   commentMax: 1000, // CMT-01
-  dailyDiaries: 3, // POST-01, A5
+  dailyDiaries: 2, // POST-01, A5; lowered from 3 at the product owner's request (R4)
   dailyCompanyPosts: 3, // POST-05, A5
   editWindowMinutes: 15, // POST-06, CMT-02
   postDayTimeZone: "Asia/Kolkata", // P3: "per day" means a calendar day in India time

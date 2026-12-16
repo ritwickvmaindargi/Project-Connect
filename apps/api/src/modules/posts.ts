@@ -9,7 +9,7 @@ import { requireUser, requireVerified } from "../lib/auth.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { notify } from "../lib/notify.js";
 import {
-  assertCompanyQuota, assertDiaryQuota, companyPostsToday, diariesToday, isCompanyPoster, postFrom, requireCompanyPoster, shapePosts,
+  assertCleanText, assertCompanyQuota, assertDiaryQuota, assertNotDuplicateComment, assertNotDuplicateDiary, companyPostsToday, diariesToday, isCompanyPoster, postFrom, requireCompanyPoster, shapePosts,
   visibleTo, withinEditWindow,
 } from "../lib/posts.js";
 import { doc, params, parse } from "../lib/validate.js";
@@ -61,14 +61,16 @@ export default async function postRoutes(app: FastifyInstance) {
   const postLimit = { rateLimit: { max: 30, timeWindow: "1 hour" } }; // MOD-04, on top of the daily limits
 
   // ---- Diaries (POST-01) ------------------------------------------------------------------
-  app.post("/posts", { schema: doc({ tags, summary: "Write an experience diary: plain text, 500 characters, one topic, 3 a day (POST-01)", body: DiaryCreateSchema }), config: postLimit }, async (req, reply) => {
+  app.post("/posts", { schema: doc({ tags, summary: "Write an experience diary: plain text, 500 characters, one topic, 2 a day (POST-01, R4); text filters apply (R1)", body: DiaryCreateSchema }), config: postLimit }, async (req, reply) => {
     const u = requireVerified(req);
     const b = parse(DiaryCreateSchema, req.body);
     checkDiaryText(b.body);
+    await assertCleanText(db, u.id, [{ field: "body", text: b.body }], "diary");
     await checkTopic(db, b.topicId);
     const id = await db.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(hashtext(${"diary:" + u.id}))`; // serialise the daily count
       await assertDiaryQuota(tx, u.id);
+      await assertNotDuplicateDiary(tx, u.id, b.body);
       const [p] = await tx`INSERT INTO posts (type, author_user_id, body, topic_id, published_at) VALUES ('diary', ${u.id}, ${b.body}, ${b.topicId}, now()) RETURNING id`;
       return p.id as string;
     });
@@ -95,6 +97,7 @@ export default async function postRoutes(app: FastifyInstance) {
     const companyId = params(req.params);
     const b = parse(BlogSchema, req.body);
     await requireCompanyPoster(db, u, companyId, { allowUnverified: !b.publish });
+    await assertCleanText(db, u.id, [{ field: "title", text: b.title }, { field: "body", text: b.body }], "blog");
     await checkTopic(db, b.topicId);
     const id = await db.begin(async (tx) => {
       if (b.publish) {
@@ -134,16 +137,24 @@ export default async function postRoutes(app: FastifyInstance) {
     const fields: Record<string, unknown> = {};
     if (p.type === "diary") {
       const b = parse(DiaryUpdateSchema, req.body);
-      if (b.body !== undefined) { checkDiaryText(b.body); fields.body = b.body; }
+      if (b.body !== undefined) {
+        checkDiaryText(b.body);
+        await assertCleanText(db, u.id, [{ field: "body", text: b.body }], "diary");
+        await assertNotDuplicateDiary(db, u.id, b.body, p.id);
+        fields.body = b.body;
+      }
       if (b.topicId !== undefined) { await checkTopic(db, b.topicId); fields.topic_id = b.topicId; }
     } else if (p.type === "achievement") {
       fields.body = parse(AchievementUpdateSchema, req.body).body;
+      await assertCleanText(db, u.id, [{ field: "body", text: fields.body as string }], "achievement");
     } else if (p.type === "team_photo") {
       await requireCompanyPoster(db, u, p.author_company_id);
       fields.body = parse(TeamPhotoUpdateSchema, req.body).caption;
+      await assertCleanText(db, u.id, [{ field: "caption", text: fields.body as string }], "caption");
     } else {
       await requireCompanyPoster(db, u, p.author_company_id, { allowUnverified: p.status === "draft" });
       const b = parse(BlogUpdateSchema, req.body);
+      await assertCleanText(db, u.id, [{ field: "title", text: b.title }, { field: "body", text: b.body }], "blog");
       if (b.title !== undefined) fields.title = b.title;
       if (b.body !== undefined) fields.body = b.body;
       if (b.topicId !== undefined) { await checkTopic(db, b.topicId); fields.topic_id = b.topicId; }
@@ -300,6 +311,7 @@ export default async function postRoutes(app: FastifyInstance) {
     const companyId = params(req.params);
     const b = parse(TeamPhotoSchema, req.body);
     const { company } = await requireCompanyPoster(db, u, companyId);
+    await assertCleanText(db, u.id, [{ field: "caption", text: b.caption }], "caption");
     const mediaIds = [...new Set(b.mediaIds)];
     const media = await db`SELECT id FROM media WHERE id = ANY(${mediaIds}::uuid[]) AND company_id = ${companyId} AND purpose = 'team_photo' AND NOT attached`;
     if (media.length !== mediaIds.length) throw badRequest("Upload the photos again: some were not found or are already used");
@@ -440,6 +452,8 @@ export default async function postRoutes(app: FastifyInstance) {
     const p = await visiblePost(params(req.params), u.id);
     const b = parse(CommentCreateSchema, req.body);
     if (b.asCompanyId) await requireCompanyPoster(db, u, b.asCompanyId);
+    await assertCleanText(db, u.id, [{ field: "body", text: b.body }], "comment");
+    await assertNotDuplicateComment(db, u.id, p.id, b.body);
     let parentId: string | null = null;
     let parentAuthor: string | null = null;
     if (b.parentId) {
@@ -473,6 +487,7 @@ export default async function postRoutes(app: FastifyInstance) {
     if (!mine) throw forbidden();
     if (!withinEditWindow(c.created_at)) throw forbidden(`Comments can only be edited for ${LIMITS.editWindowMinutes} minutes`);
     const b = parse(CommentUpdateSchema, req.body);
+    await assertCleanText(db, u.id, [{ field: "body", text: b.body }], "comment");
     await db`UPDATE comments SET body = ${b.body}, edited_at = now() WHERE id = ${c.id}`;
     return { ok: true };
   });

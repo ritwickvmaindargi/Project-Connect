@@ -4592,7 +4592,7 @@
     },
     "/posts": {
       "post": {
-        "summary": "Write an experience diary: plain text, 500 characters, one topic, 3 a day (POST-01)",
+        "summary": "Write an experience diary: plain text, 500 characters, one topic, 2 a day (POST-01, R4); text filters apply (R1)",
         "tags": [
           "posts"
         ],

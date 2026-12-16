@@ -2,8 +2,10 @@ import { LIMITS } from "@connect/shared";
 import type { Db } from "../db/index.js";
 import type { AuthUser } from "./auth.js";
 import { getCompany, memberRole } from "./company.js";
-import { forbidden, tooMany } from "./errors.js";
+import { audit } from "./audit.js";
+import { badRequest, forbidden, tooMany } from "./errors.js";
 import { mediaUrl } from "./media.js";
+import { checkText, dupKey, type FilterKind } from "./textfilter.js";
 
 /** P2: roles that may write blogs and comment on behalf of a company (Owner, Admin, Content Editor). */
 export const POSTING_ROLES = ["owner", "admin", "content_editor"] as const;
@@ -42,6 +44,45 @@ export async function assertDiaryQuota(db: Db, userId: string) {
 }
 export async function assertCompanyQuota(db: Db, companyId: string) {
   if ((await companyPostsToday(db, companyId)) >= LIMITS.dailyCompanyPosts) throw tooMany(`A company can publish ${LIMITS.dailyCompanyPosts} posts a day. Try again tomorrow.`);
+}
+
+/**
+ * R1: automated text filters (MOD-02/04). Throws a 400 naming the field when the text has bad language or
+ * looks like spam, and records the block (rule, kind, first 200 characters) in the audit log for moderators.
+ */
+export async function assertCleanText(db: Db, userId: string, fields: { field: string; text: string | null | undefined }[], kind: FilterKind) {
+  for (const f of fields) {
+    const hit = checkText(f.text, kind);
+    if (!hit) continue;
+    await audit(db, userId, "content.filtered", "user", userId, null, { rule: hit.rule, kind, field: f.field, text: (f.text ?? "").slice(0, 200) });
+    throw badRequest(hit.message, [{ field: f.field, message: hit.message }]);
+  }
+}
+
+/** R2: the same diary text as one of your own diaries from the last 7 days is blocked (deleted ones included). */
+export async function assertNotDuplicateDiary(db: Db, userId: string, body: string, exceptId?: string) {
+  const key = dupKey(body);
+  const recent = await db`SELECT id, body FROM posts WHERE type = 'diary' AND author_user_id = ${userId}
+                          AND published_at > now() - interval '7 days' ${exceptId ? db`AND id <> ${exceptId}` : db``}`;
+  if (recent.some((r) => dupKey(r.body) === key)) {
+    const m = "You already posted this recently. Write something new.";
+    throw badRequest(m, [{ field: "body", message: m }]);
+  }
+}
+
+/**
+ * R3: copy-paste comments. A comment of 25+ characters that you already left on this post, or on 3 other posts
+ * in the last 24 hours, is blocked. Short ones ("Congratulations!") can be repeated freely.
+ */
+export async function assertNotDuplicateComment(db: Db, userId: string, postId: string, body: string) {
+  const key = dupKey(body);
+  if (key.length < 25) return;
+  const recent = await db`SELECT post_id, body FROM comments WHERE author_user_id = ${userId} AND created_at > now() - interval '24 hours'`;
+  const same = recent.filter((r) => dupKey(r.body) === key);
+  if (same.some((r) => r.post_id === postId) || new Set(same.map((r) => r.post_id)).size >= 3) {
+    const m = "You've posted this same comment several times. Write something specific to this post.";
+    throw badRequest(m, [{ field: "body", message: m }]);
+  }
 }
 
 /** True while the 15-minute edit window (POST-06, CMT-02) is open. */
