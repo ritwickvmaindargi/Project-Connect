@@ -4,6 +4,7 @@ import { requireUser, type AuthUser } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { buildProfile, profileGaps } from "../lib/profile.js";
+import { assertCleanText } from "../lib/posts.js";
 import { doc, params, parse } from "../lib/validate.js";
 import { SESSION_COOKIE } from "../lib/auth.js";
 
@@ -12,6 +13,9 @@ const tags = ["profile"];
 /** EMP-04: "Share to feed" creates an Achievement post (POST-02). Needs a verified email, like any post (ACC-01). */
 async function shareAchievement(db: any, u: AuthUser, kind: "education" | "certification", entryId: string, note: string | null | undefined) {
   if (!u.emailVerified) return { shared: false, shareError: "Verify your email to share to the feed" };
+  // R1: a note that fails the text filters is not shared; the entry itself is still saved.
+  try { await assertCleanText(db, u.id, [{ field: "shareNote", text: note }], "achievement"); }
+  catch (e: any) { return { shared: false, shareError: e.message as string }; }
   const [p] = await db`INSERT INTO posts (type, author_user_id, body, ${db(kind === "education" ? "education_id" : "certification_id")}, published_at)
     VALUES ('achievement', ${u.id}, ${note ?? ""}, ${entryId}, now()) RETURNING id`;
   return { shared: true, postId: p.id as string };

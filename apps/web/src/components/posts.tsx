@@ -238,7 +238,7 @@ export function JobFeedCard({ job }: { job: any }) {
   );
 }
 
-/** POST-01 composer: plain text, 500 characters, one topic, 3 a day. */
+/** POST-01 composer: plain text, 500 characters, one topic, LIMITS.dailyDiaries a day. */
 export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
   const { me } = useSession();
   const tax = useTaxonomy();

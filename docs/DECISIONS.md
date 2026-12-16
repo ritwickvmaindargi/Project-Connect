@@ -24,7 +24,7 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 | A2 | Shortlisted / Interview restart the 30-day timer | Built as written. |
 | A3 | Agencies label jobs Direct / On behalf of client; agencies manually reviewed | Built: domain verification puts agencies in Under review; Platform Admin approves. |
 | A4 | Max salary ≤ 2 × min | Built, configurable via `SALARY_MAX_RATIO`. |
-| A5 | Posting limits | Built in Phase 2: 3 diaries a day per person, 3 feed posts a day per company (see P3). |
+| A5 | Posting limits | 2 diaries a day per person (lowered from 3 at Ritwick's request, see R4), 3 feed posts a day per company (see P3). |
 | A6 | Minimum age 18 | Built (sign-up checkbox, consent record). |
 | A7 | Recruiters see a snapshot taken at apply time | Built. |
 | A8 | Product name, topics, roles, skills | **Placeholder**: "Connect"; starter lists in `apps/api/src/db/taxonomy.ts`, editable in the admin console. |
@@ -94,3 +94,12 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 
 - Metrics dashboard (ADM-04) and preparation for more industries (BRD Phase 3 items not in Ritwick's list).
 - Automated image moderation; moving images to S3-compatible storage.
+
+## Post filters and daily limit (16 Dec 2026)
+
+Ritwick asked for automated filters for bad language and spam in posts, and a limit of two user posts a day. Guesses are marked.
+
+- **R1 Text filters (MOD-02).** Every diary, comment, achievement note, team-photo caption and company blog (title and body) is checked when written or edited. Two checks: bad language (English swear words and slurs, common Hindi/Hinglish abuse in Latin letters; catches capitals, leetspeak, stretched, spaced and masked spellings, while words like class, Scunthorpe or assessment pass) and spam (phone numbers anywhere; email addresses outside company blogs; all capitals; walls of one character or word; money-making, fake-job, lottery and "follow me / DM me" lures, which add up so a single phrase such as "registration fee" in a scam warning still goes through). *Guess:* a hit **blocks** the post with a message saying what to change, rather than holding it for review; each block is written to the audit log (rule, kind, first 200 characters). Word lists live in `apps/api/src/lib/textfilter.ts`. *Not covered:* caste slurs (many are also surnames, so they are left to reports), Indian languages in their own scripts, profile and job text, images.
+- **R2 Duplicate diaries.** The same text (ignoring case and punctuation) as one of your own diaries from the last 7 days is blocked, deleted ones included.
+- **R3 Copy-paste comments (MOD-04).** A comment of 25+ characters that you already left on the same post, or on 3 other posts in the last 24 hours, is blocked. Short ones like "Congratulations!" can repeat.
+- **R4 Two diaries a day.** People can publish 2 diaries a day (India calendar day), down from 3. Deleted diaries still count; achievement posts (certifications, education) do not. *Guess:* the company limit (blogs and team photos) stays at 3 a day, since the ask was about user posts.
