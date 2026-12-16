@@ -31,14 +31,14 @@ export default function JobDetail() {
         {j.status === "deleted" && <Alert tone="warn">Job removed by the company.</Alert>}
         {j.status === "auto_closed" && <Alert tone="warn">This job has closed.</Alert>}
         <Card>
-          <h1 className="text-2xl font-semibold">{j.title}</h1>
+          <h1 className="text-2xl font-semibold text-brand-800">{j.title}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
             <Link href={`/companies/${j.company.id}`} className="underline">{j.company.name}</Link> <VerifiedBadge verified={j.company.verified} />
             {j.company.type === "agency" && <Badge>{j.hiringType === "on_behalf_of_client" ? `On behalf of a client${j.clientName ? `: ${j.clientName}` : ""}` : "Direct hire by agency"}</Badge>}
           </div>
           <p className="mt-1 text-sm text-muted">Posted {fmtDate(j.publishedAt)}{j.termsUpdatedAt && <> · Pay or visa terms updated {fmtDate(j.termsUpdatedAt)}</>}</p>
           <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-            <div><dt className="text-muted">Salary</dt><dd className="font-medium">{salaryText(j.salary)}</dd></div>
+            <div><dt className="text-muted">Salary</dt><dd className="font-semibold text-accent-700">{salaryText(j.salary)}</dd></div>
             <div><dt className="text-muted">Visa sponsorship</dt><dd>{yn(j.visaSponsorship)}</dd></div>
             <div><dt className="text-muted">Hires foreign nationals</dt><dd>{yn(j.hiringForeigners)}</dd></div>
             <div><dt className="text-muted">Relocation support</dt><dd>{yn(j.relocationSupport)}</dd></div>
@@ -48,7 +48,7 @@ export default function JobDetail() {
             <div><dt className="text-muted">Experience</dt><dd>{j.experience.min}–{j.experience.max} years</dd></div>
             <div><dt className="text-muted">Openings</dt><dd>{j.openings}</dd></div>
           </dl>
-          {j.skills.length > 0 && <div className="mt-4 flex flex-wrap gap-1">{j.skills.map((s: any) => <Badge key={s.id}>{s.name}</Badge>)}</div>}
+          {j.skills.length > 0 && <div className="mt-4 flex flex-wrap gap-1">{j.skills.map((s: any) => <Badge key={s.id} tone="info">{s.name}</Badge>)}</div>}
           <div className="mt-4 whitespace-pre-line text-sm">{j.description}</div>
         </Card>
         <Card title="Company policies">

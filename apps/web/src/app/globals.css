@@ -1,17 +1,37 @@
 @import "tailwindcss";
 
-/* Design tokens: calm, text-first, high-contrast (WCAG 2.1 AA). */
+/* Design tokens: calm, text-first, high-contrast (WCAG 2.1 AA).
+   Every colour in the app comes from these tokens, so a palette change happens here only.
+   Text colours (ink, muted, brand-700, accent-700) all pass 4.5:1 on white and on canvas. */
 @theme {
-  --color-brand-50: #eef6ff;
-  --color-brand-100: #d9eaff;
-  --color-brand-600: #1f5fbf;
-  --color-brand-700: #184c99;
-  --color-ink: #1b2430;
-  --color-muted: #5b6573;
-  --color-line: #e3e7ec;
-  --color-canvas: #f7f8fa;
+  /* Deep teal (brand) and amber (accent), chosen 16 Dec 2026. */
+  --color-brand-50: #effaf8;
+  --color-brand-100: #d3f1ec;
+  --color-brand-200: #a8e3d9;
+  --color-brand-600: #0f766e;
+  --color-brand-700: #115e59;
+  --color-brand-800: #134e4a;
+  --color-accent-50: #fff8eb;
+  --color-accent-100: #feecc7;
+  --color-accent-600: #d97706;
+  --color-accent-700: #92400e;
+  --color-header: #0f3b3a;
+  --color-header-soft: #1b5250;
+  --color-header-ink: #ffffff;
+  --color-header-muted: #bfd8d4;
+  --color-ink: #15211f;
+  --color-muted: #52625f;
+  --color-line: #dbe5e3;
+  --color-canvas: #f3f7f6;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
 }
 
 html { color: var(--color-ink); background: var(--color-canvas); }
 :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
+::selection { background: var(--color-brand-100); }
+
+/* Inline text links take the brand colour unless a component sets its own. */
+@layer base {
+  a.underline { color: var(--color-brand-700); text-underline-offset: 2px; }
+  a.underline:hover { color: var(--color-brand-800); }
+}

@@ -15,7 +15,7 @@ export default function Login() {
   return (
     <div className="mx-auto max-w-md">
       <Card>
-        <h1 className="mb-4 text-xl font-semibold">Log in</h1>
+        <h1 className="mb-4 text-xl font-semibold text-brand-800">Log in</h1>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await api("/auth/login", { body: f }); await refresh(); router.push("/"); }); }}>
           <TextInput label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" />
           <TextInput label="Password" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" />

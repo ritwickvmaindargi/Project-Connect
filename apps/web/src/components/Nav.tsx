@@ -21,12 +21,12 @@ export function Nav() {
   const path = usePathname();
   const router = useRouter();
   const link = (href: string, text: React.ReactNode) => (
-    <Link href={href} className={cx("rounded-md px-2.5 py-1.5 text-sm hover:bg-canvas", path.startsWith(href) && "font-medium text-brand-700")}>{text}</Link>
+    <Link href={href} className={cx("rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-header-soft hover:text-header-ink", path.startsWith(href) ? "bg-header-soft font-medium text-header-ink" : "text-header-muted")}>{text}</Link>
   );
   return (
-    <header className="border-b border-line bg-white">
+    <header className="bg-header shadow-sm">
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-2" aria-label="Main">
-        <Link href="/" className="mr-3 text-lg font-semibold text-brand-700">Connect</Link>
+        <Link href="/" className="mr-3 flex items-center gap-2 text-lg font-semibold text-header-ink"><span aria-hidden className="grid h-7 w-7 place-items-center rounded-md bg-accent-600 text-sm font-bold text-header">C</span>Connect</Link>
         {link("/jobs", "Jobs")}
         {link("/search", "Search")}
         {me && link("/applications", "My applications")}
@@ -35,17 +35,17 @@ export function Nav() {
             <>
               {me.memberships.map((m) => <span key={m.companyId}>{link(m.role === "content_editor" ? `/companies/${m.companyId}/blogs` : `/companies/${m.companyId}/manage`, m.name)}</span>)}
               {me.account.platformRole !== "user" && link("/admin", "Admin")}
-              {link("/notifications", <>Notifications{me.unreadNotifications > 0 && <span className="ml-1 rounded-full bg-brand-600 px-1.5 text-xs text-white">{me.unreadNotifications}</span>}</>)}
+              {link("/notifications", <>Notifications{me.unreadNotifications > 0 && <span className="ml-1 rounded-full bg-accent-100 px-1.5 text-xs font-semibold text-accent-700">{me.unreadNotifications}</span>}</>)}
               {link("/me", me.profile?.name?.split(" ")[0] ?? "Me")}
               {link("/settings", "Settings")}
-              <button className="rounded-md px-2.5 py-1.5 text-sm text-muted hover:bg-canvas" onClick={async () => { await api("/auth/logout", { method: "POST" }); await refresh(); router.push("/"); }}>
+              <button className="rounded-md px-2.5 py-1.5 text-sm text-header-muted hover:bg-header-soft hover:text-header-ink" onClick={async () => { await api("/auth/logout", { method: "POST" }); await refresh(); router.push("/"); }}>
                 Log out
               </button>
             </>
           ) : (
             <>
               {link("/login", "Log in")}
-              <Link href="/signup" className="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700">Join</Link>
+              <Link href="/signup" className="ml-1 rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-header hover:bg-brand-50">Join</Link>
             </>
           )}
         </div>
