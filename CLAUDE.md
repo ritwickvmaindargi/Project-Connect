@@ -1,11 +1,11 @@
 # Connect (working title): professional network and hiring platform
 
 Requirements: `docs/BRD.md` (source of truth). Decisions and guesses: `docs/DECISIONS.md`. API contract: `docs/openapi.json`.
-Current scope: Phase 0 (foundation), Phase 1 (trust and hiring), Phase 2 (content: diaries, achievements, blogs, comments, likes, feed, post search) and Phase 3 (pictures and team photos, off-topic flags, certification list and must-have certifications, saved jobs, follow suggestions), plus Courses (platform courses: chapters, timed exam, badges, certificates; no payments yet). Do not build items the BRD marks out of scope.
+Current scope: Phase 0 (foundation), Phase 1 (trust and hiring), Phase 2 (content: diaries, achievements, blogs, comments, likes, feed, post search) and Phase 3 (pictures and team photos, off-topic flags, certification list and must-have certifications, saved jobs, follow suggestions), plus Courses (platform courses: chapters, timed exam, badges, certificates; no payments yet) and direct messages between people who follow each other (DECISIONS DM1-DM8; overrides the BRD's "no DMs"). Do not build items the BRD marks out of scope.
 
 ## Layout
 - `packages/shared` – enums, limits, zod request schemas, `publishProblems` (job publish rules), display labels. Single file on purpose.
-- `apps/api` – Fastify API. `src/modules/*` = routes per area (`posts.ts` = content, feed, team photos, off-topic flags; `media.ts` = image uploads; `discovery.ts` = saved jobs and follow suggestions; `courses.ts` = Courses tab, chapters, exam, certificates; `courses-admin.ts` = course editor); `src/lib/*` = auth, notify, profile privacy, company roles, audit, `posts.ts` (posting roles, daily limits, feed visibility, post shaping); `src/sweeps.ts` = time-based transitions; `src/db/migrations/*.sql` = schema.
+- `apps/api` – Fastify API. `src/modules/*` = routes per area (`posts.ts` = content, feed, team photos, off-topic flags; `media.ts` = image uploads; `discovery.ts` = saved jobs and follow suggestions; `courses.ts` = Courses tab, chapters, exam, certificates; `courses-admin.ts` = course editor; `messages.ts` = direct messages between mutual followers); `src/lib/*` = auth, notify, profile privacy, company roles, audit, `posts.ts` (posting roles, daily limits, feed visibility, post shaping); `src/sweeps.ts` = time-based transitions; `src/db/migrations/*.sql` = schema.
 - `apps/web` – Next.js App Router, client components calling `/api/*` (rewritten to the API). UI kit in `src/components/ui.tsx`.
 
 ## Commands

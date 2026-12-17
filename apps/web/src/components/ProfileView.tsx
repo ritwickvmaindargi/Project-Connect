@@ -37,6 +37,7 @@ export function ProfileView({ id }: { id: string }) {
           <div className="flex flex-wrap items-center gap-2">
             {self ? <ButtonLink href="/me?edit=1">Edit profile</ButtonLink> : <>
               <FollowButton targetType="user" targetId={p.id} following={p.viewerFollows} onChange={reload} />
+              {p.viewerCanMessage && <ButtonLink href={`/messages/${p.id}`} variant="secondary">Message</ButtonLink>}
               <BlockButton targetType="user" targetId={p.id} />
             </>}
           </div>

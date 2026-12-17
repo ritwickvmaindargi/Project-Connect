@@ -8,6 +8,8 @@ export interface Me {
   applyReadiness: string[];
   memberships: { companyId: string; role: string; name: string; verificationStatus: string; type: string }[];
   unreadNotifications: number;
+  /** Chats with unread direct messages. */
+  unreadMessages: number;
 }
 interface Session {
   me: Me | null;

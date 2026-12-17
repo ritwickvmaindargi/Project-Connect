@@ -97,7 +97,10 @@ export default async function adminRoutes(app: FastifyInstance) {
       : b.targetType === "company" ? await db`SELECT 1 FROM companies WHERE id = ${b.targetId}`
       : b.targetType === "job" ? await db`SELECT 1 FROM jobs WHERE id = ${b.targetId}`
       : b.targetType === "post" ? await db`SELECT 1 FROM posts WHERE id = ${b.targetId} AND status = 'published'`
-      : await db`SELECT 1 FROM comments WHERE id = ${b.targetId} AND status = 'active'`;
+      : b.targetType === "comment" ? await db`SELECT 1 FROM comments WHERE id = ${b.targetId} AND status = 'active'`
+      // A message can be reported only by the person it was sent to (chats are private).
+      : await db`SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.id = ${b.targetId} AND m.status = 'active'
+                 AND m.sender_id <> ${u.id} AND (c.user_a = ${u.id} OR c.user_b = ${u.id})`;
     if (!exists.length) throw notFound("Reported item");
     const [r] = await db`INSERT INTO reports (reporter_id, target_type, target_id, kind, reason, details)
       VALUES (${u.id}, ${b.targetType}, ${b.targetId}, ${b.kind}, ${b.reason}, ${b.details ?? null}) RETURNING id`;
@@ -114,7 +117,8 @@ export default async function adminRoutes(app: FastifyInstance) {
                            WHEN 'company' THEN (SELECT name FROM companies WHERE id = r.target_id)
                            WHEN 'job' THEN (SELECT title FROM jobs WHERE id = r.target_id)
                            WHEN 'post' THEN (SELECT coalesce(title, left(body, 80)) FROM posts WHERE id = r.target_id)
-                           WHEN 'comment' THEN (SELECT left(body, 80) FROM comments WHERE id = r.target_id) END AS target_name,
+                           WHEN 'comment' THEN (SELECT left(body, 80) FROM comments WHERE id = r.target_id)
+                           WHEN 'message' THEN (SELECT 'Message from ' || sp.name || ': ' || left(m.body, 80) FROM messages m JOIN employee_profiles sp ON sp.user_id = m.sender_id WHERE m.id = r.target_id) END AS target_name,
         CASE r.target_type WHEN 'post' THEN r.target_id WHEN 'comment' THEN (SELECT post_id FROM comments WHERE id = r.target_id) END AS post_id,
         extract(epoch FROM now() - r.created_at)/3600 AS age_hours
       FROM reports r JOIN employee_profiles rp ON rp.user_id = r.reporter_id
@@ -146,6 +150,10 @@ export default async function adminRoutes(app: FastifyInstance) {
           const [p] = await tx`UPDATE posts SET status = 'removed', removed_reason = ${reason}, updated_at = now() WHERE id = ${r.target_id} RETURNING author_user_id`;
           await audit(tx, u.id, "admin.remove_post", "post", r.target_id, null, { reason });
           if (p) await notify(tx, [p.author_user_id], "moderation_outcome", { text: `A post of yours was removed for breaking the community guidelines: ${reason}` });
+        } else if (r.target_type === "message") {
+          const [m] = await tx`UPDATE messages SET status = 'removed' WHERE id = ${r.target_id} RETURNING sender_id`;
+          await audit(tx, u.id, "admin.remove_message", "message", r.target_id, null, { reason });
+          if (m) await notify(tx, [m.sender_id], "moderation_outcome", { text: `A message you sent was removed for breaking the community guidelines: ${reason}` });
         } else if (r.target_type === "comment") {
           const [c] = await tx`UPDATE comments SET status = 'removed' WHERE id = ${r.target_id} RETURNING author_user_id`;
           await audit(tx, u.id, "admin.remove_comment", "comment", r.target_id, null, { reason });
