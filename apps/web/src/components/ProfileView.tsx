@@ -86,7 +86,7 @@ export function ProfileView({ id }: { id: string }) {
           {!p.education.length && <p className="text-sm text-muted">None listed.</p>}
         </Card>
         <Card title="Certifications">
-          {p.certifications.map((x: any) => <p key={x.id} className="text-sm"><b>{x.name}</b> · {x.issuer} · {fmtDate(x.issuedOn)}{x.expired && <span className="text-muted"> · expired</span>} {x.credentialRef && (x.credentialRef.startsWith("http") ? <a href={x.credentialRef} className="underline" rel="noopener nofollow">credential</a> : `(${x.credentialRef})`)} <span className="text-xs text-muted">Self-declared</span></p>)}
+          {p.certifications.map((x: any) => <p key={x.id} className="text-sm"><b>{x.name}</b> · {x.issuer} · {fmtDate(x.issuedOn)}{x.expired && <span className="text-muted"> · expired</span>} {x.course ? <> <Link href={`/certificates/${x.course.verifyCode}`} className="underline">certificate</Link> <Badge tone="good">✓ Verified course · {x.course.band}</Badge></> : <>{x.credentialRef && (x.credentialRef.startsWith("http") ? <a href={x.credentialRef} className="underline" rel="noopener nofollow">credential</a> : `(${x.credentialRef})`)} <span className="text-xs text-muted">Self-declared</span></>}</p>)}
           {!p.certifications.length && <p className="text-sm text-muted">None listed.</p>}
         </Card>
       </div>

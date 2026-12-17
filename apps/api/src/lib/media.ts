@@ -3,7 +3,7 @@ import { IMAGE_TYPES, MEDIA_PATH_RE } from "@connect/shared";
 import type { Db } from "../db/index.js";
 import { badRequest } from "./errors.js";
 
-export type MediaPurpose = "avatar" | "logo" | "team_photo" | "blog_image";
+export type MediaPurpose = "avatar" | "logo" | "team_photo" | "blog_image" | "course_image";
 
 /** Served through the web app's /api rewrite, like every other API call (Q1). */
 export const mediaUrl = (id: string) => `/api/media/${id}`;
@@ -15,6 +15,7 @@ const SHAPES: Record<MediaPurpose, { w: number; h: number; fit: "cover" | "conta
   logo: { w: 400, h: 400, fit: "inside", quality: 85 },
   team_photo: { w: 1600, h: 1600, fit: "inside", quality: 80 },
   blog_image: { w: 1600, h: 1600, fit: "inside", quality: 80 },
+  course_image: { w: 1600, h: 1600, fit: "inside", quality: 80 },
 };
 
 /**

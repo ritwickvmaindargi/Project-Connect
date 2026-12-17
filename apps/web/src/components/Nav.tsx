@@ -28,6 +28,7 @@ export function Nav() {
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-2" aria-label="Main">
         <Link href="/" className="mr-3 flex items-center gap-2 text-lg font-semibold text-header-ink"><span aria-hidden className="grid h-7 w-7 place-items-center rounded-md bg-accent-600 text-sm font-bold text-header">C</span>Connect</Link>
         {link("/jobs", "Jobs")}
+        {link("/courses", "Courses")}
         {link("/search", "Search")}
         {me && link("/applications", "My applications")}
         <div className="ml-auto flex items-center gap-1">

@@ -21,6 +21,8 @@ import adminRoutes from "./modules/admin.js";
 import postRoutes from "./modules/posts.js";
 import mediaRoutes from "./modules/media.js";
 import discoveryRoutes from "./modules/discovery.js";
+import courseRoutes from "./modules/courses.js";
+import courseAdminRoutes from "./modules/courses-admin.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -57,7 +59,7 @@ export async function buildApp(opts: AppOptions) {
   }
   await app.register(swagger, {
     openapi: {
-      info: { title: "Connect API", version: "0.1.0", description: "Professional network and hiring platform. Phases 0 to 3." },
+      info: { title: "Connect API", version: "0.1.0", description: "Professional network and hiring platform. Phases 0 to 3, and Courses." },
       components: {
         securitySchemes: {
           session: { type: "apiKey", in: "cookie", name: "sid" },
@@ -96,7 +98,7 @@ export async function buildApp(opts: AppOptions) {
     return { ok: true };
   });
 
-  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes]) {
+  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes]) {
     await app.register(r);
   }
   return app;

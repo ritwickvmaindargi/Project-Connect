@@ -1,10 +1,11 @@
 "use client";
 import { industryLabel, industryOptions } from "@/lib/taxonomy";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
+import { AdminCourses } from "./courses/AdminCourses";
 import { Alert, Badge, Button, Card, Empty, ErrorText, Loading, PageHeader, Select, Tabs, TextInput } from "@/components/ui";
 
 function Reports() {
@@ -148,11 +149,12 @@ function Audit() {
 export default function Admin() {
   const { me, loading } = useSession();
   const [tab, setTab] = useState("reports");
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get("tab"); if (t) setTab(t); }, []);
   if (loading) return <Loading />;
   if (!me || me.account.platformRole === "user") return <Alert tone="bad">Platform staff only.</Alert>;
   const isAdmin = me.account.platformRole === "admin";
   const tabs = [{ id: "reports", label: "Reports" }, { id: "offtopic", label: "Off-topic" }, { id: "users", label: "Users" }, { id: "companies", label: "Companies" },
-    ...(isAdmin ? [{ id: "lists", label: "Lists" }, { id: "audit", label: "Audit log" }] : [])];
+    ...(isAdmin ? [{ id: "courses", label: "Courses" }, { id: "lists", label: "Lists" }, { id: "audit", label: "Audit log" }] : [])];
   return (
     <div>
       <PageHeader title="Admin console" subtitle={isAdmin ? "Platform Admin" : "Moderator"} />
@@ -161,6 +163,7 @@ export default function Admin() {
       {tab === "offtopic" && <OffTopic />}
       {tab === "users" && <Accounts kind="users" />}
       {tab === "companies" && <Accounts kind="companies" />}
+      {tab === "courses" && isAdmin && <AdminCourses />}
       {tab === "lists" && isAdmin && <Taxonomy />}
       {tab === "audit" && isAdmin && <Audit />}
     </div>
