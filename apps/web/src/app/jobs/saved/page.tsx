@@ -15,7 +15,7 @@ export default function SavedJobs() {
   if (!me) return <Alert>Please <Link href="/login" className="underline">log in</Link>.</Alert>;
   return (
     <div className="space-y-4">
-      <PageHeader title="Saved jobs" subtitle={<Link href="/jobs" className="underline">Back to job search</Link>} />
+      <PageHeader title="Saved jobs" subtitle={<><Link href="/jobs" className="underline">Back to job search</Link> · <Link href="/applications" className="underline">My applications</Link></>} />
       {!data ? <Loading /> : data.map((j) => (
         <Card key={j.id}>
           <div className="flex flex-wrap items-start justify-between gap-2">
