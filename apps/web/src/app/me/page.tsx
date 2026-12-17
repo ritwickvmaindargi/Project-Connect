@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ProfileView } from "@/components/ProfileView";
 import { EMPLOYMENT_TYPES, LIMITS } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
 import { industryOptions, locationOptions, useTaxonomy } from "@/lib/taxonomy";
-import { Alert, Avatar, Button, Card, Checkbox, ErrorText, ImagePickButton, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
+import { Alert, Avatar, Button, ButtonLink, Card, Checkbox, ErrorText, ImagePickButton, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
 import { CompanyPicker } from "@/components/CompanyPicker";
 import { EntryStatus, label } from "@/components/status";
@@ -295,15 +297,27 @@ function SelfDeclared({ kind }: { kind: "education" | "certifications" }) {
   );
 }
 
+/** /me shows your profile as others see it; /me?edit=1 (or the Edit profile button) opens the editor. */
 export default function MePage() {
+  return <Suspense fallback={<Loading />}><MeInner /></Suspense>;
+}
+
+function MeInner() {
   const { me, loading } = useSession();
-  const [welcome, setWelcome] = useState(false);
-  useEffect(() => setWelcome(new URLSearchParams(location.search).has("welcome")), []);
+  const sp = useSearchParams();
+  const welcome = sp.has("welcome");
+  const editing = welcome || sp.has("edit");
   if (loading) return <Loading />;
   if (!me) return <Alert>Please <Link href="/login" className="underline">log in</Link>.</Alert>;
+  if (!editing) return (
+    <div className="space-y-6">
+      {me.applyReadiness.length > 0 && <Alert tone="warn">To apply for jobs: {me.applyReadiness.join("; ")}. <Link href="/me?edit=1" className="underline">Edit profile</Link></Alert>}
+      <ProfileView id={me.account.id} />
+    </div>
+  );
   return (
     <div className="space-y-6">
-      <PageHeader title="Your profile" subtitle={<Link href={`/people/${me.account.id}`} className="underline">See how others see it</Link>} />
+      <PageHeader title="Edit your profile" subtitle="Each section saves on its own." actions={<ButtonLink href="/me" variant="secondary">Done, view profile</ButtonLink>} />
       {welcome && <Alert tone="good">Welcome! We sent a verification link to {me.account.email}. Meanwhile, fill in your profile: it is your resume when you apply.</Alert>}
       {me.applyReadiness.length > 0 && <Alert tone="warn">To apply for jobs: {me.applyReadiness.join("; ")}.</Alert>}
       <ProfilePicture />

@@ -128,7 +128,7 @@ function Dashboard() {
       <h1 className="text-2xl font-semibold text-brand-800">Hello, {me.profile.name.split(" ")[0]}</h1>
       {me.applyReadiness.length > 0 && (
         <Alert tone="warn">
-          Finish your profile to apply for jobs: {me.applyReadiness.join("; ")}. <Link href="/me" className="underline">Edit profile</Link>
+          Finish your profile to apply for jobs: {me.applyReadiness.join("; ")}. <Link href="/me?edit=1" className="underline">Edit profile</Link>
         </Alert>
       )}
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">

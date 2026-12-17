@@ -79,10 +79,10 @@ export default function JobDetail() {
           : j.status !== "open" ? null
           : !me ? <div className="mt-3"><ButtonLink href="/signup">Join to apply</ButtonLink></div>
           : active ? null
-          : me.applyReadiness.length ? <Alert tone="warn">To apply: {me.applyReadiness.join("; ")}. <Link href="/me" className="underline">Edit profile</Link></Alert>
+          : me.applyReadiness.length ? <Alert tone="warn">To apply: {me.applyReadiness.join("; ")}. <Link href="/me?edit=1" className="underline">Edit profile</Link></Alert>
           : j.viewerMissingCertifications.length ? (
             <div className="mt-3"><Alert tone="warn">
-              You can apply once your profile has {j.viewerMissingCertifications.map((c: any) => c.name).join(" and ")}. <Link href="/me" className="underline">Add a certification</Link>
+              You can apply once your profile has {j.viewerMissingCertifications.map((c: any) => c.name).join(" and ")}. <Link href="/me?edit=1" className="underline">Add a certification</Link>
             </Alert></div>
           )
           : applying ? (
