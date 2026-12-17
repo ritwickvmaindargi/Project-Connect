@@ -5,7 +5,7 @@ import { EMPLOYMENT_TYPES, LIMITS } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
-import { useTaxonomy } from "@/lib/taxonomy";
+import { industryOptions, locationOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Avatar, Button, Card, Checkbox, ErrorText, ImagePickButton, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
 import { CompanyPicker } from "@/components/CompanyPicker";
@@ -14,13 +14,16 @@ import { fmtDate } from "@/lib/api";
 
 const typeOptions = EMPLOYMENT_TYPES.map((t) => ({ value: t, label: label("employmentType", t) }));
 
+/** "My role is not listed" (17 Dec): pick this, then type the role. */
+const OTHER_ROLE = "other";
+
 function Basics() {
   const { me, refresh } = useSession();
   const tax = useTaxonomy();
   const p = me!.profile;
   const [f, setF] = useState({
     name: p.name ?? "", headline: p.headline ?? "", summary: p.summary ?? "", phone: me!.profile.contact?.phone ?? "",
-    industry: p.industry ?? "", primaryRoleId: p.primaryRole?.id ?? "", locationId: p.location?.id ?? "", careerStage: p.careerStage,
+    industry: p.industry ?? "", primaryRoleId: p.customRole ? OTHER_ROLE : p.primaryRole?.id ?? "", customRole: p.customRole ?? "", locationId: p.location?.id ?? "", careerStage: p.careerStage,
     skillIds: p.skills.map((s: any) => s.id) as number[],
   });
   const [saved, setSaved] = useState(false);
@@ -32,7 +35,10 @@ function Basics() {
   const save = () => run(async () => {
     await api("/me/profile", { method: "PATCH", body: {
       name: f.name, headline: f.headline || null, summary: f.summary || null, phone: f.phone || null, careerStage: f.careerStage,
-      industry: f.industry || null, primaryRoleId: f.primaryRoleId ? Number(f.primaryRoleId) : null, locationId: f.locationId ? Number(f.locationId) : null, skillIds: f.skillIds,
+      industry: f.industry || null, ...(f.primaryRoleId === OTHER_ROLE
+        ? { primaryRoleId: null, customRole: f.customRole.trim() || null }
+        : { primaryRoleId: f.primaryRoleId ? Number(f.primaryRoleId) : null, customRole: null }),
+      locationId: f.locationId ? Number(f.locationId) : null, skillIds: f.skillIds,
     } });
     await refresh();
     setSaved(true);
@@ -43,9 +49,14 @@ function Basics() {
         <TextInput label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={fe.name} />
         <TextInput label="Headline" value={f.headline} onChange={(e) => setF({ ...f, headline: e.target.value })} error={fe.headline} placeholder="e.g. Backend engineer, Java and Go" />
         <Select label="Career stage" value={f.careerStage} onChange={(e) => setF({ ...f, careerStage: e.target.value })} options={[{ value: "working", label: "Working professional" }, { value: "fresher", label: "Fresher" }]} />
-        <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value, primaryRoleId: "" })} placeholder="Choose…" options={[{ value: "it", label: "IT" }, { value: "marketing", label: "Marketing" }]} />
-        <Select label="Primary role" value={f.primaryRoleId} onChange={(e) => setF({ ...f, primaryRoleId: e.target.value })} placeholder="Choose…" options={roles.map((r) => ({ value: r.id, label: r.name }))} error={fe.primaryRoleId} />
-        <Select label="Location" value={f.locationId} onChange={(e) => setF({ ...f, locationId: e.target.value })} placeholder="Choose…" options={tax.locations.map((l) => ({ value: l.id, label: l.name }))} />
+        <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value, primaryRoleId: "" })} placeholder="Choose…" options={industryOptions} />
+        <Select label="Primary role" value={f.primaryRoleId} onChange={(e) => setF({ ...f, primaryRoleId: e.target.value })} placeholder="Choose…"
+          options={[...roles.map((r) => ({ value: r.id, label: r.name })), { value: OTHER_ROLE, label: "My role is not listed" }]} error={fe.primaryRoleId} />
+        {f.primaryRoleId === OTHER_ROLE && (
+          <TextInput label="Your role" value={f.customRole} maxLength={80} onChange={(e) => setF({ ...f, customRole: e.target.value })} error={fe.customRole}
+            placeholder="e.g. Solar Energy Consultant" hint="Shown on your profile like any other role." />
+        )}
+        <Select label="Location" value={f.locationId} onChange={(e) => setF({ ...f, locationId: e.target.value })} placeholder="Choose…" options={locationOptions(tax.locations).map((l) => ({ value: l.id, label: l.name }))} />
         <TextInput label="Phone (private)" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} hint="Only you see this. Companies you apply to see your email and phone." />
       </div>
       <div className="mt-4 space-y-4">
@@ -95,7 +106,7 @@ function OpenToWork() {
         {f.openToWork && (
           <div className="grid gap-4 sm:grid-cols-2">
             <MultiPick label="Preferred roles" items={tax.roles} value={f.roleIds} onChange={(roleIds) => setF({ ...f, roleIds })} max={10} />
-            <MultiPick label="Preferred locations" items={tax.locations} value={f.locationIds} onChange={(locationIds) => setF({ ...f, locationIds })} max={10} />
+            <MultiPick label="Preferred locations" items={locationOptions(tax.locations)} value={f.locationIds} onChange={(locationIds) => setF({ ...f, locationIds })} max={10} />
           </div>
         )}
         <ErrorText error={error} />

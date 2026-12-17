@@ -4,11 +4,12 @@
  */
 import { fileURLToPath } from "node:url";
 import { hashPassword } from "../lib/crypto.js";
+import { INDUSTRIES } from "@connect/shared";
 import { createDb, type Sql } from "./index.js";
 import { CERTIFICATIONS, LOCATIONS, ROLES, SKILLS, TOPICS } from "./taxonomy.js";
 
 export async function seedTaxonomy(sql: Sql) {
-  for (const industry of ["it", "marketing"] as const) {
+  for (const industry of INDUSTRIES) {
     for (const name of ROLES[industry]) await sql`INSERT INTO roles (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
     for (const name of SKILLS[industry]) await sql`INSERT INTO skills (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
     for (const name of TOPICS[industry]) await sql`INSERT INTO topics (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;

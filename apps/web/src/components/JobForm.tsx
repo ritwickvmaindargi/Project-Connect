@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { EMPLOYMENT_TYPES, LIMITS, PAY_PERIODS, publishProblems, WORK_MODES } from "@connect/shared";
-import { useTaxonomy } from "@/lib/taxonomy";
+import { industryLabel, locationOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Button, ErrorText, Loading, MultiPick, Select, TextArea, TextInput, YesNo } from "./ui";
 import { label } from "./status";
 import type { ApiError } from "@/lib/api";
@@ -44,14 +44,14 @@ export function JobForm({ initial, policy, isAgency, onSubmit, submitLabel, busy
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <TextInput label="Job title" value={v.title} onChange={set("title")} error={fe.title} />
-        <Select label="Role" value={v.roleId} onChange={set("roleId", true)} placeholder="Choose…" options={tax.roles.map((r) => ({ value: r.id, label: `${r.name} (${r.industry === "it" ? "IT" : "Marketing"})` }))} error={fe.roleId} />
+        <Select label="Role" value={v.roleId} onChange={set("roleId", true)} placeholder="Choose…" options={tax.roles.map((r) => ({ value: r.id, label: `${r.name} (${industryLabel(r.industry)})` }))} error={fe.roleId} />
         <Select label="Work mode" value={v.workMode} onChange={set("workMode")} options={WORK_MODES.map((m) => ({ value: m, label: label("workMode", m) }))} />
         <Select label="Employment type" value={v.employmentType} onChange={set("employmentType")} options={EMPLOYMENT_TYPES.map((m) => ({ value: m, label: label("employmentType", m) }))} />
         <TextInput label="Experience from (years)" type="number" min={0} value={v.expMin} onChange={set("expMin", true)} />
         <TextInput label="Experience to (years)" type="number" min={0} value={v.expMax} onChange={set("expMax", true)} error={fe.expMax} />
         <TextInput label="Openings" type="number" min={1} value={v.openings} onChange={set("openings", true)} />
       </div>
-      <MultiPick label="Locations" items={tax.locations} value={v.locationIds} onChange={(locationIds) => setV({ ...v, locationIds })} />
+      <MultiPick label="Locations" items={locationOptions(tax.locations)} value={v.locationIds} onChange={(locationIds) => setV({ ...v, locationIds })} />
       <MultiPick label="Skills" items={tax.skills} value={v.skillIds} onChange={(skillIds) => setV({ ...v, skillIds })} max={30} />
       <MultiPick label="Must-have certifications" items={tax.certifications.map((c) => ({ id: c.id, name: `${c.name} · ${c.issuer}` }))} value={v.requiredCertIds}
         onChange={(requiredCertIds) => setV({ ...v, requiredCertIds })} max={LIMITS.requiredCertsMax}

@@ -4,7 +4,7 @@ import { requireUser, type AuthUser } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { buildProfile, profileGaps } from "../lib/profile.js";
-import { assertCleanText } from "../lib/posts.js";
+import { assertCleanText, assertNoPersonalVideo } from "../lib/posts.js";
 import { doc, params, parse } from "../lib/validate.js";
 import { SESSION_COOKIE } from "../lib/auth.js";
 
@@ -14,7 +14,7 @@ const tags = ["profile"];
 async function shareAchievement(db: any, u: AuthUser, kind: "education" | "certification", entryId: string, note: string | null | undefined) {
   if (!u.emailVerified) return { shared: false, shareError: "Verify your email to share to the feed" };
   // R1: a note that fails the text filters is not shared; the entry itself is still saved.
-  try { await assertCleanText(db, u.id, [{ field: "shareNote", text: note }], "achievement"); }
+  try { assertNoPersonalVideo([{ field: "shareNote", text: note }]); await assertCleanText(db, u.id, [{ field: "shareNote", text: note }], "achievement"); }
   catch (e: any) { return { shared: false, shareError: e.message as string }; }
   const [p] = await db`INSERT INTO posts (type, author_user_id, body, ${db(kind === "education" ? "education_id" : "certification_id")}, published_at)
     VALUES ('achievement', ${u.id}, ${note ?? ""}, ${entryId}, now()) RETURNING id`;
@@ -69,6 +69,9 @@ export default async function profileRoutes(app: FastifyInstance) {
         primaryRoleId: "primary_role_id", summary: "summary", careerStage: "career_stage", phone: "phone",
       };
       for (const [k, col] of Object.entries(map)) if ((b as any)[k] !== undefined) fields[col] = (b as any)[k];
+      // A listed role or "my role is not listed" with the person's own words: setting one clears the other.
+      if (b.primaryRoleId) fields.custom_role = null;
+      else if (b.customRole !== undefined) { fields.custom_role = b.customRole; if (b.customRole) fields.primary_role_id = null; }
       if (Object.keys(fields).length) {
         await tx`UPDATE employee_profiles SET ${tx(fields as any)}, updated_at = now() WHERE user_id = ${u.id}`;
       }

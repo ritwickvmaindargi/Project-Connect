@@ -1,4 +1,4 @@
-import { LIMITS } from "@connect/shared";
+import { LIMITS, YOUTUBE_PEOPLE_MESSAGE, hasYouTubeLink, youtubeId } from "@connect/shared";
 import type { Db } from "../db/index.js";
 import type { AuthUser } from "./auth.js";
 import { getCompany, memberRole } from "./company.js";
@@ -181,6 +181,8 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
       industry: p.company_industry ?? p.author_industry ?? null,
       title: p.title,
       body: p.type === "blog" && !opts.full ? undefined : body,
+      // 17 Dec: companies can share YouTube videos; the first one in a blog or team-photo caption is shown on the card.
+      videoId: isCompany ? youtubeId(body ?? "") : null,
       excerpt: p.type === "blog" ? stripMarkdown(body).slice(0, 280) + (body.length > 280 ? "…" : "") : undefined,
       topic: p.topic_id ? { id: p.topic_id, name: p.topic_name } : null,
       coverUrl: p.cover_url,
@@ -207,4 +209,11 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
       canDelete: owns && p.status !== "deleted" && p.status !== "removed",
     };
   });
+}
+
+/** 17 Dec: companies can share YouTube videos; people cannot (diaries already allow no links at all). */
+export function assertNoPersonalVideo(fields: { field: string; text: string | null | undefined }[]) {
+  for (const f of fields) {
+    if (f.text && hasYouTubeLink(f.text)) throw badRequest(YOUTUBE_PEOPLE_MESSAGE, [{ field: f.field, message: YOUTUBE_PEOPLE_MESSAGE }]);
+  }
 }

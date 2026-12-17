@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
-import { topicLabel, useTaxonomy } from "@/lib/taxonomy";
+import { industryLabel, topicLabel, useTaxonomy } from "@/lib/taxonomy";
 import { PostCard } from "@/components/posts";
 import { Badge, Card, Empty, PageHeader, Select, Tabs, TextInput, VerifiedBadge } from "@/components/ui";
 
@@ -47,7 +47,7 @@ export default function Search() {
               ) : (
                 <div className="flex items-center gap-2">
                   <Link href={`/companies/${x.id}`} className="font-medium underline">{x.name}</Link> <VerifiedBadge verified={x.verified} />
-                  <span className="text-sm text-muted">{x.type === "agency" ? "Staffing agency" : "Company"} · {x.industry === "it" ? "IT" : "Marketing"} · {x.sizeBand}</span>
+                  <span className="text-sm text-muted">{x.type === "agency" ? "Staffing agency" : "Company"} · {industryLabel(x.industry)} · {x.sizeBand}</span>
                 </div>
               )}
             </li>

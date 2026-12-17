@@ -1,4 +1,5 @@
 "use client";
+import { industryLabel } from "@/lib/taxonomy";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useApi } from "@/lib/hooks";
@@ -21,7 +22,7 @@ export default function Company() {
     <div className="space-y-6">
       <PageHeader
         title={<span className="flex items-center gap-2">{c.name} <VerifiedBadge verified={c.verified} />{c.type === "agency" && <Badge>Staffing agency</Badge>}</span>}
-        subtitle={<>{c.industry === "it" ? "IT" : "Marketing"} · {c.sizeBand} employees{c.hqLocation?.name && ` · ${c.hqLocation.name}`} · <a href={c.website} className="underline" rel="noopener nofollow">{c.domain}</a> · {c.followers} followers · {c.verifiedEmployees} verified employees</>}
+        subtitle={<>{industryLabel(c.industry)} · {c.sizeBand} employees{c.hqLocation?.name && ` · ${c.hqLocation.name}`} · <a href={c.website} className="underline" rel="noopener nofollow">{c.domain}</a> · {c.followers} followers · {c.verifiedEmployees} verified employees</>}
         actions={<>
           <FollowButton targetType="company" targetId={c.id} following={c.viewerFollows} onChange={reload} />
           {["owner", "admin", "content_editor"].includes(c.viewerRole) && <ButtonLink href={`/companies/${c.id}/blogs`} variant="secondary">Posts</ButtonLink>}

@@ -96,13 +96,13 @@ export default async function socialRoutes(app: FastifyInstance) {
       return { total: rows[0]?.total ?? 0, page: q.page, items: rows.map((c) => ({ id: c.id, name: c.name, type: c.type, industry: c.industry, sizeBand: c.size_band, verified: c.verification_status === "verified", logoUrl: c.logo_url })) };
     }
     const rows = await db`
-      SELECT p.user_id AS id, p.name, p.headline, p.career_stage, r.name AS role_name, l.name AS location_name, count(*) OVER()::int AS total,
+      SELECT p.user_id AS id, p.name, p.headline, p.career_stage, coalesce(r.name, p.custom_role) AS role_name, l.name AS location_name, count(*) OVER()::int AS total,
         (SELECT c.name FROM employment_entries e JOIN companies c ON c.id = e.company_id WHERE e.user_id = p.user_id AND e.is_current
            AND e.status <> 'rejected' AND e.exit_status NOT IN ('verified','not_verified') ORDER BY (e.status = 'verified') DESC LIMIT 1) AS current_company
       FROM employee_profiles p JOIN users u ON u.id = p.user_id
       LEFT JOIN roles r ON r.id = p.primary_role_id LEFT JOIN locations l ON l.id = p.location_id
       WHERE u.status = 'active'
-      ${q.q ? db`AND (p.name ILIKE ${like} OR p.headline ILIKE ${like} OR r.name ILIKE ${like}
+      ${q.q ? db`AND (p.name ILIKE ${like} OR p.headline ILIKE ${like} OR r.name ILIKE ${like} OR p.custom_role ILIKE ${like}
                  OR EXISTS (SELECT 1 FROM profile_skills ps JOIN skills s ON s.id = ps.skill_id WHERE ps.user_id = p.user_id AND s.name ILIKE ${like}))` : db``}
       ${q.roleId ? db`AND p.primary_role_id = ${q.roleId}` : db``}
       ${q.skillId ? db`AND EXISTS (SELECT 1 FROM profile_skills ps WHERE ps.user_id = p.user_id AND ps.skill_id = ${q.skillId})` : db``}

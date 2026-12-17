@@ -117,7 +117,9 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
     headline: p.headline,
     location: p.location_id ? { id: p.location_id, name: p.location_name } : null,
     industry: p.industry,
-    primaryRole: p.primary_role_id ? { id: p.primary_role_id, name: p.role_name } : null,
+    // customRole: "my role is not listed"; primaryRole then carries it with id null so every page can show it.
+    primaryRole: p.primary_role_id ? { id: p.primary_role_id, name: p.role_name } : p.custom_role ? { id: null, name: p.custom_role, custom: true } : null,
+    customRole: p.custom_role ?? null,
     skills,
     summary: p.summary,
     careerStage: p.career_stage,
@@ -138,10 +140,10 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
 
 /** APP-01 minimum profile: headline, role, and either one experience entry or the Fresher label. */
 export async function profileGaps(db: Db, userId: string): Promise<string[]> {
-  const [p] = await db`SELECT headline, primary_role_id, career_stage FROM employee_profiles WHERE user_id = ${userId}`;
+  const [p] = await db`SELECT headline, primary_role_id, custom_role, career_stage FROM employee_profiles WHERE user_id = ${userId}`;
   const gaps: string[] = [];
   if (!p?.headline) gaps.push("Add a headline");
-  if (!p?.primary_role_id) gaps.push("Choose your primary role");
+  if (!p?.primary_role_id && !p?.custom_role) gaps.push("Choose your primary role");
   if (p?.career_stage !== "fresher") {
     const [e] = await db`SELECT 1 FROM employment_entries WHERE user_id = ${userId} AND status <> 'rejected' LIMIT 1`;
     if (!e) gaps.push("Add at least one work experience entry, or mark yourself as a Fresher");

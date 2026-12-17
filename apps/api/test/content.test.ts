@@ -348,7 +348,7 @@ describe("Posting topics are about the industry only (17 Dec)", () => {
   it("every active topic has an industry; retired general topics cannot be used", async () => {
     const tax = (await ctx.app.inject({ method: "GET", url: "/taxonomy" })).json();
     expect(tax.topics.length).toBeGreaterThan(10);
-    expect(tax.topics.every((t: any) => t.industry === "it" || t.industry === "marketing")).toBe(true);
+    expect(tax.topics.every((t: any) => typeof t.industry === "string" && t.industry.length > 0)).toBe(true);
     expect(tax.topics.map((t: any) => t.name)).not.toContain("Career growth");
 
     const [old] = await ctx.sql`INSERT INTO topics (name, active) VALUES ('Career growth', false) RETURNING id`;

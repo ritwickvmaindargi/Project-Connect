@@ -8,7 +8,10 @@ import { z } from "zod";
 // ---------------------------------------------------------------------------
 // Enums (BRD s.5, s.7, s.8)
 // ---------------------------------------------------------------------------
-export const INDUSTRIES = ["it", "marketing"] as const;
+/** Industries (17 Dec: more than IT and Marketing). Adding one needs a migration that widens the industry CHECKs. */
+export const INDUSTRIES = [
+  "it", "marketing", "hr", "finance", "sales", "operations", "consulting", "healthcare", "education", "engineering", "media", "legal",
+] as const;
 export const CAREER_STAGES = ["working", "fresher"] as const;
 export const PLATFORM_ROLES = ["user", "moderator", "admin"] as const;
 export const COMPANY_TYPES = ["company", "agency"] as const;
@@ -154,6 +157,8 @@ export const ProfileUpdateSchema = z.object({
   locationId: z.number().int().positive().nullable().optional(),
   industry: z.enum(INDUSTRIES).nullable().optional(),
   primaryRoleId: z.number().int().positive().nullable().optional(),
+  /** "My role is not listed": the person's own role in their words. Choosing a listed role clears it. */
+  customRole: z.string().trim().min(2, "Describe your role").max(80).nullable().optional(),
   skillIds: z.array(z.number().int().positive()).max(LIMITS.skillsMax).optional(),
   summary: z.string().max(LIMITS.summaryMax).nullable().optional(),
   careerStage: z.enum(CAREER_STAGES).optional(),
@@ -388,9 +393,19 @@ export const POST_TYPES = ["diary", "achievement", "blog", "team_photo"] as cons
 export type PostType = (typeof POST_TYPES)[number];
 
 /** POST-01: diaries are plain text with no links. Returns a message when the text looks like it contains a link. */
+/** YouTube video links. Only companies can share them (17 Dec); people cannot. */
+const YOUTUBE_RE = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^\s#]*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i;
+export function youtubeId(url: string): string | null {
+  return YOUTUBE_RE.exec(url)?.[1] ?? null;
+}
+export function hasYouTubeLink(text: string): boolean {
+  return YOUTUBE_RE.test(text) || /\b(youtube\.com|youtu\.be)\b/i.test(text);
+}
+export const YOUTUBE_PEOPLE_MESSAGE = "Only companies can share YouTube videos";
+
 export function diaryLinkProblem(text: string): string | null {
   const t = text.toLowerCase();
-  if (/(https?:\/\/|www\.)/.test(t)) return "Diaries cannot contain links";
+  if (/(https?:\/\/|www\.)/.test(t) || hasYouTubeLink(t)) return "Diaries cannot contain links";
   if (/\b[a-z0-9-]{2,}\.(com|in|io|net|org|co|dev|ai|app|me|ly|xyz|info|biz|gg|tv|link|site)(\/|\b)(?!\.)/.test(t)) return "Diaries cannot contain links";
   return null;
 }
@@ -468,6 +483,11 @@ export const LABELS = {
   workMode: { onsite: "On-site", hybrid: "Hybrid", remote: "Remote" },
   employmentType: { full_time: "Full-time", contract: "Contract", intern: "Intern" },
   companyRole: { owner: "Owner", admin: "Admin", recruiter: "Recruiter", content_editor: "Content editor" },
+  industry: {
+    it: "IT", marketing: "Marketing", hr: "HR and recruiting", finance: "Finance and accounting", sales: "Sales and business development",
+    operations: "Operations and supply chain", consulting: "Consulting", healthcare: "Healthcare and life sciences", education: "Education and training",
+    engineering: "Manufacturing and engineering", media: "Media and creative", legal: "Legal and compliance",
+  },
   postType: { diary: "Diary", achievement: "Achievement", blog: "Blog", team_photo: "Team photo" },
   jobStatus: { draft: "Draft", open: "Open", finalized: "Position finalized", deleted: "Deleted", auto_closed: "Closed" },
 } as const;

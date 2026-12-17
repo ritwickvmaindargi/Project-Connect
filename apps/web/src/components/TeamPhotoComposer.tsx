@@ -47,7 +47,7 @@ export function TeamPhotoComposer({ companyId, verified, onPosted }: { companyId
         </div>
         <p className="text-xs text-muted">Up to {LIMITS.teamPhotosMax} photos (JPG, PNG or WebP, 10 MB each). Location and camera details are removed.</p>
         <ErrorText error={up.error} />
-        <TextArea label="Caption" value={caption} maxLength={LIMITS.teamPhotoCaptionMax} onChange={(e) => setCaption(e.target.value)} hint={`${caption.length}/${LIMITS.teamPhotoCaptionMax}`} />
+        <TextArea label="Caption" value={caption} maxLength={LIMITS.teamPhotoCaptionMax} onChange={(e) => setCaption(e.target.value)} hint={`${caption.length}/${LIMITS.teamPhotoCaptionMax} · A YouTube link in the caption plays with the post`} />
         <div className="space-y-1">
           <label htmlFor="tag-search" className="block text-sm font-medium">Tag people ({tags.length}/{LIMITS.teamPhotoTagsMax})</label>
           <div className="flex flex-wrap gap-1">

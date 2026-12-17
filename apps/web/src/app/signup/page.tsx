@@ -25,7 +25,7 @@ export default function Signup() {
     <div className="mx-auto max-w-md">
       <Card>
         <h1 className="mb-1 text-xl font-semibold text-brand-800">Join Connect</h1>
-        <p className="mb-4 text-sm text-muted">For professionals in IT and Marketing. Companies join through their employees.</p>
+        <p className="mb-4 text-sm text-muted">For professionals in IT, marketing, HR, finance, sales and more. Companies join through their employees.</p>
         <form onSubmit={submit} className="space-y-4" noValidate>
           <TextInput label="Full name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={fe.name} autoComplete="name" required />
           <TextInput label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} error={fe.email} autoComplete="email" required />

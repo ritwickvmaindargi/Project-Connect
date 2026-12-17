@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import { LIMITS, MEDIA_PATH_RE, diaryLinkProblem } from "@connect/shared";
+import { LIMITS, MEDIA_PATH_RE, diaryLinkProblem, youtubeId } from "@connect/shared";
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
@@ -20,6 +20,15 @@ export function timeAgo(d: string) {
   return fmtDate(d);
 }
 
+/** Companies can share YouTube videos (17 Dec). Played from youtube-nocookie.com, so nothing loads from YouTube until it plays. */
+export function YouTubeEmbed({ id, title }: { id: string; title?: string }) {
+  return (
+    <span className="my-3 block aspect-video w-full overflow-hidden rounded-md bg-black">
+      <iframe src={`https://www.youtube-nocookie.com/embed/${id}`} title={title ?? "YouTube video"} className="h-full w-full" loading="lazy"
+        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+    </span>
+  );
+}
 /** Blog bodies are Markdown (P1). Raw HTML is never rendered; links must be http(s); images https or uploaded here. */
 export function Markdown({ text }: { text: string }) {
   return (
@@ -28,7 +37,11 @@ export function Markdown({ text }: { text: string }) {
         skipHtml
         urlTransform={(url) => (/^https?:\/\//i.test(url) || url.startsWith("/") ? defaultUrlTransform(url) : "")}
         components={{
-          a: ({ href, children }) => <a href={href} rel="noopener nofollow ugc" target="_blank">{children}</a>,
+          // A YouTube link in a company blog plays in place.
+          a: ({ href, children }) => {
+            const vid = href ? youtubeId(href) : null;
+            return vid ? <YouTubeEmbed id={vid} /> : <a href={href} rel="noopener nofollow ugc" target="_blank">{children}</a>;
+          },
           // eslint-disable-next-line @next/next/no-img-element
           img: ({ src, alt }) => (typeof src === "string" && (src.startsWith("https://") || MEDIA_PATH_RE.test(src)) ? <img src={src} alt={alt ?? ""} loading="lazy" /> : null),
         }}
@@ -66,6 +79,7 @@ function TeamPhotoBlock({ post, onChanged }: { post: any; onChanged?: () => void
   return (
     <div className="mt-3 space-y-2">
       {post.body && <p className="whitespace-pre-line text-[15px] leading-relaxed">{post.body}</p>}
+      {post.videoId && <YouTubeEmbed id={post.videoId} />}
       <div className={cx("grid gap-1 overflow-hidden rounded-md", grid)}>
         {photos.map((ph, i) => (
           <button key={ph.id} type="button" onClick={() => setOpen(i)} className="block bg-canvas" aria-label={`Open photo ${i + 1} of ${photos.length}`}>
@@ -167,7 +181,10 @@ export function PostCard({ post, full, onChanged }: { post: any; full?: boolean;
             <img src={post.coverUrl} alt="" className={cx("mb-3 w-full rounded-md object-cover", full ? "max-h-80" : "max-h-48")} loading="lazy" />
           )}
           {full ? <h1 className="text-2xl font-semibold">{post.title}</h1> : <Link href={`/posts/${post.id}`} className="text-lg font-semibold hover:underline">{post.title}</Link>}
-          {full ? <div className="mt-3"><Markdown text={post.body ?? ""} /></div> : <p className="mt-1 text-sm text-muted">{post.excerpt} <Link href={`/posts/${post.id}`} className="text-brand-700 underline">Read</Link></p>}
+          {full ? <div className="mt-3"><Markdown text={post.body ?? ""} /></div> : <>
+            <p className="mt-1 text-sm text-muted">{post.excerpt} <Link href={`/posts/${post.id}`} className="text-brand-700 underline">Read</Link></p>
+            {post.videoId && <YouTubeEmbed id={post.videoId} title={post.title} />}
+          </>}
         </div>
       ) : post.type === "team_photo" && !editing ? (
         <TeamPhotoBlock post={post} onChanged={onChanged} />
