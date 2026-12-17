@@ -160,18 +160,74 @@ function AchievementBlock({ a }: { a: any }) {
   );
 }
 
-/** One post in a list or on its own page. */
-export function PostCard({ post, full, onChanged }: { post: any; full?: boolean; onChanged?: () => void }) {
+/** Tells the diary composer to refresh "N of 2 left today" after a reshare. */
+const QUOTA_EVENT = "connect:post-quota";
+
+/**
+ * 17 Dec: reshare someone else's post to your profile and your followers' feeds, with an optional note.
+ * A reshare is one of your 2 posts a day, together with diaries.
+ */
+function ReshareButton({ post, onChanged }: { post: any; onChanged?: () => void }) {
+  const { me } = useSession();
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState<boolean>(post.viewerReshared);
+  const [count, setCount] = useState<number>(post.reshareCount ?? 0);
+  const quota = useApi<any>(open && me ? "/me/post-quota" : null);
+  const [body, setBody] = useState("");
+  const { busy, error, run } = useAction();
+  if (!post.canReshare || !me?.account.emailVerified) return null;
+  const left = quota.data ? LIMITS.dailyDiaries - quota.data.diaries.used : null;
+  const linkProblem = body ? diaryLinkProblem(body) : null;
+  const share = () => run(async () => {
+    await api(`/posts/${post.id}/reshare`, { body: { body } });
+    setDone(true); setCount(count + 1); setOpen(false); setBody("");
+    window.dispatchEvent(new Event(QUOTA_EVENT));
+    onChanged?.();
+  });
+  return (
+    <>
+      <button type="button" disabled={done} onClick={() => setOpen(!open)} aria-expanded={open}
+        className={cx("inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm hover:bg-canvas disabled:cursor-default", done ? "font-medium text-brand-700" : "text-muted")}>
+        <span aria-hidden>↻</span> {done ? "Reshared" : "Reshare"}{count > 0 && <span>· {count}</span>}
+      </button>
+      {open && (
+        <div className="order-last mt-2 w-full space-y-2 rounded-md border border-line bg-canvas p-3">
+          <label htmlFor={`reshare-${post.id}`} className="text-sm font-medium">Reshare to your profile and followers</label>
+          <textarea id={`reshare-${post.id}`} autoFocus value={body} onChange={(e) => setBody(e.target.value)} maxLength={LIMITS.diaryMax}
+            placeholder="Add a note (optional). Plain text, no links."
+            className="min-h-16 w-full rounded-md border border-line bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none" />
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted">{body.length}/{LIMITS.diaryMax}</span>
+            {left != null && <span className="text-xs text-muted">· {left > 0 ? `Uses 1 of your ${left} posts left today` : "Daily limit reached. Back tomorrow."}</span>}
+            <span className="ml-auto flex gap-2">
+              <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button size="sm" busy={busy} disabled={!!linkProblem || left === 0} onClick={share}>Reshare</Button>
+            </span>
+          </div>
+          {linkProblem && <p className="text-xs text-red-700">{linkProblem.replace("Diaries", "Notes")}</p>}
+          <ErrorText error={error} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** One post in a list or on its own page. `embedded` shows a reshared post inside the reshare, without its own actions. */
+export function PostCard({ post, full, embedded, onChanged }: { post: any; full?: boolean; embedded?: boolean; onChanged?: () => void }) {
   const [editing, setEditing] = useState(false);
   const { busy, error, run } = useAction();
   const remove = () => confirm("Delete this post? It will still count toward today's limit.") && run(async () => { await api(`/posts/${post.id}`, { method: "DELETE" }); onChanged?.(); });
+  const isReshare = post.type === "reshare";
+  // On a reshare card, the Reshare button shares the original post.
+  const reshareTarget = isReshare ? post.reshareOf : post;
   return (
-    <article className="rounded-lg border border-line bg-white p-5">
+    <article className={embedded ? "rounded-lg border border-line bg-white p-4" : "rounded-lg border border-line bg-white p-5"}>
+      {isReshare && <p className="mb-2 text-xs font-medium text-muted"><span aria-hidden>↻ </span>{post.author.name} reshared</p>}
       <div className="flex items-start justify-between gap-2">
         <AuthorLine post={post} />
         <div className="flex shrink-0 gap-1">
           {post.topic && <Badge>{post.topic.name}</Badge>}
-          {post.type !== "diary" && <Badge tone="info">{label("postType", post.type)}</Badge>}
+          {post.type !== "diary" && !isReshare && <Badge tone="info">{label("postType", post.type)}</Badge>}
         </div>
       </div>
       {post.type === "blog" ? (
@@ -196,13 +252,27 @@ export function PostCard({ post, full, onChanged }: { post: any; full?: boolean;
           {post.achievement && <AchievementBlock a={post.achievement} />}
         </>
       )}
+      {isReshare && (
+        <div className="mt-3">
+          {post.reshareOf
+            ? <PostCard post={post.reshareOf} embedded />
+            : <p className="rounded-md border border-dashed border-line bg-canvas p-3 text-sm text-muted">This post is no longer available.</p>}
+        </div>
+      )}
       {post.offTopic && post.topic && (
         <p className="mt-2 rounded-md bg-amber-50 px-3 py-1.5 text-xs text-amber-900">Readers say this post is not about {post.topic.name}, so it no longer shows under that topic.</p>
       )}
       <ErrorText error={error} />
+      {embedded ? (
+        <p className="mt-2 text-xs text-muted">
+          {post.likeCount > 0 && `${post.likeCount} like${post.likeCount === 1 ? "" : "s"} · `}
+          <Link href={`/posts/${post.id}`} className="text-brand-700 hover:underline">Open the original post</Link>
+        </p>
+      ) : <>
       <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-line pt-2">
         {post.status === "published" && <LikeButton targetType="post" targetId={post.id} liked={post.viewerLiked} count={post.likeCount} />}
         {post.status === "published" && !full && <Link href={`/posts/${post.id}#comments`} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-canvas">Comment{post.commentCount > 0 && ` · ${post.commentCount}`}</Link>}
+        {post.status === "published" && reshareTarget && <ReshareButton key={reshareTarget.id} post={reshareTarget} onChanged={onChanged} />}
         {post.status === "published" && <OffTopicButton post={post} />}
         <span className="ml-auto flex gap-1">
           {post.canEdit && post.type !== "blog" && !editing && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>Edit</Button>}
@@ -214,6 +284,7 @@ export function PostCard({ post, full, onChanged }: { post: any; full?: boolean;
       {post.canEdit && post.status === "published" && post.editableUntil && (
         <p className="mt-1 text-xs text-muted">You can edit until {new Date(post.editableUntil).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}.</p>
       )}
+      </>}
     </article>
   );
 }
@@ -310,6 +381,11 @@ export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
   const [topicId, setTopicId] = useState("");
   const { busy, error, run, setError } = useAction();
   useEffect(() => setError(null), [body, setError]);
+  const reloadQuota = quota.reload;
+  useEffect(() => {
+    window.addEventListener(QUOTA_EVENT, reloadQuota);
+    return () => window.removeEventListener(QUOTA_EVENT, reloadQuota);
+  }, [reloadQuota]);
   if (!me) return null;
   const used = quota.data?.diaries.used ?? 0;
   const left = LIMITS.dailyDiaries - used;
@@ -328,7 +404,7 @@ export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <IndustryTopicPicker compact topics={tax?.topics} topicId={topicId} onChange={setTopicId} disabled={left <= 0} />
         <span className={cx("text-xs", body.length > LIMITS.diaryMax - 50 ? "text-amber-800" : "text-muted")}>{body.length}/{LIMITS.diaryMax}</span>
-        <span className="text-xs text-muted">· {left > 0 ? `${left} of ${LIMITS.dailyDiaries} left today` : "Daily limit reached. Back tomorrow."}</span>
+        <span className="text-xs text-muted" title="Diaries and reshares share the daily limit">· {left > 0 ? `${left} of ${LIMITS.dailyDiaries} posts left today` : "Daily limit reached. Back tomorrow."}</span>
         <Button className="ml-auto" size="sm" busy={busy} disabled={!body.trim() || !topicId || !!linkProblem || left <= 0} onClick={post}>Post</Button>
       </div>
       {linkProblem && <p className="mt-1 text-xs text-red-700">{linkProblem}</p>}

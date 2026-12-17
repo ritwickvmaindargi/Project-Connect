@@ -35,7 +35,7 @@ describe("Experience diaries (POST-01, POST-06, A5)", () => {
     expect((await u.req("POST", "/posts", diary("two"))).status).toBe(201);
     const third = await u.req("POST", "/posts", diary("three"));
     expect(third.status).toBe(429);
-    expect(third.body.error.message).toMatch(/2 diaries a day/);
+    expect(third.body.error.message).toMatch(/2 times a day/);
     expect((await u.req("GET", "/me/post-quota")).body.diaries).toEqual({ used: 2, limit: 2 });
     // Yesterday's posts (India time) do not count.
     await ctx.sql`UPDATE posts SET published_at = published_at - interval '1 day' WHERE author_user_id = ${u.id}`;

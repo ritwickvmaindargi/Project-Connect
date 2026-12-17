@@ -160,7 +160,7 @@ function Dashboard() {
               </p>
             )}
           </Card>
-          <p className="px-1 text-xs text-muted">A calm feed: posts appear in the order they were written. No ads, no reposts. <Link href="/settings#topics" className="underline">Mute topics</Link></p>
+          <p className="px-1 text-xs text-muted">A calm feed: posts appear in the order they were written. No ads. <Link href="/settings#topics" className="underline">Mute topics</Link></p>
         </aside>
       </div>
     </div>

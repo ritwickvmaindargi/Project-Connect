@@ -3875,7 +3875,8 @@
                             "comment_replied",
                             "post_liked",
                             "photo_tagged",
-                            "post_off_topic"
+                            "post_off_topic",
+                            "post_reshared"
                           ]
                         },
                         "inApp": {
@@ -4693,9 +4694,57 @@
         }
       }
     },
+    "/posts/{id}/reshare": {
+      "post": {
+        "summary": "Reshare someone else's post with an optional note; counts toward your 2 posts a day",
+        "tags": [
+          "posts"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/me/post-quota": {
       "get": {
-        "summary": "Diaries left today, and posts left today for each company I can post for",
+        "summary": "Posts left today (diaries and reshares together), and posts left today for each company I can post for",
         "tags": [
           "posts"
         ],
@@ -4900,7 +4949,7 @@
     },
     "/users/{id}/posts": {
       "get": {
-        "summary": "A person's diaries and achievements, newest first",
+        "summary": "A person's diaries, achievements and reshares, newest first",
         "tags": [
           "posts"
         ],
@@ -5180,7 +5229,8 @@
                 "diary",
                 "achievement",
                 "blog",
-                "team_photo"
+                "team_photo",
+                "reshare"
               ]
             },
             "in": "query",
