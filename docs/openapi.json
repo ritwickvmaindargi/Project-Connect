@@ -4473,6 +4473,27 @@
         }
       }
     },
+    "/admin/stats": {
+      "get": {
+        "summary": "Platform totals for the admin console overview",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/admin/users": {
       "get": {
         "summary": "Find users by name or email",

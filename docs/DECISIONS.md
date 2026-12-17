@@ -166,3 +166,12 @@ Spec: the "Courses tab requirements" doc (draft v0.1, answers from Ritwick on 17
 - **C12 Revocation.** Admins can revoke a badge with a reason (audit-logged). It leaves the profile, the certificate shows Revoked, and the person cannot re-enrol in that course.
 - **Not built yet:** checkout and invoices, refunds, badge-expiry reminder emails, course versioning, question import from a spreadsheet, knowledge checks inside chapters.
 - **Sample content.** `seed --demo` adds two sample courses (one free, linked to CKA; one paid at ₹999) when no courses exist. Retire or delete them once real courses are in.
+
+## Admin console accounts (17 Dec, Ritwick's admin feedback)
+
+Ritwick: admin should not post, should not see follow suggestions or applications, does not need its own profile; on login the console should show overall stats (users, posts, courses and so on), and every admin section should be reachable from it.
+
+- **S1 Console-only accounts.** Admin accounts cannot post, comment, like, reshare, flag, report, follow, block, save jobs, apply, enrol in courses, create or join companies, or edit a profile. The API refuses these (403 `staff_account`, one check in `app.ts`); the screens hide the buttons. They can still sign in, change their password, read notifications, browse jobs, courses, posts and profiles (to moderate), and use the console.
+- **S2 No profile.** An admin account has no public profile: `/users/:id` returns 404 for it, and it never appears in people search, follow suggestions or as a follow target. Signing in, `/`, `/me`, `/applications`, saved jobs and company pages send it to `/admin`. Its name still shows in the audit log.
+- **S3 Moderators too (guess).** The same applies to Moderator accounts. Promoting a member to Moderator or Admin in the Users section turns that account console-only; demote them to give their profile back (nothing is deleted).
+- **S4 Overview.** The console opens on Overview (`GET /admin/stats`): items needing attention (open reports with how many are over 48 hours, posts flagged off-topic, companies not yet verified), platform totals (members by stage, companies, posts by type, courses and enrolments, open jobs, applications, verified work history, comments/likes/follows) and new members and posts per day for 14 days (India days). Members exclude admin and moderator accounts. Tiles open the matching section; the open section is kept in the address (`/admin?tab=…`).

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
-import { useSession } from "@/lib/session";
+import { isStaff, useSession } from "@/lib/session";
 import { Alert, Button, ErrorText, Select, TextArea } from "./ui";
 
 /** MOD-01 / MOD-03: report or flag impersonation. */
@@ -12,7 +12,7 @@ export function ReportButton({ targetType, targetId }: { targetType: "user" | "c
   const [done, setDone] = useState(false);
   const [f, setF] = useState({ reason: "spam", details: "" });
   const { busy, error, run } = useAction();
-  if (!me || me.account.id === targetId) return null;
+  if (!me || isStaff(me) || me.account.id === targetId) return null;
   if (done) return <Alert tone="good">Thanks. Our moderators will review this.</Alert>;
   if (!open) return <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>Report</Button>;
   return (
@@ -35,7 +35,7 @@ export function ReportButton({ targetType, targetId }: { targetType: "user" | "c
 export function FollowButton({ targetType, targetId, following, onChange }: { targetType: "user" | "company"; targetId: string; following: boolean; onChange: () => void }) {
   const { me } = useSession();
   const { busy, error, run } = useAction();
-  if (!me || me.account.id === targetId) return null;
+  if (!me || isStaff(me) || me.account.id === targetId) return null;
   return (
     <span>
       <Button size="sm" variant={following ? "secondary" : "primary"} busy={busy} onClick={() => run(async () => {
@@ -51,7 +51,7 @@ export function FollowButton({ targetType, targetId, following, onChange }: { ta
 export function BlockButton({ targetType, targetId, onDone }: { targetType: "user" | "company"; targetId: string; onDone?: () => void }) {
   const { me } = useSession();
   const { busy, run } = useAction();
-  if (!me || me.account.id === targetId) return null;
+  if (!me || isStaff(me) || me.account.id === targetId) return null;
   return (
     <span className="inline-flex gap-1">
       <Button size="sm" variant="ghost" busy={busy} onClick={() => run(async () => { await api("/blocks", { body: { targetType, targetId, kind: "mute" } }); onDone?.(); })}>Mute</Button>

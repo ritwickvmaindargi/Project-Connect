@@ -157,6 +157,9 @@ export default async function profileRoutes(app: FastifyInstance) {
   app.get("/users/:id", { schema: doc({ tags, summary: "Public profile, with Open to work only for permitted viewers", auth: false }) }, async (req) => {
     const id = params(req.params);
     const viewer = req.user?.id ?? null;
+    // Admin and moderator accounts have no public profile.
+    const [staff] = await db`SELECT 1 FROM users WHERE id = ${id} AND platform_role <> 'user'`;
+    if (staff) throw notFound("Profile");
     const p = await buildProfile(db, id, { viewerId: viewer, self: viewer === id });
     if (!p || p.deleted || (p.suspended && viewer !== id)) throw notFound("Profile");
     let viewerFollows = false;

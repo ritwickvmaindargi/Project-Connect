@@ -25,6 +25,7 @@ pnpm openapi    # regenerate docs/openapi.json after API changes
 ## Conventions
 - Validate every request with a schema from `packages/shared` via `parse()`; pass the same schema to `doc()` for OpenAPI.
 - Authorise in the handler: `requireUser` / `requireVerified` / `requirePlatform`, and `requireCompanyRole(db, user, companyId, min)` for company actions. `requireVerifiedCompany` for approve/publish (COM-03).
+- Admin and moderator accounts are console-only (DECISIONS S1-S4): `staffMayCall()` in `lib/auth.ts` lists what they may call outside `/admin`; a new member action needs nothing, a new staff action outside `/admin` must be added there. People queries exclude `platform_role <> 'user'`. In the web app use `isStaff(me)` to hide member actions.
 - Any change to an employment entry goes through `updateEntry()` so it lands in the audit log (VER-07). Admin actions call `audit()`.
 - Notify through `notify()` (respects per-event preferences); never insert notifications directly.
 - Time-based rules live in `sweeps.ts` and take `now` so tests can move the clock.

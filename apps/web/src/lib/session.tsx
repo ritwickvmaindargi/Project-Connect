@@ -34,3 +34,5 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   return <Ctx.Provider value={{ me, loading, refresh }}>{children}</Ctx.Provider>;
 }
 export const useSession = () => useContext(Ctx);
+/** Admins and moderators use console-only accounts: no profile, posts, follows or applications. */
+export const isStaff = (me: Me | null | undefined) => !!me && me.account.platformRole !== "user";

@@ -201,6 +201,77 @@ export default async function adminRoutes(app: FastifyInstance) {
     await db.begin((tx) => suspendCompany(tx, u.id, params(req.params), b.suspended, b.reason));
     return { ok: true };
   });
+  // ---- Overview (BRD metrics dashboard): what the admin console opens on --------------------------
+  app.get("/admin/stats", { schema: doc({ tags: ["admin"], summary: "Platform totals for the admin console overview" }) }, async (req) => {
+    requirePlatform(req, "moderator");
+    const IST = db`(now() AT TIME ZONE 'Asia/Kolkata')::date`;
+    const [people] = await db`
+      SELECT count(*) FILTER (WHERE u.status <> 'deleted')::int AS total,
+        count(*) FILTER (WHERE u.status = 'active')::int AS active,
+        count(*) FILTER (WHERE u.status = 'suspended')::int AS suspended,
+        count(*) FILTER (WHERE u.status <> 'deleted' AND u.created_at > now() - interval '7 days')::int AS new7d,
+        count(*) FILTER (WHERE u.status <> 'deleted' AND (u.created_at AT TIME ZONE 'Asia/Kolkata')::date = ${IST})::int AS today,
+        count(*) FILTER (WHERE u.status <> 'deleted' AND p.career_stage = 'working')::int AS working,
+        count(*) FILTER (WHERE u.status <> 'deleted' AND p.career_stage = 'fresher')::int AS fresher,
+        count(*) FILTER (WHERE u.status <> 'deleted' AND p.career_stage = 'student')::int AS student,
+        count(*) FILTER (WHERE u.status <> 'deleted' AND u.email_verified_at IS NULL)::int AS unverified_email,
+        count(*) FILTER (WHERE u.status <> 'deleted' AND p.open_to_work)::int AS open_to_work
+      FROM users u JOIN employee_profiles p ON p.user_id = u.id WHERE u.platform_role = 'user'`;
+    const [staff] = await db`SELECT count(*) FILTER (WHERE platform_role = 'admin')::int AS admins, count(*) FILTER (WHERE platform_role = 'moderator')::int AS moderators FROM users WHERE platform_role <> 'user' AND status <> 'deleted'`;
+    const [companies] = await db`
+      SELECT count(*)::int AS total, count(*) FILTER (WHERE verification_status = 'verified')::int AS verified,
+        count(*) FILTER (WHERE verification_status IN ('unverified','under_review'))::int AS unverified,
+        count(*) FILTER (WHERE type = 'agency')::int AS agencies, count(*) FILTER (WHERE status = 'suspended')::int AS suspended,
+        count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS new7d
+      FROM companies`;
+    const [employment] = await db`SELECT count(*) FILTER (WHERE status = 'verified')::int AS verified, count(*) FILTER (WHERE status = 'pending')::int AS pending FROM employment_entries`;
+    const [posts] = await db`
+      SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE type = 'diary')::int AS diary, count(*) FILTER (WHERE type = 'achievement')::int AS achievement,
+        count(*) FILTER (WHERE type = 'blog')::int AS blog, count(*) FILTER (WHERE type = 'team_photo')::int AS team_photo,
+        count(*) FILTER (WHERE type = 'reshare')::int AS reshare,
+        count(*) FILTER (WHERE (coalesce(published_at, created_at) AT TIME ZONE 'Asia/Kolkata')::date = ${IST})::int AS today,
+        count(*) FILTER (WHERE coalesce(published_at, created_at) > now() - interval '7 days')::int AS new7d
+      FROM posts WHERE status = 'published'`;
+    const [removedPosts] = await db`SELECT count(*)::int AS n FROM posts WHERE status = 'removed'`;
+    const [comments] = await db`SELECT count(*) FILTER (WHERE status = 'active')::int AS total, count(*) FILTER (WHERE status = 'active' AND created_at > now() - interval '7 days')::int AS new7d FROM comments`;
+    const [likes] = await db`SELECT count(*)::int AS total FROM reactions`;
+    const [follows] = await db`SELECT count(*)::int AS total FROM follows`;
+    const [jobs] = await db`
+      SELECT count(*) FILTER (WHERE status = 'open')::int AS open, count(*) FILTER (WHERE status = 'draft')::int AS draft,
+        count(*) FILTER (WHERE status IN ('finalized','auto_closed'))::int AS closed,
+        count(*) FILTER (WHERE status <> 'deleted' AND published_at > now() - interval '7 days')::int AS new7d
+      FROM jobs`;
+    const [applications] = await db`
+      SELECT count(*)::int AS total, count(*) FILTER (WHERE status IN ('applied','viewed','shortlisted','interview'))::int AS active,
+        count(*) FILTER (WHERE status = 'hired')::int AS hired, count(*) FILTER (WHERE submitted_at > now() - interval '7 days')::int AS new7d
+      FROM applications`;
+    const [courses] = await db`
+      SELECT count(*) FILTER (WHERE status = 'published')::int AS published, count(*) FILTER (WHERE status = 'draft')::int AS draft,
+        (SELECT count(*)::int FROM course_enrolments) AS enrolments,
+        (SELECT count(*)::int FROM course_badges WHERE revoked_at IS NULL AND expires_at > now()) AS badges
+      FROM courses`;
+    const [moderation] = await db`
+      SELECT count(*) FILTER (WHERE status = 'open')::int AS open_reports,
+        count(*) FILTER (WHERE status = 'open' AND created_at < now() - interval '48 hours')::int AS overdue_reports,
+        (SELECT count(*)::int FROM posts WHERE off_topic_at IS NOT NULL AND off_topic_cleared_at IS NULL AND status = 'published') AS off_topic
+      FROM reports`;
+    const daily = await db`
+      SELECT to_char(d, 'YYYY-MM-DD') AS day,
+        (SELECT count(*)::int FROM users u WHERE u.platform_role = 'user' AND (u.created_at AT TIME ZONE 'Asia/Kolkata')::date = d) AS signups,
+        (SELECT count(*)::int FROM posts p WHERE p.status = 'published' AND (coalesce(p.published_at, p.created_at) AT TIME ZONE 'Asia/Kolkata')::date = d) AS posts
+      FROM generate_series(0, 13) AS g(i), LATERAL (SELECT ${IST} - 13 + g.i AS d) x ORDER BY d`;
+    return {
+      people: { total: people.total, active: people.active, suspended: people.suspended, new7d: people.new7d, today: people.today,
+        working: people.working, fresher: people.fresher, student: people.student, unverifiedEmail: people.unverified_email, openToWork: people.open_to_work },
+      staff, companies, employment,
+      posts: { total: posts.total, today: posts.today, new7d: posts.new7d, removed: removedPosts.n,
+        byType: { diary: posts.diary, achievement: posts.achievement, blog: posts.blog, team_photo: posts.team_photo, reshare: posts.reshare } },
+      comments, likes: likes.total, follows: follows.total, jobs, applications, courses,
+      moderation: { openReports: moderation.open_reports, overdueReports: moderation.overdue_reports, offTopic: moderation.off_topic },
+      daily,
+    };
+  });
   app.get("/admin/users", { schema: doc({ tags: ["admin"], summary: "Find users by name or email" }) }, async (req) => {
     requirePlatform(req, "moderator");
     const q = parse(z.object({ q: z.string().trim().max(100).default("") }), req.query);

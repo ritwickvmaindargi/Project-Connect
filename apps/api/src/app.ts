@@ -7,7 +7,7 @@ import swaggerUi from "@fastify/swagger-ui";
 import { Redis } from "ioredis";
 import { config } from "./config.js";
 import type { Sql } from "./db/index.js";
-import { resolveUser } from "./lib/auth.js";
+import { isStaff, resolveUser, staffMayCall } from "./lib/auth.js";
 import { HttpError } from "./lib/errors.js";
 import authRoutes from "./modules/auth.js";
 import profileRoutes from "./modules/profile.js";
@@ -76,6 +76,11 @@ export async function buildApp(opts: AppOptions) {
     // CSRF: cookie-authenticated writes must carry a custom header, which a cross-site form cannot send.
     if (viaCookie && !["GET", "HEAD", "OPTIONS"].includes(req.method) && req.headers["x-connect-csrf"] !== "1") {
       throw new HttpError(403, "csrf", "Missing CSRF header");
+    }
+    // Admin and moderator accounts are console-only: they run the platform and do not take part in it.
+    const route = req.routeOptions?.url;
+    if (isStaff(user) && route && !staffMayCall(req.method, route)) {
+      throw new HttpError(403, "staff_account", "Admin accounts are for running the platform, so they cannot post, follow, apply or keep a profile.");
     }
   });
 

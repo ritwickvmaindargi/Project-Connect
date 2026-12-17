@@ -5,7 +5,7 @@ import { useState } from "react";
 import { LIMITS } from "@connect/shared";
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
-import { useSession } from "@/lib/session";
+import { isStaff, useSession } from "@/lib/session";
 import { Alert, Badge, Button, ButtonLink, Card, ErrorText, Loading, TextArea, VerifiedBadge } from "@/components/ui";
 import { AppStatus, label } from "@/components/status";
 import { ReportButton } from "@/components/ReportButton";
@@ -80,6 +80,7 @@ export default function JobDetail() {
           {j.canManage ? <div className="mt-3"><ButtonLink href={`/companies/${j.company.id}/manage/jobs/${j.id}`}>Manage this job</ButtonLink></div>
           : j.status !== "open" ? null
           : !me ? <div className="mt-3"><ButtonLink href="/signup">Join to apply</ButtonLink></div>
+          : isStaff(me) ? <p className="mt-3 text-sm text-muted">Admin accounts cannot apply for jobs.</p>
           : active ? null
           : me.applyReadiness.length ? <Alert tone="warn">To apply: {me.applyReadiness.join("; ")}. <Link href="/me?edit=1" className="underline">Edit profile</Link></Alert>
           : j.viewerMissingCertifications.length ? (

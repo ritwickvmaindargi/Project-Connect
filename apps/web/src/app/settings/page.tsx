@@ -4,7 +4,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useTaxonomy } from "@/lib/taxonomy";
-import { useSession } from "@/lib/session";
+import { isStaff, useSession } from "@/lib/session";
 import { Alert, Button, Card, ErrorText, Loading, PageHeader, TextInput } from "@/components/ui";
 
 const nice = (t: string) => t.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
@@ -111,9 +111,9 @@ export default function Settings() {
     <div className="space-y-6">
       <PageHeader title="Settings" subtitle={me.account.email} />
       <Prefs />
-      <Topics />
+      {!isStaff(me) && <Topics />}
       <Security />
-      <Data />
+      {!isStaff(me) && <Data />}
     </div>
   );
 }

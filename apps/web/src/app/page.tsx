@@ -5,7 +5,7 @@ import { api, qs } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { industryOptions, useTaxonomy } from "@/lib/taxonomy";
 import { DiaryComposer, JobFeedCard, PostCard, TopicOptions } from "@/components/posts";
-import { useSession } from "@/lib/session";
+import { isStaff, useSession } from "@/lib/session";
 import { Alert, Avatar, Button, ButtonLink, Card, ErrorText, Loading, Tabs } from "@/components/ui";
 import { FollowButton } from "@/components/ReportButton";
 import { AppStatus } from "@/components/status";
@@ -169,6 +169,6 @@ function Dashboard() {
 
 export default function Home() {
   const { me, loading } = useSession();
-  if (loading) return <Loading />;
+  if (loading || isStaff(me)) return <Loading />; // admin accounts are sent to the console (see Nav)
   return me ? <Dashboard /> : <Landing />;
 }

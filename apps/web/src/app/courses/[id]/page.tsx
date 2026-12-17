@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { LABELS, LIMITS } from "@connect/shared";
 import { api, fmtDate, fmtMoney } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
-import { useSession } from "@/lib/session";
+import { isStaff, useSession } from "@/lib/session";
 import { industryLabel } from "@/lib/taxonomy";
 import { EnrolmentBadge, priceText } from "@/components/courses";
 import { Alert, Badge, Button, ButtonLink, Card, ErrorText, Loading, PageHeader } from "@/components/ui";
@@ -24,6 +24,7 @@ export default function CoursePage() {
 
   let action: React.ReactNode;
   if (!me) action = <><ButtonLink href="/login">Log in to start</ButtonLink><ButtonLink variant="secondary" href={`/courses/${id}/chapters/1`}>Preview chapter 1</ButtonLink></>;
+  else if (isStaff(me)) action = me.account.platformRole === "admin" ? <ButtonLink href={`/admin/courses/${id}`}>Edit in the admin console</ButtonLink> : null;
   else if (c.badge?.status === "revoked") action = <Alert tone="bad">Your badge for this course was revoked.</Alert>;
   else if (c.badge?.status === "expired") action = c.free ? <Button busy={busy} onClick={renew}>Renew badge</Button> : <><Button disabled>Renew for {fmtMoney(Math.round((c.priceInr * LIMITS.courseRenewalPercent) / 100))}</Button><span className="self-center text-xs text-muted">Checkout is coming soon.</span></>;
   else if (e?.status === "passed") action = e.contentOpen ? <ButtonLink variant="secondary" href={`/courses/${id}/chapters/1`}>Revisit the chapters</ButtonLink> : null;
