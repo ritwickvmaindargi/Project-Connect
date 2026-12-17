@@ -28,7 +28,7 @@ function BellIcon({ count }: { count: number }) {
 }
 
 /** Member-only pages: an admin account is sent to the console instead (it has no profile, feed or applications). */
-const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/applications/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/companies\/[^/]+\/(manage|blogs)/];
+const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/recommendations/, /^\/applications/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/companies\/[^/]+\/(manage|blogs)/];
 
 export function Nav() {
   const { me, refresh } = useSession();

@@ -1,3 +1,4 @@
+import { sharedCompanies } from "./recommendations.js";
 import type { FastifyInstance } from "fastify";
 import { CertificationSchema, EducationSchema, OpenToWorkSchema, ProfileUpdateSchema } from "@connect/shared";
 import { requireUser, type AuthUser } from "../lib/auth.js";
@@ -174,7 +175,18 @@ export default async function profileRoutes(app: FastifyInstance) {
       const [f] = await db`SELECT 1 FROM follows WHERE follower_user_id = ${viewer} AND target_type = 'user' AND target_id = ${id}`;
       viewerFollows = !!f;
     }
-    return { ...p, viewerFollows };
+    // What the viewer can do about recommendations with this person (only people who worked together).
+    let viewerRecommendation = null;
+    if (viewer && viewer !== id) {
+      const shared = await sharedCompanies(db, viewer, id);
+      const [st] = await db`SELECT
+        EXISTS (SELECT 1 FROM recommendations WHERE author_id = ${viewer} AND recipient_id = ${id}) AS given,
+        EXISTS (SELECT 1 FROM recommendations WHERE author_id = ${id} AND recipient_id = ${viewer}) AS received,
+        EXISTS (SELECT 1 FROM recommendation_requests WHERE requester_id = ${viewer} AND recommender_id = ${id} AND status = 'pending') AS asked,
+        (SELECT id FROM recommendation_requests WHERE requester_id = ${id} AND recommender_id = ${viewer} AND status = 'pending' LIMIT 1) AS "theirRequestId"`;
+      viewerRecommendation = { workedTogether: shared.length > 0, sharedCompanies: shared, ...st };
+    }
+    return { ...p, viewerFollows, viewerRecommendation };
   });
 
   // ACC-04: data export and account deletion (DPDP Act / GDPR).
@@ -199,6 +211,9 @@ export default async function profileRoutes(app: FastifyInstance) {
       savedJobs: await db`SELECT job_id, created_at FROM saved_jobs WHERE user_id = ${u.id}`,
       offTopicFlags: await db`SELECT post_id, topic_id, created_at FROM post_flags WHERE user_id = ${u.id}`,
       photoTags: await db`SELECT post_id, removed_at, created_at FROM post_tags WHERE user_id = ${u.id}`,
+      recommendationsWritten: await db`SELECT recipient_id, company_id, relationship, body, created_at, updated_at FROM recommendations WHERE author_id = ${u.id}`,
+      recommendationsReceived: await db`SELECT author_id, company_id, relationship, body, highlighted, hidden, created_at FROM recommendations WHERE recipient_id = ${u.id}`,
+      recommendationRequests: await db`SELECT requester_id, recommender_id, company_id, message, status, created_at FROM recommendation_requests WHERE requester_id = ${u.id} OR recommender_id = ${u.id}`,
       reportsFiled: await db`SELECT target_type, target_id, reason, details, status, created_at FROM reports WHERE reporter_id = ${u.id}`,
     };
     reply.header("content-disposition", `attachment; filename="connect-export.json"`);

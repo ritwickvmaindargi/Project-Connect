@@ -23,6 +23,7 @@ import mediaRoutes from "./modules/media.js";
 import discoveryRoutes from "./modules/discovery.js";
 import courseRoutes from "./modules/courses.js";
 import courseAdminRoutes from "./modules/courses-admin.js";
+import recommendationRoutes from "./modules/recommendations.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -103,7 +104,7 @@ export async function buildApp(opts: AppOptions) {
     return { ok: true };
   });
 
-  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes]) {
+  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, recommendationRoutes]) {
     await app.register(r);
   }
   return app;

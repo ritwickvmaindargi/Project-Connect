@@ -4,6 +4,7 @@
  */
 import { fileURLToPath } from "node:url";
 import { hashPassword } from "../lib/crypto.js";
+import { sharedCompanies } from "../modules/recommendations.js";
 import { INDUSTRIES } from "@connect/shared";
 import { createDb, type Sql } from "./index.js";
 import { CERTIFICATIONS, LOCATIONS, ROLES, SKILLS, TOPICS } from "./taxonomy.js";
@@ -114,6 +115,24 @@ export async function seedDemoContent(sql: Sql) {
 }
 
 /**
+ * Recommendations demo (17 Dec): Ravi recommended Priya (highlighted on her profile) and asked her for one back,
+ * so logging in as Priya shows both sides. Runs once (when no recommendations exist), only if they still worked together.
+ */
+export async function seedRecommendationsDemo(sql: Sql) {
+  if ((await sql`SELECT 1 FROM recommendations LIMIT 1`).length) return false;
+  const [ravi] = await sql`SELECT id FROM users WHERE email = 'owner@acme.test'`;
+  const [priya] = await sql`SELECT id FROM users WHERE email = 'recruiter@acme.test'`;
+  if (!ravi || !priya) return false;
+  const [co] = await sharedCompanies(sql, ravi.id, priya.id);
+  if (!co) return false;
+  await sql`INSERT INTO recommendations (author_id, recipient_id, company_id, relationship, body, highlighted, highlighted_at)
+    VALUES (${ravi.id}, ${priya.id}, ${co.id}, 'same_team', ${"Priya rebuilt how we hire engineers at Acme. She cut our time to offer from six weeks to three, and every candidate I spoke to mentioned how clear and kind the process felt. She is the first person I would call to set up a hiring team."}, true, now())`;
+  await sql`INSERT INTO recommendation_requests (requester_id, recommender_id, company_id, message)
+    VALUES (${ravi.id}, ${priya.id}, ${co.id}, 'Would you write a few lines about how we ran the 2025 campus hiring drive together?')`;
+  return true;
+}
+
+/**
  * Phase 3 demo content: a certification on Asha's profile (posted to the feed) and a must-have certification
  * on one Acme job. Runs once (when no job has must-have certifications), so it also fills older demo databases.
  */
@@ -207,6 +226,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--demo") && (await seedDemoContent(sql))) console.log("seeded demo posts");
     if (process.argv.includes("--demo") && (await seedPhase3Demo(sql))) console.log("seeded Phase 3 demo data");
     if (process.argv.includes("--demo") && (await seedCoursesDemo(sql))) console.log("seeded sample courses");
+    if (process.argv.includes("--demo") && (await seedRecommendationsDemo(sql))) console.log("seeded sample recommendations");
   } finally {
     await sql.end();
   }
