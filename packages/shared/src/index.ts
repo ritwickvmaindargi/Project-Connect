@@ -116,7 +116,7 @@ export const LIMITS = {
   teamPhotoCaptionMax: 500, // POST-03
   teamPhotoTagsMax: 20, // POST-03
   requiredCertsMax: 2, // Phase 3: must-have certifications per job
-  offTopicFlagThreshold: 3, // Q4: readers' off-topic flags before a post leaves its topic
+  offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
