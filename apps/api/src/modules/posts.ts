@@ -364,13 +364,21 @@ export default async function postRoutes(app: FastifyInstance) {
     return { items, nextCursor: merged.length === q.limit && last ? encodeCursor(last.ts, last.id_) : null };
   });
 
+  /**
+   * Topic filter for Explore and search. Reshares (which have no topic of their own) are shown in Explore and search
+   * (Ritwick, 17 Dec) and match the topic of the post they reshare.
+   */
+  const inTopic = (topicId: number) => db`AND (
+    (p.topic_id = ${topicId} AND p.off_topic_at IS NULL)
+    OR EXISTS (SELECT 1 FROM posts o WHERE o.id = p.reshare_of AND o.topic_id = ${topicId} AND o.off_topic_at IS NULL))`;
+
   app.get("/feed/explore", { schema: doc({ tags: ["feed"], summary: "Latest posts from everyone, filterable by industry and topic (FEED-01)", query: FeedQuerySchema }) }, async (req) => {
     const u = requireUser(req);
     const q = parse(FeedQuerySchema, req.query);
     const cur = decodeCursor(q.cursor);
     const rows = await db`SELECT p.id, p.published_at FROM ${postFrom(db)}
-      WHERE ${visibleTo(db, u.id)} AND p.type <> 'reshare' -- Explore shows original posts; reshares go to followers
-      ${q.topicId ? db`AND p.topic_id = ${q.topicId} AND p.off_topic_at IS NULL` : db``}
+      WHERE ${visibleTo(db, u.id)}
+      ${q.topicId ? inTopic(q.topicId) : db``}
       ${q.industry ? db`AND coalesce(co.industry, ap.industry) = ${q.industry}` : db``}
       ${cur ? db`AND (p.published_at, p.id) < (${cur.ts}, ${cur.id})` : db``}
       ORDER BY p.published_at DESC, p.id DESC LIMIT ${q.limit}`;
@@ -379,13 +387,14 @@ export default async function postRoutes(app: FastifyInstance) {
   });
 
   // ---- Post search (SRCH-04) --------------------------------------------------------------------
-  app.get("/posts/search", { schema: doc({ tags: ["search"], summary: "Search diaries, achievements and blogs by keyword and topic (SRCH-04)", query: PostSearchSchema, auth: false }) }, async (req) => {
+  app.get("/posts/search", { schema: doc({ tags: ["search"], summary: "Search diaries, achievements, blogs and reshares by keyword and topic (SRCH-04); a reshare matches its note or the original", query: PostSearchSchema, auth: false }) }, async (req) => {
     const q = parse(PostSearchSchema, req.query);
     const viewer = req.user?.id ?? null;
     const rows = await db`SELECT p.id, count(*) OVER()::int AS total FROM ${postFrom(db)}
-      WHERE ${visibleTo(db, viewer, { includeMutes: false })} AND p.type <> 'reshare'
-      ${q.q ? db`AND p.search @@ websearch_to_tsquery('english', ${q.q})` : db``}
-      ${q.topicId ? db`AND p.topic_id = ${q.topicId} AND p.off_topic_at IS NULL` : db``}
+      WHERE ${visibleTo(db, viewer, { includeMutes: false })}
+      ${q.q ? db`AND (p.search @@ websearch_to_tsquery('english', ${q.q})
+        OR EXISTS (SELECT 1 FROM posts o WHERE o.id = p.reshare_of AND o.search @@ websearch_to_tsquery('english', ${q.q})))` : db``}
+      ${q.topicId ? inTopic(q.topicId) : db``}
       ${q.type ? db`AND p.type = ${q.type}` : db``}
       ORDER BY ${q.q ? db`ts_rank(p.search, websearch_to_tsquery('english', ${q.q})) DESC,` : db``} p.published_at DESC
       LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`;

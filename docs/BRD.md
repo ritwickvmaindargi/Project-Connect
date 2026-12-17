@@ -204,7 +204,7 @@ Priority: M = must have, S = should have, C = could have. Phase is shown in sect
 
 - REA-01 (M) One Like reaction on posts and comments, with a count.
 
-- FEED-01 (M) Home has two tabs. Following is chronological, from accounts the user follows. Explore is the latest posts, filterable by industry and topic. There are no ads and no injected unrelated content. Reshares (17 Dec) appear in Following, not in Explore.
+- FEED-01 (M) Home has two tabs. Following is chronological, from accounts the user follows. Explore is the latest posts, filterable by industry and topic. There are no ads and no injected unrelated content. Reshares (17 Dec) appear in Following and Explore.
 
 - FEED-02 (S) Users can mute topics.
 

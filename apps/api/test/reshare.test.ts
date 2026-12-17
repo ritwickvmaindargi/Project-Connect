@@ -33,9 +33,15 @@ describe("Reshares (17 Dec): reshare others' posts, within the 2 posts a day", (
     expect(profile.map((p: any) => p.id)).toContain(r.body.id);
     const feed = (await follower.req("GET", "/feed/following")).body.items;
     expect(feed.find((i: any) => i.post?.id === r.body.id)?.post.reshareOf.id).toBe(orig.id);
-    // Explore and search show original posts only.
+    // Reshares show in Explore and search too (Ritwick, 17 Dec), and match the original's topic and text.
     const explore = (await follower.req("GET", "/feed/explore?limit=50")).body.items;
-    expect(explore.some((i: any) => i.post.id === r.body.id)).toBe(false);
+    expect(explore.some((i: any) => i.post.id === r.body.id)).toBe(true);
+    const byTopic = (await follower.req("GET", `/feed/explore?limit=50&topicId=${topic}`)).body.items;
+    expect(byTopic.some((i: any) => i.post.id === r.body.id)).toBe(true);
+    const byNote = (await follower.req("GET", "/posts/search?q=platform")).body.items;
+    expect(byNote.some((p: any) => p.id === r.body.id)).toBe(true);
+    const byOriginal = (await follower.req("GET", "/posts/search?q=build%20times")).body.items.map((p: any) => p.id);
+    expect(byOriginal).toEqual(expect.arrayContaining([orig.id, r.body.id]));
 
     const o = (await author.req("GET", `/posts/${orig.id}`)).body;
     expect(o.reshareCount).toBe(1);
