@@ -195,3 +195,15 @@ This overrides the BRD's "no DMs" rule at Ritwick's request.
 - **DM6 Alerts (guess).** No notification or email per message. The top bar has a chat icon with the number of chats that have unread messages; an open chat checks for new messages every 5 seconds. No "seen" receipts.
 - **DM7 Reporting (guess).** The person who received a message can report it (hover the message, then Report). Moderators see the reporter, sender and text in the reports queue and can remove the message; the sender is told. Moderators cannot read chats otherwise.
 - **DM8 Sample chat.** `seed --demo` adds a short chat between Asha and Kabir (they follow each other) when no chats exist, so the live demo shows the feature.
+
+## Recommendations between colleagues (17 Dec, Ritwick)
+
+Ritwick: recommendations only between users who share work history; a user can ask colleagues from their work history or recommend them; the receiver chooses whether to highlight each one on their profile, at most 4; a recommendations count next to followers and following.
+
+- **RC1 "Share work history" (guess).** Both people have a *verified* job at the same company and the dates overlap (a current job counts up to today). Pending or unverified jobs, and people who left before the other joined, do not count. Blocked people (either way) cannot exchange recommendations.
+- **RC2 Shown without approval (guess).** A recommendation appears on the receiver's profile (in the Recommendations tab) as soon as it is written; the receiver can hide any of them, or highlight up to 4 at the top of the profile. Hidden ones are left out of the count.
+- **RC3 One per pair.** One recommendation from A to B; the writer can edit or delete it at any time. It stays if either person later leaves the company.
+- **RC4 Requests.** One open request per pair at a time, with an optional note. Writing the recommendation answers it. Declining is quiet (the asker sees "Declined" on their own page, not a notification).
+- **RC5 What a recommendation holds.** Where you worked together, how you know the person (managed them, reported to them, same team, different team, worked on a project together) and 50 to 3000 characters of text. Bad-language and spam filters apply, as for comments.
+- **RC6 Notifications.** "Asked you for a recommendation" and "wrote you a recommendation", in-app by default (email can be switched on in Settings). Not posted to the feed.
+- **RC7 Where.** Profile: tabs "N followers · N following · N recommendations" that open the list; a Recommendations card with the highlighted ones; on a colleague's profile, "Recommend" and "Ask for a recommendation" buttons. Page `/recommendations`: Received (highlight/hide), Requests to me, Given (edit/delete), Ask a colleague.

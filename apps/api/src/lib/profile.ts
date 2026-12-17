@@ -1,6 +1,7 @@
 import { scoreBand } from "@connect/shared";
 import type { Db } from "../db/index.js";
 import { HttpError } from "./errors.js";
+import { profileRecommendations } from "../modules/recommendations.js";
 
 /** Companies where the user currently works (any non-rejected current entry). */
 export async function currentEmployerIds(db: Db, userId: string): Promise<string[]> {
@@ -94,6 +95,7 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
     SELECT (SELECT count(*)::int FROM follows WHERE target_type = 'user' AND target_id = ${userId}) AS followers,
            (SELECT count(*)::int FROM follows WHERE follower_user_id = ${userId}) AS following`;
 
+  const recs = await profileRecommendations(db, userId);
   const fresher = p.career_stage === "fresher";
   const noWork = !canHaveExperience(p.career_stage);
   // EMP-05: current job first, with company policies. EMP-07: freshers (and, 17 Dec, students) have no current-job block.
@@ -139,6 +141,9 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
       course: c.badge_id ? { badgeId: c.badge_id, courseId: c.course_id, verifyCode: c.verify_code, band: scoreBand(c.score) } : null })),
     followers: counts.followers,
     following: counts.following,
+    // 17 Dec: recommendations from colleagues; the person highlights up to 4.
+    recommendations: recs.count,
+    highlightedRecommendations: recs.highlighted,
     openToWork, // null when the viewer may not see it
     contact: self || opts.includeContact ? { email: p.email, phone: p.phone } : null, // EMP-08
     deleted: p.user_status === "deleted",

@@ -53,7 +53,7 @@ function useUnreadChats(enabled: boolean, initial: number) {
 }
 
 /** Member-only pages: an admin account is sent to the console instead (it has no profile, feed or applications). */
-const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/applications/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/messages/, /^\/companies\/[^/]+\/(manage|blogs)/];
+const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/applications/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/messages/, /^\/recommendations/, /^\/companies\/[^/]+\/(manage|blogs)/];
 
 export function Nav() {
   const { me, refresh } = useSession();

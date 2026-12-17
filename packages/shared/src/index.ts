@@ -89,6 +89,8 @@ export const NOTIFICATION_TYPES = [
   "post_reshared",
   "course_result",
   "certification_added",
+  "recommendation_requested",
+  "recommendation_received",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -153,6 +155,10 @@ export const LIMITS = {
   courseExamGraceSeconds: 60, // late submissions within this grace are still scored
   courseChaptersMax: 50,
   courseQuestionOptionsMax: 6,
+  recommendationMin: 50, // 17 Dec (guess): a recommendation says something real
+  recommendationMax: 3000,
+  recommendationRequestNoteMax: 500,
+  highlightedRecommendations: 4, // 17 Dec (Ritwick): at most 4 highlighted on a profile
   offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
 
@@ -589,3 +595,36 @@ export const LABELS = {
   courseLevel: { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" },
   jobStatus: { draft: "Draft", open: "Open", finalized: "Position finalized", deleted: "Deleted", auto_closed: "Closed" },
 } as const;
+
+// ---------------------------------------------------------------------------
+// Recommendations between colleagues (17 Dec 2026, Ritwick)
+// ---------------------------------------------------------------------------
+export const RECOMMENDATION_RELATIONSHIPS = ["managed", "reported_to", "same_team", "different_team", "client_or_partner"] as const;
+/** How the writer knows the person, worded from the writer's side ("I managed them"). */
+export const RECOMMENDATION_RELATIONSHIP_LABELS: Record<(typeof RECOMMENDATION_RELATIONSHIPS)[number], string> = {
+  managed: "managed them directly",
+  reported_to: "reported to them",
+  same_team: "worked on the same team",
+  different_team: "worked with them on a different team",
+  client_or_partner: "worked with them on a project",
+};
+export const RecommendationRequestSchema = z.object({
+  userId: id,
+  companyId: id.optional(), // where you worked together; defaults to the most recent shared company
+  message: z.string().trim().max(LIMITS.recommendationRequestNoteMax).nullable().optional(),
+});
+export const RecommendationSchema = z.object({
+  recipientId: id,
+  companyId: id.optional(),
+  relationship: z.enum(RECOMMENDATION_RELATIONSHIPS),
+  body: z.string().trim().min(LIMITS.recommendationMin, `Write at least ${LIMITS.recommendationMin} characters`).max(LIMITS.recommendationMax),
+  requestId: id.optional(),
+});
+export const RecommendationEditSchema = z.object({
+  relationship: z.enum(RECOMMENDATION_RELATIONSHIPS).optional(),
+  body: z.string().trim().min(LIMITS.recommendationMin, `Write at least ${LIMITS.recommendationMin} characters`).max(LIMITS.recommendationMax).optional(),
+});
+export const RecommendationDisplaySchema = z.object({
+  highlighted: z.boolean().optional(),
+  hidden: z.boolean().optional(),
+});
