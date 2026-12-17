@@ -292,11 +292,11 @@ function SelfDeclared({ kind }: { kind: "education" | "certifications" }) {
           <li key={x.id} className="flex items-center justify-between py-2">
             <span>
               {kind === "education" ? <><b>{x.degree}</b>{x.field && `, ${x.field}`} · {x.institution} · {x.startYear}–{x.endYear ?? "present"}</> : <><b>{x.name}</b> · {x.issuer} · {fmtDate(x.issuedOn)}{x.expiresOn && <> · {x.expired ? "expired" : "expires"} {fmtDate(x.expiresOn)}</>}</>}
-              <span className="ml-2 text-xs text-muted">Self-declared</span>
+              {x.course ? <span className="ml-2 text-xs font-medium text-green-800">✓ Verified course · <Link href={`/certificates/${x.course.verifyCode}`} className="underline">certificate</Link></span> : <span className="ml-2 text-xs text-muted">Self-declared</span>}
             </span>
             <span className="flex gap-1">
-              <Button size="sm" variant="ghost" onClick={() => setF(kind === "education" ? { ...x, field: x.field ?? "", endYear: x.endYear ?? "" } : { ...x, catalogId: x.catalogId ?? "", expiresOn: x.expiresOn ?? "", credentialRef: x.credentialRef ?? "" })}>Edit</Button>
-              <Button size="sm" variant="ghost" onClick={() => run(async () => { await api(`/me/${kind}/${x.id}`, { method: "DELETE" }); await refresh(); })}>Delete</Button>
+              {!x.course && <Button size="sm" variant="ghost" onClick={() => setF(kind === "education" ? { ...x, field: x.field ?? "", endYear: x.endYear ?? "" } : { ...x, catalogId: x.catalogId ?? "", expiresOn: x.expiresOn ?? "", credentialRef: x.credentialRef ?? "" })}>Edit</Button>}
+              <Button size="sm" variant="ghost" onClick={() => run(async () => { await api(`/me/${kind}/${x.id}`, { method: "DELETE" }); await refresh(); })}>{x.course ? "Remove from profile" : "Delete"}</Button>
             </span>
           </li>
         ))}

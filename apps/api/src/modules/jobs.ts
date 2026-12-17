@@ -83,8 +83,11 @@ async function withLists(db: Db, jobs: any[]) {
  * list entry, or only expired ones (Q7).
  */
 export async function missingCerts(db: Db, userId: string, jobId: string) {
-  return db<{ id: number; name: string; issuer: string }[]>`
-    SELECT cc.id, cc.name, cc.issuer FROM job_required_certs jr JOIN cert_catalog cc ON cc.id = jr.catalog_id
+  // Courses: a published course linked to the certification is offered as a way to get it.
+  return db<{ id: number; name: string; issuer: string; courseId: string | null }[]>`
+    SELECT cc.id, cc.name, cc.issuer,
+      (SELECT co.id FROM courses co WHERE co.cert_catalog_id = cc.id AND co.status = 'published' ORDER BY co.published_at LIMIT 1) AS "courseId"
+    FROM job_required_certs jr JOIN cert_catalog cc ON cc.id = jr.catalog_id
     WHERE jr.job_id = ${jobId} AND NOT EXISTS (
       SELECT 1 FROM certifications c WHERE c.user_id = ${userId} AND c.catalog_id = jr.catalog_id AND (c.expires_on IS NULL OR c.expires_on >= current_date))
     ORDER BY cc.name`;

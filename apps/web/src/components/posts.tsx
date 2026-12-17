@@ -181,10 +181,10 @@ export function LikeButton({ targetType, targetId, liked, count }: { targetType:
 function AchievementBlock({ a }: { a: any }) {
   return (
     <div className="mt-2 rounded-md border border-line bg-canvas p-3 text-sm">
-      <div className="text-xs font-medium uppercase tracking-wide text-muted">{a.kind === "education" ? "Education" : "Certification"} · Self-declared</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted">{a.kind === "education" ? "Education" : "Certification"} · {a.verifiedCourse ? <span className="text-green-800">✓ Verified course</span> : "Self-declared"}</div>
       {a.kind === "education"
         ? <div className="mt-1"><b>{a.degree}</b>{a.field && `, ${a.field}`} · {a.institution} · {a.startYear}–{a.endYear ?? "present"}</div>
-        : <div className="mt-1"><b>{a.name}</b> · {a.issuer} · {fmtDate(a.issuedOn)}</div>}
+        : <div className="mt-1"><b>{a.name}</b> · {a.issuer} · {fmtDate(a.issuedOn)}{a.verifiedCourse && a.credentialRef && <> · <Link href={a.credentialRef} className="underline">certificate</Link></>}</div>}
     </div>
   );
 }

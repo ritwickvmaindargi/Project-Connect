@@ -1,3 +1,4 @@
+import { scoreBand } from "@connect/shared";
 import type { Db } from "../db/index.js";
 import { HttpError } from "./errors.js";
 
@@ -86,8 +87,9 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
   const skills = await db`SELECT s.id, s.name FROM profile_skills ps JOIN skills s ON s.id = ps.skill_id WHERE ps.user_id = ${userId} ORDER BY s.name`;
   const entries = await loadEntries(db, userId, self);
   const education = await db`SELECT id, institution, degree, field, start_year, end_year FROM education WHERE user_id = ${userId} ORDER BY start_year DESC`;
-  const certs = await db`SELECT id, catalog_id, name, issuer, issued_on, expires_on, credential_ref, (expires_on IS NOT NULL AND expires_on < current_date) AS expired
-    FROM certifications WHERE user_id = ${userId} ORDER BY issued_on DESC`;
+  const certs = await db`SELECT ce.id, ce.catalog_id, ce.name, ce.issuer, ce.issued_on, ce.expires_on, ce.credential_ref, (ce.expires_on IS NOT NULL AND ce.expires_on < current_date) AS expired,
+      cb.id AS badge_id, cb.course_id, cb.verify_code, cb.score
+    FROM certifications ce LEFT JOIN course_badges cb ON cb.id = ce.course_badge_id WHERE ce.user_id = ${userId} ORDER BY ce.issued_on DESC`;
   const [counts] = await db<{ followers: number; following: number }[]>`
     SELECT (SELECT count(*)::int FROM follows WHERE target_type = 'user' AND target_id = ${userId}) AS followers,
            (SELECT count(*)::int FROM follows WHERE follower_user_id = ${userId}) AS following`;
@@ -131,7 +133,10 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
     experience: entries.map((e: any) => entryView(e, self)),
     verifiedWorkHistory: { verified: verifiedCount, total: entries.filter((e: any) => e.status !== "rejected").length },
     education: education.map((e) => ({ id: e.id, institution: e.institution, degree: e.degree, field: e.field, startYear: e.start_year, endYear: e.end_year, selfDeclared: true })),
-    certifications: certs.map((c) => ({ id: c.id, catalogId: c.catalog_id, expired: c.expired, name: c.name, issuer: c.issuer, issuedOn: c.issued_on, expiresOn: c.expires_on, credentialRef: c.credential_ref, selfDeclared: true })),
+    certifications: certs.map((c) => ({ id: c.id, catalogId: c.catalog_id, expired: c.expired, name: c.name, issuer: c.issuer, issuedOn: c.issued_on, expiresOn: c.expires_on, credentialRef: c.credential_ref,
+      // Courses: a passed course is verified by the platform, not self-declared.
+      selfDeclared: !c.badge_id,
+      course: c.badge_id ? { badgeId: c.badge_id, courseId: c.course_id, verifyCode: c.verify_code, band: scoreBand(c.score) } : null })),
     followers: counts.followers,
     following: counts.following,
     openToWork, // null when the viewer may not see it

@@ -140,6 +140,8 @@ export default async function profileRoutes(app: FastifyInstance) {
     const u = requireUser(req);
     const b = await withCatalog(parse(CertificationSchema, req.body));
     if (b.expiresOn && b.expiresOn < b.issuedOn) throw badRequest("Expiry date is before the issue date", [{ field: "expiresOn", message: "Expiry date is before the issue date" }]);
+    const [own] = await db`SELECT course_badge_id FROM certifications WHERE id = ${params(req.params)} AND user_id = ${u.id}`;
+    if (own?.course_badge_id) throw conflict("Certifications from passed courses are verified by the platform and cannot be edited");
     const r = await db`UPDATE certifications SET catalog_id = ${b.catalogId}, name = ${b.name}, issuer = ${b.issuer}, issued_on = ${b.issuedOn}, expires_on = ${b.expiresOn ?? null}, credential_ref = ${b.credentialRef ?? null}
       WHERE id = ${params(req.params)} AND user_id = ${u.id}`;
     if (!r.count) throw notFound("Certification");

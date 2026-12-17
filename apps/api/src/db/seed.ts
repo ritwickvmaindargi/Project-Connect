@@ -133,6 +133,66 @@ export async function seedPhase3Demo(sql: Sql) {
   return true;
 }
 
+/**
+ * Courses demo (17 Dec): two sample courses so the Courses tab is not empty. Real content comes from Ritwick;
+ * retire or delete these from Admin > Courses. The free one counts as the CKA certification, which an Acme job requires.
+ */
+export async function seedCoursesDemo(sql: Sql) {
+  if ((await sql`SELECT 1 FROM courses LIMIT 1`).length) return false;
+  const [admin] = await sql`SELECT id FROM users WHERE email = 'admin@connect.local'`;
+  if (!admin) return false;
+  const [cka] = await sql`SELECT id FROM cert_catalog WHERE name = 'Certified Kubernetes Administrator (CKA)'`;
+  const roles = async (...names: string[]) => (await sql`SELECT id FROM roles WHERE name = ANY(${names})`).map((r) => r.id as number);
+  const make = async (o: { title: string; summary: string; industry: string; level: string; price: number; cert: number | null; roleIds: number[]; drawn: number; minutes: number;
+    chapters: [string, string][]; questions: [string, string[], number[], number][] }) => {
+    const [c] = await sql`INSERT INTO courses (title, summary, industry, level, price_inr, status, pass_mark, questions_drawn, time_limit_min, cert_catalog_id, created_by, published_at)
+      VALUES (${o.title}, ${o.summary}, ${o.industry}, ${o.level}, ${o.price}, 'published', 70, ${o.drawn}, ${o.minutes}, ${o.cert}, ${admin.id}, now()) RETURNING id`;
+    for (const r of o.roleIds) await sql`INSERT INTO course_roles (course_id, role_id) VALUES (${c.id}, ${r})`;
+    const ids: string[] = [];
+    for (const [i, [title, body]] of o.chapters.entries()) ids.push((await sql`INSERT INTO course_chapters (course_id, position, title, body) VALUES (${c.id}, ${i + 1}, ${title}, ${body}) RETURNING id`)[0].id);
+    for (const [text, options, correct, ch] of o.questions) {
+      await sql`INSERT INTO course_questions (course_id, chapter_id, text, options, correct) VALUES (${c.id}, ${ids[ch]}, ${text}, ${sql.json(options)}, ${correct})`;
+    }
+  };
+  await make({
+    title: "Kubernetes essentials (sample)", industry: "it", level: "beginner", price: 0, cert: cka?.id ?? null, drawn: 5, minutes: 10,
+    roleIds: await roles("Backend Engineer", "DevOps Engineer", "Cloud Engineer", "Site Reliability Engineer"),
+    summary: "A short sample course to show how Courses work: read four one-page chapters, then pass a 10-minute exam to earn a verified badge and certificate.",
+    chapters: [
+      ["What Kubernetes does", "## Containers at scale\n\nKubernetes runs **containers** across a group of machines called a **cluster**. You describe what you want, and Kubernetes keeps it that way.\n\n- It restarts containers that fail\n- It spreads work across machines\n- It rolls out new versions gradually"],
+      ["Pods and deployments", "## Pods\n\nA **pod** is the smallest unit Kubernetes runs: one or more containers that share a network address.\n\n## Deployments\n\nA **deployment** keeps a set number of identical pods running and replaces them when you ship a new version."],
+      ["Services", "## Reaching your pods\n\nPods come and go, so their addresses change. A **service** gives a stable name and address in front of a set of pods and spreads traffic between them."],
+      ["Configuration", "## ConfigMaps and Secrets\n\nKeep settings out of your container images. A **ConfigMap** holds plain settings; a **Secret** holds passwords and keys.\n\nThat is the end of the chapters. Press the button below to go to the exam."],
+    ],
+    questions: [
+      ["What is the smallest unit Kubernetes runs?", ["Pod", "Node", "Service", "Cluster"], [0], 1],
+      ["What keeps a set number of identical pods running?", ["Deployment", "Secret", "ConfigMap", "Namespace"], [0], 1],
+      ["What gives pods a stable name and address?", ["Service", "Pod", "Volume", "Image"], [0], 2],
+      ["Where should you keep a database password?", ["Secret", "ConfigMap", "Container image", "Pod name"], [0], 3],
+      ["What is a group of machines running Kubernetes called?", ["Cluster", "Pod", "Deployment", "Registry"], [0], 0],
+      ["Which of these does Kubernetes do for you?", ["Restart failed containers", "Write your code", "Roll out new versions gradually"], [0, 2], 0],
+      ["Where should plain, non-secret settings go?", ["ConfigMap", "Secret", "Service", "Deployment"], [0], 3],
+    ],
+  });
+  await make({
+    title: "Digital marketing foundations (sample)", industry: "marketing", level: "beginner", price: 999, cert: null, drawn: 4, minutes: 10,
+    roleIds: await roles("Digital Marketing Specialist", "SEO Specialist", "Content Marketer", "Social Media Manager"),
+    summary: "A sample paid course. Checkout is not live yet, so the Buy button is disabled; an admin can give access from Admin > Courses > Learners.",
+    chapters: [
+      ["The marketing funnel", "## Awareness, consideration, conversion\n\nPeople move from hearing about you, to comparing options, to buying. Each stage needs different content."],
+      ["Search and social", "## Search\n\nSearch catches people who already want something.\n\n## Social\n\nSocial reaches people before they search."],
+      ["Measuring results", "## What to track\n\n- Cost per lead\n- Conversion rate\n- Return on ad spend"],
+    ],
+    questions: [
+      ["Which stage comes first in the funnel?", ["Awareness", "Conversion", "Retention"], [0], 0],
+      ["Which channel catches people who already want something?", ["Search", "Billboards", "Print"], [0], 1],
+      ["Which of these are marketing metrics?", ["Cost per lead", "Conversion rate", "Lines of code"], [0, 1], 2],
+      ["What does ROAS stand for?", ["Return on ad spend", "Rate of audience search", "Reach of a sponsored story"], [0], 2],
+    ],
+  });
+  return true;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sql = createDb();
   try {
@@ -146,6 +206,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     if (process.argv.includes("--demo") && (await seedDemoContent(sql))) console.log("seeded demo posts");
     if (process.argv.includes("--demo") && (await seedPhase3Demo(sql))) console.log("seeded Phase 3 demo data");
+    if (process.argv.includes("--demo") && (await seedCoursesDemo(sql))) console.log("seeded sample courses");
   } finally {
     await sql.end();
   }

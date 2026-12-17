@@ -141,7 +141,7 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
       ${viewerId ? db`EXISTS (SELECT 1 FROM reactions r WHERE r.target_type = 'post' AND r.target_id = p.id AND r.user_id = ${viewerId})` : db`false`} AS viewer_liked,
       ${viewerId ? db`EXISTS (SELECT 1 FROM post_flags f WHERE f.post_id = p.id AND f.user_id = ${viewerId} AND f.topic_id IS NOT DISTINCT FROM p.topic_id)` : db`false`} AS viewer_flagged,
       ed.institution, ed.degree, ed.field AS ed_field, ed.start_year, ed.end_year,
-      ce.name AS cert_name, ce.issuer AS cert_issuer, ce.issued_on AS cert_issued_on, ce.credential_ref AS cert_ref
+      ce.name AS cert_name, ce.issuer AS cert_issuer, ce.issued_on AS cert_issued_on, ce.credential_ref AS cert_ref, ce.course_badge_id AS cert_badge_id
     FROM posts p JOIN employee_profiles ap ON ap.user_id = p.author_user_id
     LEFT JOIN companies co ON co.id = p.author_company_id LEFT JOIN topics t ON t.id = p.topic_id
     LEFT JOIN education ed ON ed.id = p.education_id LEFT JOIN certifications ce ON ce.id = p.certification_id
@@ -216,7 +216,7 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
       achievement: p.type === "achievement"
         ? p.education_id
           ? { kind: "education", institution: p.institution, degree: p.degree, field: p.ed_field, startYear: p.start_year, endYear: p.end_year, selfDeclared: true }
-          : { kind: "certification", name: p.cert_name, issuer: p.cert_issuer, issuedOn: p.cert_issued_on, credentialRef: p.cert_ref, selfDeclared: true }
+          : { kind: "certification", name: p.cert_name, issuer: p.cert_issuer, issuedOn: p.cert_issued_on, credentialRef: p.cert_ref, selfDeclared: !p.cert_badge_id, verifiedCourse: !!p.cert_badge_id }
         : undefined,
       photos: p.type === "team_photo" ? photos.get(p.id) ?? [] : undefined,
       tagged: p.type === "team_photo" || p.type === "diary" ? tags.get(p.id) ?? [] : undefined,

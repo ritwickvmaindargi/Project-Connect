@@ -85,6 +85,7 @@ export default function JobDetail() {
           : j.viewerMissingCertifications.length ? (
             <div className="mt-3"><Alert tone="warn">
               You can apply once your profile has {j.viewerMissingCertifications.map((c: any) => c.name).join(" and ")}. <Link href="/me?edit=1" className="underline">Add a certification</Link>
+              {j.viewerMissingCertifications.filter((c: any) => c.courseId).map((c: any) => <span key={c.id}> · <Link href={`/courses/${c.courseId}`} className="font-medium underline">Get {c.name} with our course</Link></span>)}
             </Alert></div>
           )
           : applying ? (

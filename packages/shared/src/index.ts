@@ -87,6 +87,7 @@ export const NOTIFICATION_TYPES = [
   "post_off_topic",
   "agency_job_tagged",
   "post_reshared",
+  "course_result",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -121,6 +122,17 @@ export const LIMITS = {
   teamPhotoTagsMax: 20, // POST-03
   diaryTagsMax: 10, // 17 Dec: people tagged in one diary
   requiredCertsMax: 2, // Phase 3: must-have certifications per job
+  courseFinishMonths: 12, // Courses Q14 (guess): chapters must be finished within 12 months of enrolling
+  courseExamWindowMonths: 3, // Courses (Ritwick 17 Dec): exam within 3 months of finishing the chapters; content open until then
+  courseAttemptsIncluded: 3, // Courses Q5
+  courseRetakeWaitHours: 24, // Courses Q5
+  courseRetakePackAttempts: 3, // Courses Q5: a retake pack costs 25% of the course price
+  courseRetakePackPercent: 25,
+  courseBadgeYears: 2, // Courses Q6: every badge expires 2 years after it is earned
+  courseRenewalPercent: 25, // Courses Q13 (guess): renewal costs 25% of the course price
+  courseExamGraceSeconds: 60, // late submissions within this grace are still scored
+  courseChaptersMax: 50,
+  courseQuestionOptionsMax: 6,
   offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
 
@@ -470,6 +482,51 @@ export const PostSearchSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Courses (17 Dec 2026)
+// ---------------------------------------------------------------------------
+export const COURSE_LEVELS = ["beginner", "intermediate", "advanced"] as const;
+export const CourseSchema = z.object({
+  title: z.string().trim().min(3).max(200),
+  summary: z.string().trim().max(2000).default(""),
+  industry: z.enum(INDUSTRIES),
+  level: z.enum(COURSE_LEVELS).default("beginner"),
+  priceInr: z.number().int().min(0).max(1_000_000).default(0), // 0 = free
+  coverUrl: z.string().trim().max(500).nullable().optional(),
+  passMark: z.number().int().min(1).max(100).default(70),
+  questionsDrawn: z.number().int().min(1).max(100).default(20),
+  timeLimitMin: z.number().int().min(1).max(240).default(30),
+  roleIds: z.array(z.number().int().positive()).max(20).default([]),
+  certCatalogId: z.number().int().positive().nullable().optional(),
+});
+export const CourseStatusSchema = z.object({ status: z.enum(["draft", "published", "retired"]) });
+export const ChapterSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  body: z.string().max(LIMITS.blogMax).default(""),
+});
+export const ChapterOrderSchema = z.object({ chapterIds: z.array(id).min(1).max(LIMITS.courseChaptersMax) });
+export const QuestionSchema = z.object({
+  text: z.string().trim().min(3).max(1000),
+  options: z.array(z.string().trim().min(1).max(300)).min(2).max(LIMITS.courseQuestionOptionsMax),
+  correct: z.array(z.number().int().min(0)).min(1),
+  chapterId: id.nullable().optional(),
+}).refine((q) => q.correct.every((i) => i < q.options.length), { message: "A correct answer must point to one of the options", path: ["correct"] });
+export const CourseListSchema = z.object({
+  view: z.enum(["suggested", "all", "mine"]).default("all"),
+  industry: z.enum(INDUSTRIES).optional(),
+  level: z.enum(COURSE_LEVELS).optional(),
+  price: z.enum(["free", "paid"]).optional(),
+  q: z.string().trim().max(100).optional(),
+});
+export const ExamSubmitSchema = z.object({
+  answers: z.record(z.string(), z.array(z.number().int().min(0).max(10)).max(10)),
+});
+export const CourseGrantSchema = z.object({ email });
+export const BadgeShareSchema = z.object({ note: z.string().trim().max(LIMITS.achievementNoteMax).nullable().optional() });
+export const BadgeRevokeSchema = z.object({ reason: z.string().trim().min(3).max(500) });
+/** Score bands shown on badges (guess): Pass, Merit at 85%+, Distinction at 95%+. */
+export const scoreBand = (score: number) => (score >= 95 ? "Distinction" : score >= 85 ? "Merit" : "Pass");
+
+// ---------------------------------------------------------------------------
 // Display labels
 // ---------------------------------------------------------------------------
 export const LABELS = {
@@ -503,5 +560,6 @@ export const LABELS = {
     engineering: "Manufacturing and engineering", media: "Media and creative", legal: "Legal and compliance",
   },
   postType: { diary: "Diary", achievement: "Achievement", blog: "Blog", team_photo: "Team photo", reshare: "Reshare" },
+  courseLevel: { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" },
   jobStatus: { draft: "Draft", open: "Open", finalized: "Position finalized", deleted: "Deleted", auto_closed: "Closed" },
 } as const;
