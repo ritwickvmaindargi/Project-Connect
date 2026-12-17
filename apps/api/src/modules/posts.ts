@@ -7,7 +7,8 @@ import {
 import type { Db } from "../db/index.js";
 import { requireUser, requireVerified } from "../lib/auth.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
-import { notify } from "../lib/notify.js";
+import { requireCompanyRole } from "../lib/company.js";
+import { companyStaff, notify } from "../lib/notify.js";
 import {
   assertCleanText, assertNoPersonalVideo, assertCompanyQuota, assertDiaryQuota, assertNotDuplicateComment, assertNotDuplicateDiary, companyPostsToday, diariesToday, isCompanyPoster, postFrom, requireCompanyPoster, shapePosts,
   visibleTo, withinEditWindow,
@@ -61,6 +62,52 @@ export default async function postRoutes(app: FastifyInstance) {
     WHERE e.company_id = ${companyId} AND e.status = 'verified' AND e.is_current AND e.exit_status NOT IN ('verified','not_verified') AND tu.status = 'active'`;
   const postLimit = { rateLimit: { max: 30, timeWindow: "1 hour" } }; // MOD-04, on top of the daily limits
 
+  // ---- Tagging in your own posts (17 Dec, Ritwick) ---------------------------------------------
+  // You can tag your company (where you have a verified current job), your verified colleagues (verified current
+  // staff of that company) and people who follow you. Nobody who has blocked you, or whom you blocked.
+  const myVerifiedJobs = (userId: string) => db`SELECT e1.company_id FROM employment_entries e1 WHERE e1.user_id = ${userId}
+    AND e1.status = 'verified' AND e1.is_current AND e1.exit_status NOT IN ('verified','not_verified')`;
+  const taggablePeople = (userId: string) => db`
+    SELECT ep.user_id AS id, ep.name, ep.headline, ep.avatar_url AS "avatarUrl",
+      bool_or(s.src = 'colleague') AS colleague, bool_or(s.src = 'follower') AS follower
+    FROM (
+      SELECT e2.user_id, 'colleague'::text AS src FROM employment_entries e2
+        WHERE e2.company_id IN (${myVerifiedJobs(userId)}) AND e2.status = 'verified' AND e2.is_current AND e2.exit_status NOT IN ('verified','not_verified')
+      UNION ALL
+      SELECT f.follower_user_id, 'follower'::text FROM follows f WHERE f.target_type = 'user' AND f.target_id = ${userId}
+    ) s JOIN users tu ON tu.id = s.user_id AND tu.status = 'active' JOIN employee_profiles ep ON ep.user_id = s.user_id
+    WHERE s.user_id <> ${userId}
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.kind = 'block' AND b.blocked_type = 'user'
+        AND ((b.blocker_user_id = ${userId} AND b.blocked_id = s.user_id) OR (b.blocker_user_id = s.user_id AND b.blocked_id = ${userId})))
+    GROUP BY ep.user_id, ep.name, ep.headline, ep.avatar_url`;
+  const taggableCompanies = (userId: string) => db`SELECT c.id, c.name, c.logo_url AS "logoUrl" FROM companies c
+    WHERE c.id IN (${myVerifiedJobs(userId)}) AND c.status <> 'suspended' ORDER BY c.name`;
+
+  app.get("/me/taggable", { schema: doc({ tags, summary: "Who I can tag in my posts: my company, verified colleagues and my followers" }) }, async (req) => {
+    const u = requireVerified(req);
+    const { q } = parse(z.object({ q: z.string().trim().max(100).default("") }), req.query);
+    const people = await db`SELECT * FROM (${taggablePeople(u.id)}) t
+      ${q ? db`WHERE t.name ILIKE ${"%" + q.replace(/[%_\\]/g, "") + "%"}` : db``} ORDER BY t.colleague DESC, t.name LIMIT 50`;
+    return { companies: await taggableCompanies(u.id), people };
+  });
+
+  /** Checks a diary's tags against the tagging rule; returns the tagged people and company. */
+  async function checkDiaryTags(userId: string, userIds: string[], companyId: string | null | undefined) {
+    const ids = [...new Set(userIds)].filter((x) => x !== userId);
+    if (ids.length) {
+      const ok = await db`SELECT id FROM (${taggablePeople(userId)}) t WHERE t.id = ANY(${ids}::uuid[])`;
+      if (ok.length !== ids.length) throw badRequest("You can tag only your verified colleagues and people who follow you",
+        [{ field: "taggedUserIds", message: "You can tag only your verified colleagues and people who follow you" }]);
+    }
+    let company: { id: string; name: string } | null = null;
+    if (companyId) {
+      [company] = await db<{ id: string; name: string }[]>`SELECT id, name FROM (${taggableCompanies(userId)}) c WHERE c.id = ${companyId}`;
+      if (!company) throw badRequest("You can tag only a company where you have a verified current job",
+        [{ field: "taggedCompanyId", message: "You can tag only a company where you have a verified current job" }]);
+    }
+    return { ids, company };
+  }
+
   // ---- Diaries (POST-01) ------------------------------------------------------------------
   app.post("/posts", { schema: doc({ tags, summary: "Write an experience diary: plain text, 500 characters, one topic, 2 a day (POST-01, R4); text filters apply (R1)", body: DiaryCreateSchema }), config: postLimit }, async (req, reply) => {
     const u = requireVerified(req);
@@ -68,11 +115,24 @@ export default async function postRoutes(app: FastifyInstance) {
     checkDiaryText(b.body);
     await assertCleanText(db, u.id, [{ field: "body", text: b.body }], "diary");
     await checkTopic(db, b.topicId);
+    const tagged = await checkDiaryTags(u.id, b.taggedUserIds, b.taggedCompanyId);
     const id = await db.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(hashtext(${"diary:" + u.id}))`; // serialise the daily count
       await assertDiaryQuota(tx, u.id);
       await assertNotDuplicateDiary(tx, u.id, b.body);
       const [p] = await tx`INSERT INTO posts (type, author_user_id, body, topic_id, published_at) VALUES ('diary', ${u.id}, ${b.body}, ${b.topicId}, now()) RETURNING id`;
+      if (tagged.ids.length || tagged.company) {
+        const [me] = await tx`SELECT name FROM employee_profiles WHERE user_id = ${u.id}`;
+        if (tagged.ids.length) {
+          await tx`INSERT INTO post_tags ${tx(tagged.ids.map((user_id) => ({ post_id: p.id, user_id })))}`;
+          await notify(tx, tagged.ids, "post_tagged", { text: `${me.name} tagged you in a post. You can remove the tag from the post.`, link: `/posts/${p.id}`, postId: p.id });
+        }
+        if (tagged.company) {
+          await tx`INSERT INTO post_company_tags (post_id, company_id) VALUES (${p.id}, ${tagged.company.id})`;
+          const admins = (await companyStaff(tx, tagged.company.id, "admin")).filter((x) => x !== u.id);
+          await notify(tx, admins, "post_tagged", { text: `${me.name} tagged ${tagged.company.name} in a post. Owners and Admins can remove the tag.`, link: `/posts/${p.id}`, postId: p.id });
+        }
+      }
       return p.id as string;
     });
     reply.code(201);
@@ -373,7 +433,16 @@ export default async function postRoutes(app: FastifyInstance) {
     return (await shapePosts(db, [id], u.id, { full: true }))[0];
   });
 
-  app.delete("/posts/:id/tags/me", { schema: doc({ tags, summary: "Remove my tag from a team photo (tag consent)" }) }, async (req) => {
+  app.delete("/posts/:id/company-tags/:companyId", { schema: doc({ tags, summary: "Remove a company's tag from a person's post (company Owner or Admin)" }) }, async (req) => {
+    const u = requireVerified(req);
+    const { id, companyId } = parse(z.object({ id: z.string().uuid(), companyId: z.string().uuid() }), req.params);
+    await requireCompanyRole(db, u, companyId, "admin");
+    const r = await db`UPDATE post_company_tags SET removed_at = now() WHERE post_id = ${id} AND company_id = ${companyId} AND removed_at IS NULL`;
+    if (!r.count) throw notFound("Tag");
+    return { ok: true };
+  });
+
+  app.delete("/posts/:id/tags/me", { schema: doc({ tags, summary: "Remove my tag from a post or team photo (tag consent)" }) }, async (req) => {
     const u = requireUser(req);
     const r = await db`UPDATE post_tags SET removed_at = now() WHERE post_id = ${params(req.params)} AND user_id = ${u.id} AND removed_at IS NULL`;
     if (!r.count) throw notFound("Tag");

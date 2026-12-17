@@ -1,4 +1,5 @@
 import type { Db } from "../db/index.js";
+import { HttpError } from "./errors.js";
 
 /** Companies where the user currently works (any non-rejected current entry). */
 export async function currentEmployerIds(db: Db, userId: string): Promise<string[]> {
@@ -92,10 +93,11 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
            (SELECT count(*)::int FROM follows WHERE follower_user_id = ${userId}) AS following`;
 
   const fresher = p.career_stage === "fresher";
-  // EMP-05: current job first, with company policies. EMP-07: freshers have no current-job block.
+  const noWork = !canHaveExperience(p.career_stage);
+  // EMP-05: current job first, with company policies. EMP-07: freshers (and, 17 Dec, students) have no current-job block.
   let currentJob = null;
   const cur = entries.find((e: any) => e.is_current && e.status !== "rejected" && !["verified", "not_verified"].includes(e.exit_status));
-  if (!fresher && cur) {
+  if (!noWork && cur) {
     const [pol] = await db`SELECT notice_period_days, buyout_allowed, work_mode FROM company_policies WHERE company_id = ${cur.company_id}`;
     currentJob = {
       ...entryView(cur, false),
@@ -124,6 +126,7 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
     summary: p.summary,
     careerStage: p.career_stage,
     isFresher: fresher,
+    isStudent: p.career_stage === "student",
     currentJob,
     experience: entries.map((e: any) => entryView(e, self)),
     verifiedWorkHistory: { verified: verifiedCount, total: entries.filter((e: any) => e.status !== "rejected").length },
@@ -138,15 +141,27 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
   };
 }
 
-/** APP-01 minimum profile: headline, role, and either one experience entry or the Fresher label. */
+/** 17 Dec (Ritwick): Freshers and Students cannot add work experience; only Working professionals can. */
+export const canHaveExperience = (careerStage: string | null | undefined) => careerStage === "working";
+
+/** Throws unless this person may add work experience (an employment entry, which creating a company also adds). */
+export async function assertCanAddExperience(db: Db, userId: string) {
+  const [p] = await db`SELECT career_stage FROM employee_profiles WHERE user_id = ${userId}`;
+  if (p && !canHaveExperience(p.career_stage)) {
+    const label = p.career_stage === "student" ? "Students" : "Freshers";
+    throw new HttpError(403, "no_experience_for_stage", `${label} cannot add work experience. Change your career stage to Working professional in your profile first.`);
+  }
+}
+
+/** APP-01 minimum profile: headline, role, and either one experience entry or the Fresher (or Student) label. */
 export async function profileGaps(db: Db, userId: string): Promise<string[]> {
   const [p] = await db`SELECT headline, primary_role_id, custom_role, career_stage FROM employee_profiles WHERE user_id = ${userId}`;
   const gaps: string[] = [];
   if (!p?.headline) gaps.push("Add a headline");
   if (!p?.primary_role_id && !p?.custom_role) gaps.push("Choose your primary role");
-  if (p?.career_stage !== "fresher") {
+  if (canHaveExperience(p?.career_stage)) {
     const [e] = await db`SELECT 1 FROM employment_entries WHERE user_id = ${userId} AND status <> 'rejected' LIMIT 1`;
-    if (!e) gaps.push("Add at least one work experience entry, or mark yourself as a Fresher");
+    if (!e) gaps.push("Add at least one work experience entry, or mark yourself as a Fresher or Student");
   }
   return gaps;
 }

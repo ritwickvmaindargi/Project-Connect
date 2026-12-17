@@ -172,11 +172,23 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
       if (!photos.has(m.post_id)) photos.set(m.post_id, []);
       photos.get(m.post_id)!.push({ id: m.id, url: mediaUrl(m.id), width: m.width, height: m.height });
     }
+  }
+  // 17 Dec: people also tag their company, verified colleagues and followers in their diaries.
+  const taggable = rows.filter((r) => r.type === "team_photo" || r.type === "diary").map((r) => r.id as string);
+  const companyTags = new Map<string, { id: string; name: string; logoUrl: string | null; viewerCanRemove: boolean }[]>();
+  if (taggable.length) {
     for (const t of await db`SELECT pt.post_id, pt.user_id, ep.name, ep.avatar_url FROM post_tags pt JOIN users u ON u.id = pt.user_id
                              JOIN employee_profiles ep ON ep.user_id = pt.user_id
-                             WHERE pt.post_id = ANY(${photoIds}::uuid[]) AND pt.removed_at IS NULL AND u.status = 'active' ORDER BY ep.name`) {
+                             WHERE pt.post_id = ANY(${taggable}::uuid[]) AND pt.removed_at IS NULL AND u.status = 'active' ORDER BY ep.name`) {
       if (!tags.has(t.post_id)) tags.set(t.post_id, []);
       tags.get(t.post_id)!.push({ id: t.user_id, name: t.name, avatarUrl: t.avatar_url });
+    }
+    for (const t of await db`SELECT ct.post_id, c.id, c.name, c.logo_url,
+                             ${viewerId ? db`EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.user_id = ${viewerId} AND m.role IN ('owner','admin'))` : db`false`} AS can_remove
+                             FROM post_company_tags ct JOIN companies c ON c.id = ct.company_id
+                             WHERE ct.post_id = ANY(${taggable}::uuid[]) AND ct.removed_at IS NULL AND c.status <> 'suspended' ORDER BY c.name`) {
+      if (!companyTags.has(t.post_id)) companyTags.set(t.post_id, []);
+      companyTags.get(t.post_id)!.push({ id: t.id, name: t.name, logoUrl: t.logo_url, viewerCanRemove: t.can_remove });
     }
   }
   return ids.map((id) => byId.get(id)).filter(Boolean).map((p: any) => {
@@ -190,7 +202,7 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
       status: p.status,
       author: isCompany
         ? { type: "company", id: p.author_company_id, name: p.company_name, verified: p.company_verification === "verified", logoUrl: p.company_logo }
-        : { type: "user", id: p.author_user_id, name: p.author_name, headline: p.author_headline, isFresher: p.career_stage === "fresher", avatarUrl: p.author_avatar },
+        : { type: "user", id: p.author_user_id, name: p.author_name, headline: p.author_headline, isFresher: p.career_stage === "fresher", isStudent: p.career_stage === "student", avatarUrl: p.author_avatar },
       // For company posts, the member who wrote it is shown only to the company's own posters.
       writtenBy: isCompany && owns ? { id: p.author_user_id, name: p.author_name } : undefined,
       industry: p.company_industry ?? p.author_industry ?? null,
@@ -207,8 +219,9 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
           : { kind: "certification", name: p.cert_name, issuer: p.cert_issuer, issuedOn: p.cert_issued_on, credentialRef: p.cert_ref, selfDeclared: true }
         : undefined,
       photos: p.type === "team_photo" ? photos.get(p.id) ?? [] : undefined,
-      tagged: p.type === "team_photo" ? tags.get(p.id) ?? [] : undefined,
-      viewerTagged: p.type === "team_photo" && !!viewerId && (tags.get(p.id) ?? []).some((t) => t.id === viewerId),
+      tagged: p.type === "team_photo" || p.type === "diary" ? tags.get(p.id) ?? [] : undefined,
+      taggedCompanies: p.type === "diary" ? companyTags.get(p.id) ?? [] : undefined,
+      viewerTagged: !!viewerId && (tags.get(p.id) ?? []).some((t) => t.id === viewerId),
       // Q4: readers can flag a post with a topic as not about that topic; enough flags take it out of the topic.
       offTopic: !!p.off_topic_at,
       viewerFlaggedOffTopic: p.viewer_flagged,
