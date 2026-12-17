@@ -57,7 +57,7 @@ export default function Company() {
         <h2 className="mb-3 text-base font-semibold">Posts</h2>
         <PostList path={`/companies/${c.id}/posts`} empty="No posts yet." />
       </div>
-      <p className="text-sm text-muted">Work here? <Link href="/me" className="underline">Add it to your experience</Link> and the company&apos;s admins will be asked to approve it.</p>
+      <p className="text-sm text-muted">Work here? <Link href="/me?edit=1" className="underline">Add it to your experience</Link> and the company&apos;s admins will be asked to approve it.</p>
       <div className="flex gap-2"><ReportButton targetType="company" targetId={c.id} /><BlockButton targetType="company" targetId={c.id} /></div>
     </div>
   );
