@@ -12,7 +12,7 @@ export default function Signup() {
   const router = useRouter();
   const { refresh } = useSession();
   const { busy, error, run } = useAction();
-  const [f, setF] = useState({ name: "", email: "", password: "", careerStage: "working", confirmAge18: false, acceptTerms: false });
+  const [f, setF] = useState({ name: "", email: "", password: "", careerStage: "working", confirmAge16: false, acceptTerms: false });
   const fe = error?.fields ?? {};
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +42,7 @@ export default function Signup() {
               </div>
             )}
           </Field>
-          <Checkbox label="I am 18 or over" checked={f.confirmAge18} onChange={(e) => setF({ ...f, confirmAge18: e.target.checked })} />
+          <Checkbox label="I am 16 or over" checked={f.confirmAge16} onChange={(e) => setF({ ...f, confirmAge16: e.target.checked })} />
           <Checkbox label={<>I accept the <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link></>} checked={f.acceptTerms} onChange={(e) => setF({ ...f, acceptTerms: e.target.checked })} />
           <ErrorText error={error} />
           <Button type="submit" busy={busy} className="w-full">Create account</Button>

@@ -29,7 +29,7 @@ async function sendVerifyEmail(db: Db, userId: string, email: string) {
 }
 
 async function recordConsents(db: Db, userId: string) {
-  for (const kind of ["terms", "privacy", "age18"]) {
+  for (const kind of ["terms", "privacy", "age16"]) {
     await db`INSERT INTO consents (user_id, kind, version) VALUES (${userId}, ${kind}, ${config.termsVersion})`;
   }
 }
@@ -88,8 +88,8 @@ export default async function authRoutes(app: FastifyInstance) {
     let [u] = await db<{ id: string; status: string; google_sub: string | null }[]>`SELECT id, status, google_sub FROM users WHERE google_sub = ${p.sub} OR email = ${email} ORDER BY (google_sub = ${p.sub}) DESC LIMIT 1`;
     if (!u) {
       // New account: the client must collect career stage, age and terms first (ACC-01/02).
-      if (!b.careerStage || b.confirmAge18 !== true || b.acceptTerms !== true)
-        throw new HttpError(428, "signup_details_required", "Choose Working professional, Fresher or Student, confirm you are 18 or over, and accept the terms");
+      if (!b.careerStage || b.confirmAge16 !== true || b.acceptTerms !== true)
+        throw new HttpError(428, "signup_details_required", "Choose Working professional, Fresher or Student, confirm you are 16 or over, and accept the terms");
       u = await db.begin(async (tx) => {
         const [n] = await tx<{ id: string; status: string; google_sub: string }[]>`
           INSERT INTO users (email, google_sub, email_verified_at, terms_accepted_at, age_confirmed_at)

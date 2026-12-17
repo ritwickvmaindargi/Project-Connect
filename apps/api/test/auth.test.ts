@@ -7,9 +7,9 @@ afterAll(async () => { await ctx.app.close(); await ctx.sql.end(); });
 
 describe("accounts (ACC-01..04)", () => {
   it("requires age and terms at sign-up", async () => {
-    const r = await ctx.app.inject({ method: "POST", url: "/auth/signup", payload: { email: "x@example.com", password: "long enough pw", name: "X", careerStage: "working", confirmAge18: false, acceptTerms: true } });
+    const r = await ctx.app.inject({ method: "POST", url: "/auth/signup", payload: { email: "x@example.com", password: "long enough pw", name: "X", careerStage: "working", confirmAge16: false, acceptTerms: true } });
     expect(r.statusCode).toBe(400);
-    expect(JSON.parse(r.body).error.message).toMatch(/18/);
+    expect(JSON.parse(r.body).error.message).toMatch(/16/);
   });
 
   it("blocks following until the email is verified, then verifies via the emailed link", async () => {

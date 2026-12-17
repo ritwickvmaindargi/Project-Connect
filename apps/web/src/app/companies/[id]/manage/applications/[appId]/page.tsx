@@ -17,7 +17,8 @@ export default function Applicant() {
   const { busy, error: actErr, run } = useAction();
   if (error) return <Alert tone="bad">{error.message}</Alert>;
   if (!a) return <Loading />;
-  const p = a.profileSnapshot;
+  if (!a.profile) return <Alert tone="warn">This applicant's profile is no longer available.</Alert>;
+  const p = a.profile;
   return (
     <div className="space-y-6">
       <PageHeader title={p.name} subtitle={<>Applied {fmtDate(a.submittedAt)} for <Link href={`/companies/${id}/manage/jobs/${a.job.id}`} className="underline">{a.job.title}</Link> · expires {fmtDate(a.expiresAt)}</>}
@@ -35,7 +36,7 @@ export default function Applicant() {
         <ErrorText error={actErr} />
       </Card>
       {a.note && <Card title="Note from the applicant"><p className="whitespace-pre-line text-sm">{a.note}</p></Card>}
-      <Card title="Profile at the time of applying">
+      <Card title="Profile (latest)">
         <p className="text-sm">{p.headline}</p>
         <p className="text-sm text-muted">{[p.primaryRole?.name, p.location?.name].filter(Boolean).join(" · ")} {p.isFresher && <Badge tone="info">Fresher</Badge>}{p.isStudent && <Badge tone="info">Student</Badge>}</p>
         {p.contact && <p className="mt-2 text-sm">Contact: <a className="underline" href={`mailto:${p.contact.email}`}>{p.contact.email}</a>{p.contact.phone && ` · ${p.contact.phone}`}</p>}
@@ -53,7 +54,7 @@ export default function Applicant() {
         <h3 className="mt-4 text-sm font-semibold">Education and certifications (self-declared)</h3>
         {p.education.map((x: any) => <p key={x.id} className="text-sm">{x.degree}{x.field && `, ${x.field}`} · {x.institution} · {x.startYear}–{x.endYear ?? "present"}</p>)}
         {p.certifications.map((x: any) => <p key={x.id} className="text-sm">{x.name} · {x.issuer} · {fmtDate(x.issuedOn)}</p>)}
-        <p className="mt-4 text-sm"><Link href={`/people/${a.userId}`} className="underline">Current public profile</Link></p>
+        <p className="mt-4 text-sm"><Link href={`/people/${a.userId}`} className="underline">Public profile</Link></p>
       </Card>
       <Card title="Timeline">
         <ol className="space-y-1 text-sm">{a.timeline.map((t: any, i: number) => <li key={i}>{label("applicationStatus", t.status)} · {fmtDate(t.at)}</li>)}</ol>

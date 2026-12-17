@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { LIMITS } from "@connect/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sweepMedia } from "../src/sweeps.js";
 import { addMember, type Client, ids, readyProfile, setup, signup, validJob, verifiedCompany } from "./helpers.js";
@@ -86,7 +87,7 @@ describe("team photos (POST-03)", () => {
     expect((await emp.req("GET", `/posts/${p.body.id}`)).body.viewerTagged).toBe(true);
     expect((await emp.req("DELETE", `/posts/${p.body.id}/tags/me`)).status).toBe(200);
     expect((await emp.req("GET", `/posts/${p.body.id}`)).body.tagged).toEqual([]);
-    // Counts toward the company's 3 posts a day.
+    // Counts toward the company's 2 posts a day.
     expect((await owner.req("GET", "/me/post-quota")).body.companies[0].used).toBe(1);
   });
 
@@ -106,18 +107,20 @@ describe("team photos (POST-03)", () => {
 });
 
 describe("off-topic flags", () => {
-  it("takes a post out of its topic after 3 readers flag it, notifies the author, and lets a moderator keep it", async () => {
+  it("takes a post out of its topic after 20 readers flag it (Q4), notifies the author, and lets a moderator keep it", async () => {
     const author = await signup(ctx.app, ctx.sql);
     const [topic] = await ctx.sql`SELECT id FROM topics ORDER BY id LIMIT 1`;
     const p = (await author.req("POST", "/posts", { body: "Cricket score update", topicId: topic.id })).body;
     expect((await author.req("PUT", `/posts/${p.id}/off-topic`)).status).toBe(403); // not your own
     expect((await author.req("GET", `/posts/${p.id}`)).body.canFlagOffTopic).toBe(false);
 
-    const readers = await Promise.all([1, 2, 3].map(() => signup(ctx.app, ctx.sql)));
+    const N = LIMITS.offTopicFlagThreshold;
+    expect(N).toBe(20);
+    const readers = await Promise.all(Array.from({ length: N }, () => signup(ctx.app, ctx.sql)));
     const inTopic = async () => (await readers[0].req("GET", `/feed/explore?topicId=${topic.id}`)).body.items.some((i: any) => i.post.id === p.id);
-    for (const r of readers.slice(0, 2)) expect((await r.req("PUT", `/posts/${p.id}/off-topic`)).status).toBe(200);
+    for (const r of readers.slice(0, N - 1)) expect((await r.req("PUT", `/posts/${p.id}/off-topic`)).status).toBe(200);
     expect(await inTopic()).toBe(true);
-    await readers[2].req("PUT", `/posts/${p.id}/off-topic`);
+    await readers[N - 1].req("PUT", `/posts/${p.id}/off-topic`);
     expect(await inTopic()).toBe(false);
     const view = (await readers[0].req("GET", `/posts/${p.id}`)).body;
     expect(view).toMatchObject({ offTopic: true, viewerFlaggedOffTopic: true });
@@ -126,16 +129,16 @@ describe("off-topic flags", () => {
     expect((await readers[0].req("GET", "/feed/explore")).body.items.some((i: any) => i.post.id === p.id)).toBe(true);
 
     // Taking a flag back below the threshold restores it.
-    await readers[2].req("DELETE", `/posts/${p.id}/off-topic`);
+    await readers[N - 1].req("DELETE", `/posts/${p.id}/off-topic`);
     expect(await inTopic()).toBe(true);
-    await readers[2].req("PUT", `/posts/${p.id}/off-topic`);
+    await readers[N - 1].req("PUT", `/posts/${p.id}/off-topic`);
     expect(await inTopic()).toBe(false);
 
     // Moderator review: keep it in the topic; later flags for this topic no longer move it.
     const mod = await signup(ctx.app, ctx.sql);
     await ctx.sql`UPDATE users SET platform_role = 'moderator' WHERE id = ${mod.id}`;
     const queue = (await mod.req("GET", "/admin/off-topic")).body;
-    expect(queue.find((q: any) => q.id === p.id)).toMatchObject({ flags: 3 });
+    expect(queue.find((q: any) => q.id === p.id)).toMatchObject({ flags: N });
     await mod.req("POST", `/admin/posts/${p.id}/off-topic`, { keep: true });
     expect(await inTopic()).toBe(true);
     const r4 = await signup(ctx.app, ctx.sql);

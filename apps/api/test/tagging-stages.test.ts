@@ -114,7 +114,7 @@ describe("Fresher and Student career stages (17 Dec)", () => {
   it("Students can sign up as Students and apply without experience", async () => {
     const r = await ctx.app.inject({
       method: "POST", url: "/auth/signup",
-      payload: { email: `stu${Date.now()}@example.com`, password: "correct horse battery", name: "Stu Dent", careerStage: "student", confirmAge18: true, acceptTerms: true },
+      payload: { email: `stu${Date.now()}@example.com`, password: "correct horse battery", name: "Stu Dent", careerStage: "student", confirmAge16: true, acceptTerms: true },
     });
     expect(r.statusCode).toBe(201);
     const { userId } = JSON.parse(r.body);

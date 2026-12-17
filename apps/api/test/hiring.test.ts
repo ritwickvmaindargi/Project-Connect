@@ -89,6 +89,20 @@ describe("applications (APP)", () => {
     expect(texts.some((t: string) => t.startsWith("Congratulations! You've been shortlisted"))).toBe(true);
   });
 
+  it("shows recruiters the applicant's latest profile, with contact details (A7, 17 Dec; D8)", async () => {
+    const { recruiter, jobId } = await openJob("latest7.test");
+    const a = await applicant();
+    const id = (await a.req("POST", `/jobs/${jobId}/apply`, {})).body.id;
+    await a.req("PATCH", "/me/profile", { headline: "Changed after applying" });
+    const r = (await recruiter.req("GET", `/applications/${id}`)).body;
+    expect(r.profile.headline).toBe("Changed after applying");
+    expect(r.profile.contact.email).toBeTruthy();
+    expect(r.profileSnapshot).toBeUndefined();
+    const list = (await recruiter.req("GET", `/jobs/${jobId}/applications`)).body.items;
+    expect(list[0].headline).toBe("Changed after applying");
+    expect(list[0].profile).toHaveProperty("isFresher");
+  });
+
   it("requires a minimum profile and allows one active application per job (APP-01/02)", async () => {
     const { jobId } = await openJob("a2.test");
     const bare = await signup(ctx.app, ctx.sql);

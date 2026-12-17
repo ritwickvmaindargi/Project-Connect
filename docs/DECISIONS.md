@@ -20,14 +20,14 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 
 | # | Item | Status in the build |
 |---|---|---|
-| A1 | Jobs auto-close after 60 days unless renewed | Built as written (`jobs.expires_at`, Renew button, nightly sweep). |
-| A2 | Shortlisted / Interview restart the 30-day timer | Built as written. |
-| A3 | Agencies label jobs Direct / On behalf of client; agencies manually reviewed | Built: domain verification puts agencies in Under review; Platform Admin approves. |
-| A4 | Max salary ≤ 2 × min | Built, configurable via `SALARY_MAX_RATIO`. |
-| A5 | Posting limits | 2 diaries a day per person (lowered from 3 at Ritwick's request, see R4), 3 feed posts a day per company (see P3). |
-| A6 | Minimum age 18 | Built (sign-up checkbox, consent record). |
-| A7 | Recruiters see a snapshot taken at apply time | Built. |
-| A8 | Product name, topics, roles, skills | **Placeholder**: "Connect"; starter lists in `apps/api/src/db/taxonomy.ts`, editable in the admin console. |
+| A1 | Jobs auto-close after 60 days unless renewed | **Confirmed** by Ritwick (17 Dec). Built as written (`jobs.expires_at`, Renew button, nightly sweep). |
+| A2 | Shortlisted / Interview restart the 30-day timer | **Confirmed** (17 Dec). Built as written. |
+| A3 | Agencies label jobs Direct / On behalf of client; ~~agencies manually reviewed~~ | **Changed** (17 Dec): no manual review. Agencies are verified by the work-email code like any company; any agency that was Under review was verified by migration 006. An agency job On behalf of a client can tag the client's company page (see V1). |
+| A4 | Max salary ≤ 2 × min | **Confirmed** (17 Dec). Built, configurable via `SALARY_MAX_RATIO`. |
+| A5 | Posting limits | **Changed** (17 Dec): 2 diaries a day per person (R4) and 2 feed posts a day per company (blogs and team photos; was 3). Day and counting rules in P3. |
+| A6 | Minimum age 16 | **Changed** (17 Dec, was 18). Sign-up checkbox "I am 16 or over"; new consent records use kind `age16` (older ones keep `age18`). |
+| A7 | Recruiters see the applicant's latest profile | **Changed** (17 Dec, was a snapshot at apply time). The applicant page and applicant list read the live profile. The snapshot is still stored as a record of what was sent, but is not shown. Contact sharing is unchanged (D8). |
+| A8 | Product name, topics, roles, skills | **Confirmed** as is (17 Dec). **Placeholder**: "Connect"; starter lists in `apps/api/src/db/taxonomy.ts`, editable in the admin console. |
 | A9 | Who staffs moderation | Open. Platform roles exist (Moderator, Admin); seed creates `admin@connect.local` in dev only. |
 
 ## Guesses made during the build
@@ -39,12 +39,12 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 - **D5 Declined corrections**: if an employee declines a company's proposed correction, the entry stays pending and returns to the company's queue; the 14-day clock keeps running.
 - **D6 Disputed exits**: the company either keeps the exit (Approve) or withdraws it (Reject, entry becomes current again). No platform arbitration yet.
 - **D7 Unverified companies**: employees can still add entries; they time out to Not verified by company after 14 days if the company never verifies.
-- **D8 Contact sharing on apply**: the application snapshot includes the applicant's email and phone so the hiring company can contact them. Elsewhere contact details stay private (EMP-08).
+- **D8 Contact sharing on apply**: applying shares the applicant's email and phone with the hiring company's Recruiters and above, on the application page (A7: from the latest profile). Elsewhere contact details stay private (EMP-08).
 - **D9 Members cannot apply to their own company's jobs.** Applying to your current employer through another company's (agency) job is allowed.
 - **D10 Open to work visibility**: visible to Recruiter/Admin/Owner members of any *verified* company, except anyone who is a member of, or currently employed at, one of the person's current employers.
 - **D11 Auto-closed jobs** move active applications to Position finalized.
 - **D12 Notifications**: in-app for every event; email on by default for workflow events, off for new followers. Push is stored as a preference only until mobile ships. Email digest (APP-07 option) is not built yet: emails are per event.
-- **D13 Account deletion** anonymises the user, withdraws active applications, strips contact details from application snapshots, and is blocked while the user is a company's only Owner.
+- **D13 Account deletion** anonymises the user, withdraws active applications, strips contact details from application snapshots (and recruiters no longer see them on the live profile), and is blocked while the user is a company's only Owner.
 
 ## Not in this build (Phase 1 gaps to schedule)
 
@@ -80,9 +80,9 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 ## Phase 3 guesses
 
 - **Q1 Image storage.** Uploaded images (profile pictures, logos, team photos, blog images) are stored in Postgres (`media` table) so the free demo needs no extra storage account. Each image is checked, rotated, resized and re-encoded to WebP on upload (pictures 400×400, photos up to 1600 px), which strips EXIF and GPS data. Served at `/api/media/<id>` with a one-year cache. The browser shrinks photos before upload. Unused uploads are deleted after a day. Move to S3-compatible storage when traffic grows. Automated image moderation (MOD-02) is not built: it needs an outside service.
-- **Q2 Team photos.** Owners, Admins and Content Editors post them for a verified company; they count toward the company's 3 posts a day. They have no topic. The caption can be edited for 15 minutes; photos cannot be changed after posting.
+- **Q2 Team photos.** Owners, Admins and Content Editors post them for a verified company; they count toward the company's 2 posts a day. They have no topic. The caption can be edited for 15 minutes; photos cannot be changed after posting.
 - **Q3 Who can be tagged.** Verified current employees (verified, current employment entry with no finished exit). Removing your own tag hides it for everyone; the company cannot re-add it to the same post.
-- **Q4 Off-topic flags.** Any signed-in, verified reader can flag a post that has a topic (diaries and blogs) as not about that topic, once, and can take the flag back. Authors cannot flag their own posts. At 3 flags for the current topic the post leaves that topic (Explore topic filter and post search by topic) but stays in the general feed and by link, with a label; the author is notified. Moderators see an Off-topic queue and either keep the post in its topic (later flags no longer move it) or confirm it. Changing the topic clears the flags' effect.
+- **Q4 Off-topic flags.** Any signed-in, verified reader can flag a post that has a topic (diaries and blogs) as not about that topic, once, and can take the flag back. Authors cannot flag their own posts. At 20 flags (was 3; changed by Ritwick 17 Dec) for the current topic the post leaves that topic (Explore topic filter and post search by topic) but stays in the general feed and by link, with a label; the author is notified. Moderators see an Off-topic queue and either keep the post in its topic (later flags no longer move it) or confirm it. Changing the topic clears the flags' effect.
 - **Q5 Certifications auto-post.** Every new certification is posted to the feed as an Achievement straight away, with an optional note. Education keeps the optional Share to feed. The author can delete the post. Unverified emails cannot post, so the certification is saved without a post.
 - **Q6 Certification list.** A starter list of 30 common IT and Marketing certifications, editable by admins (Lists > Certifications). People pick from it, or type another; typed names that exactly match a list entry are linked automatically.
 - **Q7 Must-have certifications.** A job can name up to 2 from the list. Applicants need a matching, unexpired certification on their profile; otherwise Apply is blocked with a message naming what is missing. Changing them on an open job applies to new applications only. Certifications are self-declared, so this is a filter, not a proof.
@@ -102,7 +102,7 @@ Ritwick asked for automated filters for bad language and spam in posts, and a li
 - **R1 Text filters (MOD-02).** Every diary, comment, achievement note, team-photo caption and company blog (title and body) is checked when written or edited. Two checks: bad language (English swear words and slurs, common Hindi/Hinglish abuse in Latin letters; catches capitals, leetspeak, stretched, spaced and masked spellings, while words like class, Scunthorpe or assessment pass) and spam (phone numbers anywhere; email addresses outside company blogs; all capitals; walls of one character or word; money-making, fake-job, lottery and "follow me / DM me" lures, which add up so a single phrase such as "registration fee" in a scam warning still goes through). *Guess:* a hit **blocks** the post with a message saying what to change, rather than holding it for review; each block is written to the audit log (rule, kind, first 200 characters). Word lists live in `apps/api/src/lib/textfilter.ts`. *Not covered:* caste slurs (many are also surnames, so they are left to reports), Indian languages in their own scripts, profile and job text, images.
 - **R2 Duplicate diaries.** The same text (ignoring case and punctuation) as one of your own diaries from the last 7 days is blocked, deleted ones included.
 - **R3 Copy-paste comments (MOD-04).** A comment of 25+ characters that you already left on the same post, or on 3 other posts in the last 24 hours, is blocked. Short ones like "Congratulations!" can repeat.
-- **R4 Two diaries a day.** People can publish 2 diaries a day (India calendar day), down from 3. Deleted diaries still count; achievement posts (certifications, education) do not. *Guess:* the company limit (blogs and team photos) stays at 3 a day, since the ask was about user posts.
+- **R4 Two diaries a day.** People can publish 2 diaries a day (India calendar day), down from 3. Deleted diaries still count; achievement posts (certifications, education) do not. The company limit (blogs and team photos) is also 2 a day since 17 Dec (A5).
 
 ## Industry-only posting topics (17 Dec 2026)
 
@@ -121,11 +121,20 @@ Ritwick asked for more regions, more industries (HR and recruiting among them, w
 - **U3 My role is not listed.** The last choice in the profile's role list opens a text box (2–80 characters). The typed role shows on the profile, in people search and suggestions, and counts as a role for applying. Choosing a listed role clears it. *Guess:* only for people's profiles; jobs still pick a role from the list.
 - **U4 YouTube.** Companies can put YouTube links in blogs (an "Add video" box in the editor; the link plays inside the blog and the first video shows on the feed card), in team-photo captions, and in comments made as the company. People cannot: personal comments, achievement notes and diaries refuse YouTube links ("Only companies can share YouTube videos"). Videos play from youtube-nocookie.com.
 
+## BRD answers (17 Dec 2026)
+
+Ritwick answered the open items A1-A9: A1, A2, A4 and A8 confirmed as built; A3, A5, A6 and A7 changed (see the table above); A9 still open.
+
+- **V1 Tagging the client.** When an agency marks a job On behalf of a client, it can pick the client from companies on the platform (agencies are not offered). The job shows "On behalf of <client>" linked to the client's page, and the client's Admins and Owners get an in-app notification (`agency_job_tagged`) when the job is published, or when an open job is newly tagged. *Guess:* the client does not approve or remove the tag; it can report the job if the tag is wrong. A client not on the platform can still be named in free text. Switching the job to Direct clears the client.
+- **Build guesses reviewed.** Ritwick confirmed D1, D2, D8, D9, D10, D13, P2, P3, P5, Q5, Q7, Q9, R1 (instant blocking, and caste slurs left to user reports) and R2 as built. Q4 changed: a post leaves its topic after 20 off-topic flags, not 3 (`LIMITS.offTopicFlagThreshold`).
+- **V2 Agency review removed.** The admin console's Agency review tab and its endpoints are gone. Agencies are still labelled "Staffing agency" on their page and must label every job (COM-07).
+
+
 ## Tagging in your own posts, and Students (17 Dec 2026)
 
 Ritwick: "users can tag their company and their verified colleagues and their followers" and "fresher cannot add experience and student cannot add experience in the profession". Guesses are marked.
 
-- **V1 Who you can tag.** In a diary you can tag your company (one where your current job is **verified**), your verified colleagues (people with a verified current job at that company) and anyone who follows you. Not yourself, and nobody who blocked you or whom you blocked. *Guess:* up to 10 people and one company per diary; tags are chosen when posting (editing a diary does not change them); colleagues means **current** colleagues, not past ones; a pending job is not enough to tag the company. A "Tag" button in the composer opens the picker (`GET /me/taggable`).
-- **V2 Consent.** Tagged people are notified ("post_tagged") and can remove their tag. The company's Owners and Admins are notified and can remove the company tag. The post shows "With … at …".
-- **V3 Students.** Career stage now has three choices: Working professional, Fresher, Student (sign-up and profile). Students get a Student badge and, like Freshers, can apply for jobs without work experience.
-- **V4 No experience for Freshers and Students.** They cannot add work experience entries, and cannot create a company profile (creating one adds your job there). *Guess:* switching to Fresher or Student is refused while you still have work experience entries; remove them first. Internships are not handled separately: a student who wants to list one stays a Working professional.
+- **W1 Who you can tag.** In a diary you can tag your company (one where your current job is **verified**), your verified colleagues (people with a verified current job at that company) and anyone who follows you. Not yourself, and nobody who blocked you or whom you blocked. *Guess:* up to 10 people and one company per diary; tags are chosen when posting (editing a diary does not change them); colleagues means **current** colleagues, not past ones; a pending job is not enough to tag the company. A "Tag" button in the composer opens the picker (`GET /me/taggable`).
+- **W2 Consent.** Tagged people are notified ("post_tagged") and can remove their tag. The company's Owners and Admins are notified and can remove the company tag. The post shows "With … at …".
+- **W3 Students.** Career stage now has three choices: Working professional, Fresher, Student (sign-up and profile). Students get a Student badge and, like Freshers, can apply for jobs without work experience.
+- **W4 No experience for Freshers and Students.** They cannot add work experience entries, and cannot create a company profile (creating one adds your job there). *Guess:* switching to Fresher or Student is refused while you still have work experience entries; remove them first. Internships are not handled separately: a student who wants to list one stays a Working professional.

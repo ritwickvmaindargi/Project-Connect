@@ -76,7 +76,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
       throw unprocessable(`This job needs ${missing.map((c) => c.name).join(" and ")} on your profile`,
         missing.map((c) => ({ field: "certifications", message: `Add ${c.name} (${c.issuer}) to your profile` })));
     }
-    // A7: the hiring company sees a snapshot taken now, including contact details so it can reach the applicant (D8).
+    // A7 (17 Dec): recruiters see the applicant's latest profile (see GET /applications/:id). The snapshot is kept
+    // only as a record of what was sent; it carries contact details for the hiring company (D8).
     const snapshot = await buildProfile(db, u.id, { viewerId: null, includeContact: true });
     try {
       const id = await db.begin(async (tx) => {
@@ -134,8 +135,16 @@ export default async function applicationRoutes(app: FastifyInstance) {
     await requireCompanyRole(db, u, job.company_id, "recruiter");
     const q = parse(z.object({ status: z.string().max(40).optional(), q: z.string().trim().max(100).optional() }), req.query);
     const statuses = q.status === "all" ? null : q.status ? q.status.split(",") : ACTIVE;
+    // A7: list lines show the applicant's current role and job, not the ones they had when applying.
     const rows = await db`
-      SELECT a.*, p.name, p.headline FROM applications a JOIN employee_profiles p ON p.user_id = a.user_id
+      SELECT a.*, p.name, p.headline, p.career_stage,
+        CASE WHEN p.primary_role_id IS NOT NULL THEN json_build_object('id', r.id, 'name', r.name)
+             WHEN p.custom_role IS NOT NULL THEN json_build_object('id', null, 'name', p.custom_role, 'custom', true) END AS primary_role,
+        (SELECT json_build_object('title', e.title, 'company', json_build_object('id', c.id, 'name', c.name))
+           FROM employment_entries e JOIN companies c ON c.id = e.company_id
+           WHERE e.user_id = a.user_id AND e.is_current AND e.status <> 'rejected' AND e.exit_status NOT IN ('verified','not_verified')
+           ORDER BY e.start_date DESC LIMIT 1) AS current_job
+      FROM applications a JOIN employee_profiles p ON p.user_id = a.user_id LEFT JOIN roles r ON r.id = p.primary_role_id
       WHERE a.job_id = ${jobId} ${statuses ? db`AND a.status = ANY(${statuses})` : db``}
       ${q.q ? db`AND (p.name ILIKE ${"%" + q.q + "%"} OR p.headline ILIKE ${"%" + q.q + "%"})` : db``}
       ORDER BY a.submitted_at DESC`;
@@ -145,7 +154,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
       counts,
       items: rows.map((a) => ({
         ...appView(a), name: a.name, headline: a.headline,
-        snapshot: { primaryRole: a.profile_snapshot?.primaryRole ?? null, currentJob: a.profile_snapshot?.currentJob ?? null, isFresher: a.profile_snapshot?.isFresher },
+        profile: { primaryRole: a.primary_role ?? null, currentJob: a.career_stage === "fresher" ? null : a.current_job ?? null, isFresher: a.career_stage === "fresher" },
       })),
     };
   });
@@ -164,7 +173,11 @@ export default async function applicationRoutes(app: FastifyInstance) {
       }
     }
     const history = await db`SELECT application_id, status, changed_at FROM application_status_history WHERE application_id = ${id} ORDER BY changed_at`;
-    return { ...appView(a, history), job: { id: job.id, title: job.title, companyId: job.company_id, companyName: job.company_name, status: job.status }, profileSnapshot: a.profile_snapshot };
+    // A7 (17 Dec): the latest profile, not the one at apply time. Contact details are shared with the hiring
+    // company because the person applied (D8), unless the account has since been deleted (D13).
+    const latest = await buildProfile(db, a.user_id, { viewerId: u.id, includeContact: true });
+    const profile = latest && latest.deleted ? { ...latest, contact: null } : latest;
+    return { ...appView(a, history), job: { id: job.id, title: job.title, companyId: job.company_id, companyName: job.company_name, status: job.status }, profile };
   });
 
   app.post("/applications/:id/status", { schema: doc({ tags, summary: "Change status (Recruiter+). Shortlisted/Interview restart the 30-day timer", body: ApplicationStatusChangeSchema }) }, async (req) => {

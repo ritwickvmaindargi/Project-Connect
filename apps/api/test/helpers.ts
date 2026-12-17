@@ -38,7 +38,7 @@ export async function signup(app: FastifyInstance, sql: Sql, opts: { name?: stri
   const email = opts.email ?? `user${++n}_${Date.now()}@example.com`;
   const r = await app.inject({
     method: "POST", url: "/auth/signup",
-    payload: { email, password: "correct horse battery", name: opts.name ?? `User ${n}`, careerStage: opts.fresher ? "fresher" : "working", confirmAge18: true, acceptTerms: true },
+    payload: { email, password: "correct horse battery", name: opts.name ?? `User ${n}`, careerStage: opts.fresher ? "fresher" : "working", confirmAge16: true, acceptTerms: true },
   });
   if (r.statusCode !== 201) throw new Error(`signup failed: ${r.body}`);
   const { userId, token } = JSON.parse(r.body);
