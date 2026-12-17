@@ -46,22 +46,43 @@ describe("company profiles and verification (COM)", () => {
     expect(p.status).toBe(403);
   });
 
-  it("sends agencies to manual review after domain verification (A3)", async () => {
+  it("verifies agencies by work email alone, with no manual review (A3, 17 Dec)", async () => {
     const { owner, companyId } = await verifiedCompany(ctx.app, ctx.sql, "staffco.test", "agency");
-    expect((await owner.req("GET", `/companies/${companyId}`)).body.verificationStatus).toBe("under_review");
+    const c = (await owner.req("GET", `/companies/${companyId}`)).body;
+    expect(c.verificationStatus).toBe("verified");
+    expect(c.verified).toBe(true);
     const admin = await signup(ctx.app, ctx.sql);
     await ctx.sql`UPDATE users SET platform_role = 'admin' WHERE id = ${admin.id}`;
-    const q = await admin.req("GET", "/admin/agencies");
-    expect(q.body.map((a: any) => a.id)).toContain(companyId);
-    expect((await owner.req("GET", "/admin/agencies")).status).toBe(403);
-    await admin.req("POST", `/admin/companies/${companyId}/review`, { approve: true });
-    expect((await owner.req("GET", `/companies/${companyId}`)).body.verified).toBe(true);
+    expect((await admin.req("GET", "/admin/agencies")).status).toBe(404);
+  });
+
+  it("lets an agency tag the client company of a job; the client's admins are told when it goes live (A3)", async () => {
+    const { role, loc } = await ids(ctx.sql);
+    const { owner, companyId } = await verifiedCompany(ctx.app, ctx.sql, "agency3.test", "agency");
+    const client = await verifiedCompany(ctx.app, ctx.sql, "clientco.test");
+    const clientName = (await client.owner.req("GET", `/companies/${client.companyId}`)).body.name;
+    // Direct companies and Direct agency jobs cannot tag a client; an agency cannot tag itself.
+    expect((await client.owner.req("POST", `/companies/${client.companyId}/jobs`, validJob(role, loc, { clientCompanyId: companyId }))).status).toBe(400);
+    expect((await owner.req("POST", `/companies/${companyId}/jobs`, validJob(role, loc, { hiringType: "direct", clientCompanyId: client.companyId }))).status).toBe(400);
+    expect((await owner.req("POST", `/companies/${companyId}/jobs`, validJob(role, loc, { hiringType: "on_behalf_of_client", clientCompanyId: companyId }))).status).toBe(400);
+    const j = await owner.req("POST", `/companies/${companyId}/jobs`, validJob(role, loc, { hiringType: "on_behalf_of_client", clientCompanyId: client.companyId }));
+    expect(j.status).toBe(201);
+    expect((await owner.req("POST", `/jobs/${j.body.id}/publish`)).status).toBe(200);
+    const job = (await owner.req("GET", `/jobs/${j.body.id}`)).body;
+    expect(job.clientCompany).toMatchObject({ id: client.companyId, name: clientName });
+    expect(job.clientName).toBe(clientName);
+    const notes = (await client.owner.req("GET", "/notifications")).body;
+    expect(notes.map((n: any) => n.type)).toContain("agency_job_tagged");
+    // Switching the job to Direct removes the tag.
+    await owner.req("PATCH", `/jobs/${j.body.id}`, { hiringType: "direct" });
+    const after = (await owner.req("GET", `/jobs/${j.body.id}`)).body;
+    expect(after.clientCompany).toBeNull();
+    expect(after.clientName).toBeNull();
   });
 
   it("requires agencies to label jobs Direct or On behalf of a client (COM-07)", async () => {
     const { role, loc } = await ids(ctx.sql);
     const { owner, companyId } = await verifiedCompany(ctx.app, ctx.sql, "agency2.test", "agency");
-    await ctx.sql`UPDATE companies SET verification_status = 'verified' WHERE id = ${companyId}`;
     const j = await owner.req("POST", `/companies/${companyId}/jobs`, validJob(role, loc));
     const p = await owner.req("POST", `/jobs/${j.body.id}/publish`);
     expect(p.status).toBe(422);

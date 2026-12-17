@@ -70,7 +70,7 @@ export async function loadEntries(db: Db, userId: string, includeRejected: boole
 
 /**
  * Builds a profile view. `self` adds private fields (contact, rejected entries, reasons).
- * The application snapshot (APP-01, A7) uses this with includeContact so the hiring company can reach the applicant.
+ * Applications (APP-01, A7) use this with includeContact so the hiring company can reach the applicant (D8).
  */
 export async function buildProfile(db: Db, userId: string, opts: { viewerId: string | null; self?: boolean; includeContact?: boolean }) {
   const [p] = await db`

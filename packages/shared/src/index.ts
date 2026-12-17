@@ -82,6 +82,7 @@ export const NOTIFICATION_TYPES = [
   "post_liked",
   "photo_tagged",
   "post_off_topic",
+  "agency_job_tagged",
   "post_reshared",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -108,7 +109,7 @@ export const LIMITS = {
   blogTitleMax: 200,
   commentMax: 1000, // CMT-01
   dailyDiaries: 2, // POST-01, A5; lowered from 3 at the product owner's request (R4). Reshares count toward it too (17 Dec).
-  dailyCompanyPosts: 3, // POST-05, A5
+  dailyCompanyPosts: 2, // POST-05, A5; lowered from 3 to match people (Ritwick, 17 Dec)
   editWindowMinutes: 15, // POST-06, CMT-02
   postDayTimeZone: "Asia/Kolkata", // P3: "per day" means a calendar day in India time
   imageMaxBytes: 10 * 1024 * 1024, // POST-03: up to 10 MB each
@@ -116,7 +117,7 @@ export const LIMITS = {
   teamPhotoCaptionMax: 500, // POST-03
   teamPhotoTagsMax: 20, // POST-03
   requiredCertsMax: 2, // Phase 3: must-have certifications per job
-  offTopicFlagThreshold: 3, // Q4: readers' off-topic flags before a post leaves its topic
+  offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -137,14 +138,14 @@ export const SignupSchema = z.object({
   password,
   name: z.string().trim().min(1).max(100),
   careerStage: z.enum(CAREER_STAGES),
-  confirmAge18: z.literal(true, { error: "You must be 18 or over" }),
+  confirmAge16: z.literal(true, { error: "You must be 16 or over" }),
   acceptTerms: z.literal(true, { error: "You must accept the terms and privacy policy" }),
 });
 export const LoginSchema = z.object({ email, password: z.string().min(1).max(200) });
 export const GoogleLoginSchema = z.object({
   idToken: z.string().min(10),
   careerStage: z.enum(CAREER_STAGES).optional(),
-  confirmAge18: z.boolean().optional(),
+  confirmAge16: z.boolean().optional(),
   acceptTerms: z.boolean().optional(),
 });
 export const TokenSchema = z.object({ token: z.string().min(10).max(200) });
@@ -285,6 +286,8 @@ const jobBase = z.object({
   relocationSupport: z.boolean().nullable(),
   hiringType: z.enum(HIRING_TYPES).nullable().optional(),
   clientName: z.string().trim().max(160).nullable().optional(),
+  // A3: an agency job on behalf of a client can tag the client's company page.
+  clientCompanyId: id.nullable().optional(),
   requiredCertIds: z.array(z.number().int().positive()).max(LIMITS.requiredCertsMax, `Choose at most ${LIMITS.requiredCertsMax} must-have certifications`).default([]),
 });
 /** Drafts may be incomplete; publishing runs `publishProblems` (JOB-02). */
@@ -376,7 +379,6 @@ export const ReportResolveSchema = z.object({
   suspendTarget: z.boolean().default(false),
 });
 export const SuspendSchema = z.object({ suspended: z.boolean(), reason: z.string().trim().min(3).max(500) });
-export const AgencyReviewSchema = z.object({ approve: z.boolean(), note: z.string().trim().max(1000).nullable().optional() });
 export const TaxonomyKinds = ["roles", "skills", "topics", "locations", "certifications"] as const;
 export const TaxonomyItemSchema = z.object({
   name: z.string().trim().min(1).max(120),

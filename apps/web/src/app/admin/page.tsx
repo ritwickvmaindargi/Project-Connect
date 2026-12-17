@@ -68,28 +68,6 @@ function OffTopic() {
   );
 }
 
-function Agencies() {
-  const { data, reload } = useApi<any[]>("/admin/agencies");
-  const { busy, error, run } = useAction();
-  return (
-    <Card title="Agencies waiting for review">
-      <ErrorText error={error} />
-      <ul className="divide-y divide-line">
-        {(data ?? []).map((a) => (
-          <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-            <span><Link href={`/companies/${a.id}`} className="font-medium underline">{a.name}</Link> · {a.domain} · {a.sizeBand} · owner {a.ownerName}</span>
-            <span className="flex gap-1">
-              <Button size="sm" busy={busy} onClick={() => run(async () => { await api(`/admin/companies/${a.id}/review`, { body: { approve: true } }); reload(); })}>Approve</Button>
-              <Button size="sm" variant="danger" busy={busy} onClick={() => { const note = prompt("Reason shown to the agency"); if (note) run(async () => { await api(`/admin/companies/${a.id}/review`, { body: { approve: false, note } }); reload(); }); }}>Reject</Button>
-            </span>
-          </li>
-        ))}
-        {data && !data.length && <Empty>None waiting.</Empty>}
-      </ul>
-    </Card>
-  );
-}
-
 function Accounts({ kind }: { kind: "users" | "companies" }) {
   const [q, setQ] = useState("");
   const { data, reload } = useApi<any[]>(`/admin/${kind}?${qs({ q })}`);
@@ -173,7 +151,7 @@ export default function Admin() {
   if (loading) return <Loading />;
   if (!me || me.account.platformRole === "user") return <Alert tone="bad">Platform staff only.</Alert>;
   const isAdmin = me.account.platformRole === "admin";
-  const tabs = [{ id: "reports", label: "Reports" }, { id: "offtopic", label: "Off-topic" }, { id: "agencies", label: "Agency review" }, { id: "users", label: "Users" }, { id: "companies", label: "Companies" },
+  const tabs = [{ id: "reports", label: "Reports" }, { id: "offtopic", label: "Off-topic" }, { id: "users", label: "Users" }, { id: "companies", label: "Companies" },
     ...(isAdmin ? [{ id: "lists", label: "Lists" }, { id: "audit", label: "Audit log" }] : [])];
   return (
     <div>
@@ -181,7 +159,6 @@ export default function Admin() {
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === "reports" && <Reports />}
       {tab === "offtopic" && <OffTopic />}
-      {tab === "agencies" && <Agencies />}
       {tab === "users" && <Accounts kind="users" />}
       {tab === "companies" && <Accounts kind="companies" />}
       {tab === "lists" && isAdmin && <Taxonomy />}

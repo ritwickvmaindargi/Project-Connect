@@ -6,7 +6,7 @@ import { audit } from "../lib/audit.js";
 import { requireUser } from "../lib/auth.js";
 import { memberRole, requireCompanyRole, requireVerifiedCompany } from "../lib/company.js";
 import { badRequest, notFound, unprocessable } from "../lib/errors.js";
-import { notify } from "../lib/notify.js";
+import { companyStaff, notify } from "../lib/notify.js";
 import { doc, params, parse } from "../lib/validate.js";
 
 const tags = ["jobs"];
@@ -17,14 +17,15 @@ const COLS: Record<string, string> = {
   title: "title", roleId: "role_id", description: "description", workMode: "work_mode", employmentType: "employment_type",
   expMin: "exp_min", expMax: "exp_max", openings: "openings", salaryMin: "salary_min", salaryMax: "salary_max", currency: "currency",
   payPeriod: "pay_period", visaSponsorship: "visa_sponsorship", hiringForeigners: "hiring_foreigners", relocationSupport: "relocation_support",
-  hiringType: "hiring_type", clientName: "client_name",
+  hiringType: "hiring_type", clientName: "client_name", clientCompanyId: "client_company_id",
 };
 
 export async function loadJob(db: Db, id: string): Promise<any> {
   const [j] = await db<any[]>`
     SELECT j.*, c.name AS company_name, c.type AS company_type, c.verification_status AS company_verification, c.logo_url, c.status AS company_status,
-           r.name AS role_name
-    FROM jobs j JOIN companies c ON c.id = j.company_id JOIN roles r ON r.id = j.role_id WHERE j.id = ${id}`;
+           r.name AS role_name, cc.name AS client_company_name, cc.logo_url AS client_logo_url, cc.verification_status AS client_verification
+    FROM jobs j JOIN companies c ON c.id = j.company_id JOIN roles r ON r.id = j.role_id
+    LEFT JOIN companies cc ON cc.id = j.client_company_id WHERE j.id = ${id}`;
   return j ?? null;
 }
 
@@ -47,7 +48,11 @@ export function jobView(j: any, extra: Record<string, unknown> = {}) {
     hiringForeigners: j.hiring_foreigners,
     relocationSupport: j.relocation_support,
     hiringType: j.hiring_type, // COM-07: shown to applicants for agency jobs
-    clientName: j.client_name,
+    clientName: j.client_company_name ?? j.client_name,
+    // A3: the client company an agency tagged, linked from the job.
+    clientCompany: j.client_company_id
+      ? { id: j.client_company_id, name: j.client_company_name ?? j.client_name, logoUrl: j.client_logo_url ?? null, verified: j.client_verification ? j.client_verification === "verified" : undefined }
+      : null,
     status: j.status,
     publishedAt: j.published_at,
     expiresAt: j.expires_at,
@@ -129,6 +134,27 @@ export async function closeApplications(db: Db, jobId: string, status: "position
   return apps.length;
 }
 
+/**
+ * A3: an agency may tag the client company of a job it posts on behalf of a client. The client must be another
+ * active company on the platform; its name is stored as the job's client name.
+ */
+async function checkClientCompany(db: Db, agency: { id: string; type: string }, hiringType: string | null | undefined, clientCompanyId: string | null | undefined) {
+  if (!clientCompanyId) return null;
+  if (agency.type !== "agency" || hiringType !== "on_behalf_of_client") throw badRequest("Only agency jobs on behalf of a client can tag a client company");
+  if (clientCompanyId === agency.id) throw badRequest("An agency cannot tag itself as the client");
+  const [c] = await db<{ id: string; name: string }[]>`SELECT id, name FROM companies WHERE id = ${clientCompanyId} AND status = 'active'`;
+  if (!c) throw badRequest("Unknown client company");
+  return c;
+}
+
+/** A3: tells the tagged client company's Admins and Owners that an agency is advertising a job for them. */
+async function notifyClient(db: Db, j: { id: string; title: string; company_name: string; client_company_id: string | null }) {
+  if (!j.client_company_id) return;
+  await notify(db, await companyStaff(db, j.client_company_id, "admin"), "agency_job_tagged", {
+    text: `${j.company_name} posted "${j.title}" on behalf of your company.`, link: `/jobs/${j.id}`, jobId: j.id, companyId: j.client_company_id,
+  });
+}
+
 export default async function jobRoutes(app: FastifyInstance) {
   const db = app.db;
 
@@ -148,15 +174,16 @@ export default async function jobRoutes(app: FastifyInstance) {
     const [role] = await db`SELECT 1 FROM roles WHERE id = ${b.roleId} AND active`;
     if (!role) throw badRequest("Unknown role");
     const [pol] = await db`SELECT * FROM company_policies WHERE company_id = ${companyId}`;
+    const client = await checkClientCompany(db, company, b.hiringType, b.clientCompanyId);
     const id = await db.begin(async (tx) => {
       const [j] = await tx<{ id: string }[]>`
         INSERT INTO jobs (company_id, created_by, title, role_id, description, work_mode, employment_type, exp_min, exp_max, openings,
-          salary_min, salary_max, currency, pay_period, visa_sponsorship, hiring_foreigners, relocation_support, hiring_type, client_name)
+          salary_min, salary_max, currency, pay_period, visa_sponsorship, hiring_foreigners, relocation_support, hiring_type, client_name, client_company_id)
         VALUES (${companyId}, ${u.id}, ${b.title}, ${b.roleId}, ${b.description}, ${b.workMode}, ${b.employmentType}, ${b.expMin}, ${b.expMax}, ${b.openings},
           ${b.salaryMin}, ${b.salaryMax}, ${b.currency}, ${b.payPeriod},
           ${b.visaSponsorship ?? pol?.default_visa_sponsorship ?? null}, ${b.hiringForeigners ?? pol?.default_hiring_foreigners ?? null},
           ${b.relocationSupport ?? pol?.relocation_support ?? null},
-          ${company.type === "agency" ? b.hiringType ?? null : "direct"}, ${b.hiringType === "on_behalf_of_client" ? b.clientName ?? null : null})
+          ${company.type === "agency" ? b.hiringType ?? null : "direct"}, ${b.hiringType === "on_behalf_of_client" ? client?.name ?? b.clientName ?? null : null}, ${client?.id ?? null})
         RETURNING id`;
       await setLists(tx, j.id, b.locationIds, b.skillIds, b.requiredCertIds);
       await audit(tx, u.id, "job.create", "job", j.id, null, b);
@@ -173,6 +200,15 @@ export default async function jobRoutes(app: FastifyInstance) {
     const fields: Record<string, unknown> = {};
     for (const [k, col] of Object.entries(COLS)) if ((b as any)[k] !== undefined) fields[col] = (b as any)[k];
     if (company.type !== "agency") delete fields.hiring_type;
+    const mergedType = (fields.hiring_type ?? j.hiring_type) as string | null;
+    if (mergedType !== "on_behalf_of_client") {
+      // Direct hires have no client.
+      if (j.client_company_id || fields.client_company_id) fields.client_company_id = null;
+      if (j.client_name || fields.client_name) fields.client_name = null;
+    } else if (fields.client_company_id) {
+      const client = await checkClientCompany(db, company, mergedType, fields.client_company_id as string);
+      fields.client_name = client!.name;
+    }
     const merged = { ...j, ...fields };
     if (merged.exp_max < merged.exp_min) throw badRequest("Maximum experience is below minimum");
     if (j.status === "open") {
@@ -187,6 +223,9 @@ export default async function jobRoutes(app: FastifyInstance) {
       await setLists(tx, j.id, b.locationIds, b.skillIds, b.requiredCertIds);
       const before = Object.fromEntries(Object.keys(fields).map((f) => [f, j[f]]));
       await audit(tx, u.id, termsChanged ? "job.update_terms" : "job.update", "job", j.id, before, fields);
+      if (j.status === "open" && fields.client_company_id && fields.client_company_id !== j.client_company_id) {
+        await notifyClient(tx, { ...j, client_company_id: fields.client_company_id as string });
+      }
     });
     return { ok: true, termsUpdated: termsChanged };
   });
@@ -197,8 +236,11 @@ export default async function jobRoutes(app: FastifyInstance) {
     if (j.status !== "draft") throw badRequest("Only drafts can be published");
     const p = problemsFor(j);
     if (p.length) throw unprocessable("This job cannot be published yet", p);
-    await db`UPDATE jobs SET status = 'open', published_at = now(), expires_at = now() + ${LIMITS.jobAutoCloseDays + " days"}::interval, updated_at = now() WHERE id = ${j.id}`;
-    await audit(db, u.id, "job.publish", "job", j.id, { status: "draft" }, { status: "open" });
+    await db.begin(async (tx) => {
+      await tx`UPDATE jobs SET status = 'open', published_at = now(), expires_at = now() + ${LIMITS.jobAutoCloseDays + " days"}::interval, updated_at = now() WHERE id = ${j.id}`;
+      await audit(tx, u.id, "job.publish", "job", j.id, { status: "draft" }, { status: "open" });
+      await notifyClient(tx, j);
+    });
     return { ok: true };
   });
 

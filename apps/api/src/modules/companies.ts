@@ -185,8 +185,8 @@ export default async function companyRoutes(app: FastifyInstance) {
       const role = await memberRole(tx, id, u.id);
       let companyStatus = c.verification_status;
       if (role === "owner" && !c.domain_verified_at) {
-        // COM-02: domain proven. Agencies then wait for a Platform Admin review (A3).
-        companyStatus = c.type === "agency" ? "under_review" : "verified";
+        // COM-02: domain proven. Agencies are verified the same way, with no manual review (A3, 17 Dec).
+        companyStatus = "verified";
         await tx`UPDATE companies SET domain_verified_at = now(), verification_status = ${companyStatus},
                  verified_at = ${companyStatus === "verified" ? new Date() : null} WHERE id = ${id}`;
         await audit(tx, u.id, "company.domain_verified", "company", id, { verificationStatus: c.verification_status }, { verificationStatus: companyStatus });

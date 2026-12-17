@@ -116,18 +116,18 @@ describe("Company blogs (POST-04, POST-05)", () => {
     expect((await u.req("POST", `/companies/${c.body.id}/blogs`, { ...blog, publish: true })).status).toBe(403);
   });
 
-  it("a company can publish 3 feed posts a day; job postings do not count", async () => {
+  it("a company can publish 2 feed posts a day (A5); job postings do not count", async () => {
     const { owner, companyId } = await verifiedCompany(ctx.app, ctx.sql, "limitco.test");
     const { role, loc } = await ids(ctx.sql);
     const job = await owner.req("POST", `/companies/${companyId}/jobs`, validJob(role, loc));
     await owner.req("POST", `/jobs/${job.body.id}/publish`);
-    for (let i = 0; i < 3; i++) expect((await owner.req("POST", `/companies/${companyId}/blogs`, { title: `Post ${i}`, body: "x", topicId: topic, publish: true })).status).toBe(201);
-    const draft = await owner.req("POST", `/companies/${companyId}/blogs`, { title: "Fourth", body: "x", topicId: topic });
+    for (let i = 0; i < 2; i++) expect((await owner.req("POST", `/companies/${companyId}/blogs`, { title: `Post ${i}`, body: "x", topicId: topic, publish: true })).status).toBe(201);
+    const draft = await owner.req("POST", `/companies/${companyId}/blogs`, { title: "Third", body: "x", topicId: topic });
     expect(draft.status).toBe(201);
     expect((await owner.req("POST", `/posts/${draft.body.id}/publish`)).status).toBe(429);
-    expect((await owner.req("POST", `/companies/${companyId}/blogs`, { title: "Fifth", body: "x", topicId: topic, publish: true })).status).toBe(429);
+    expect((await owner.req("POST", `/companies/${companyId}/blogs`, { title: "Fourth", body: "x", topicId: topic, publish: true })).status).toBe(429);
     const q = (await owner.req("GET", "/me/post-quota")).body.companies.find((c: any) => c.companyId === companyId);
-    expect(q).toMatchObject({ used: 3, limit: 3 });
+    expect(q).toMatchObject({ used: 2, limit: 2 });
   });
 });
 

@@ -146,7 +146,7 @@ export default async function postRoutes(app: FastifyInstance) {
     return (await shapePosts(db, [id], u.id, { full: true }))[0];
   });
 
-  app.post("/posts/:id/publish", { schema: doc({ tags, summary: "Publish a blog draft (counts toward the company's 3 posts a day)" }) }, async (req) => {
+  app.post("/posts/:id/publish", { schema: doc({ tags, summary: "Publish a blog draft (counts toward the company's 2 posts a day)" }) }, async (req) => {
     const u = requireVerified(req);
     const p = await loadPost(db, params(req.params));
     if (p.type !== "blog" || p.status !== "draft") throw badRequest("Only blog drafts can be published");

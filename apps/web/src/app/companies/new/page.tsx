@@ -25,7 +25,7 @@ export default function NewCompany() {
       <Card>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput label="Company name" value={f.name} onChange={set("name")} error={fe.name} />
-          <Select label="Type" value={f.type} onChange={set("type")} options={[{ value: "company", label: "Company" }, { value: "agency", label: "Staffing agency (manual review)" }]} />
+          <Select label="Type" value={f.type} onChange={set("type")} options={[{ value: "company", label: "Company" }, { value: "agency", label: "Staffing agency" }]} />
           <Select label="Industry" value={f.industry} onChange={set("industry")} options={industryOptions} />
           <Select label="Size" value={f.sizeBand} onChange={set("sizeBand")} options={SIZE_BANDS.map((s) => ({ value: s, label: `${s} employees` }))} />
           <TextInput label="Website" value={f.website} onChange={set("website")} error={fe.website} />
