@@ -3773,6 +3773,58 @@
         }
       }
     },
+    "/notifications/celebration": {
+      "get": {
+        "summary": "Next celebration pop-up to show (course passed, certification, shortlisted, interview, hired, role verified), or null",
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/notifications/{id}/celebrated": {
+      "post": {
+        "summary": "Record that the celebration pop-up was shown, so it is not shown again",
+        "tags": [
+          "notifications"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/notifications/{id}/read": {
       "post": {
         "summary": "Mark one as read",
@@ -3894,7 +3946,8 @@
                             "post_off_topic",
                             "agency_job_tagged",
                             "post_reshared",
-                            "course_result"
+                            "course_result",
+                            "certification_added"
                           ]
                         },
                         "inApp": {
