@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ProfileView } from "@/components/ProfileView";
-import { EMPLOYMENT_TYPES, LIMITS } from "@connect/shared";
+import { CAREER_STAGES, CAREER_STAGE_LABELS, EMPLOYMENT_TYPES, LIMITS } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
@@ -50,7 +50,8 @@ function Basics() {
       <div className="grid gap-4 sm:grid-cols-2">
         <TextInput label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={fe.name} />
         <TextInput label="Headline" value={f.headline} onChange={(e) => setF({ ...f, headline: e.target.value })} error={fe.headline} placeholder="e.g. Backend engineer, Java and Go" />
-        <Select label="Career stage" value={f.careerStage} onChange={(e) => setF({ ...f, careerStage: e.target.value })} options={[{ value: "working", label: "Working professional" }, { value: "fresher", label: "Fresher" }]} />
+        <Select label="Career stage" value={f.careerStage} onChange={(e) => setF({ ...f, careerStage: e.target.value })} options={CAREER_STAGES.map((v) => ({ value: v, label: CAREER_STAGE_LABELS[v] }))}
+          hint={f.careerStage !== "working" ? "Freshers and Students cannot add work experience." : undefined} error={fe.careerStage} />
         <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value, primaryRoleId: "" })} placeholder="Choose…" options={industryOptions} />
         <Select label="Primary role" value={f.primaryRoleId} onChange={(e) => setF({ ...f, primaryRoleId: e.target.value })} placeholder="Choose…"
           options={[...roles.map((r) => ({ value: r.id, label: r.name })), { value: OTHER_ROLE, label: "My role is not listed" }]} error={fe.primaryRoleId} />
@@ -185,8 +186,17 @@ function Experience() {
   const { busy, error, run } = useAction();
   const fe = error?.fields ?? {};
   const entries = me!.profile.experience;
+  // 17 Dec: Freshers and Students cannot add work experience.
+  const stage = me!.profile.careerStage as keyof typeof CAREER_STAGE_LABELS;
+  if (stage !== "working" && entries.length === 0) {
+    return (
+      <Card title="Work experience">
+        <p className="text-sm text-muted">As a {CAREER_STAGE_LABELS[stage]} you do not add work experience, and you can apply for jobs without it. Once you start working, change your career stage to Working professional above to add your job.</p>
+      </Card>
+    );
+  }
   return (
-    <Card title="Work experience" actions={!adding && <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>Add</Button>}>
+    <Card title="Work experience" actions={!adding && stage === "working" && <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>Add</Button>}>
       <p className="mb-3 text-sm text-muted">Each entry goes to the company for approval. If they do not answer in 14 days it shows as Not verified by company.</p>
       {adding && (
         <div className="mb-4 space-y-3 rounded-md border border-line p-4">
@@ -209,7 +219,7 @@ function Experience() {
           </div>
         </div>
       )}
-      {entries.length === 0 && !adding && <p className="text-sm text-muted">No entries yet.{me!.profile.isFresher && " As a Fresher you can apply without one."}</p>}
+      {entries.length === 0 && !adding && <p className="text-sm text-muted">No entries yet.</p>}
       <ul className="divide-y divide-line">
         {entries.map((e: any) => (
           <li key={e.id} className="py-3">

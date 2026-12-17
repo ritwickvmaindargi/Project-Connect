@@ -62,10 +62,39 @@ function AuthorLine({ post }: { post: any }) {
       <Link href={href} className="font-medium hover:underline">{a.name}</Link>
       {a.type === "company" && <VerifiedBadge verified={a.verified} />}
       {a.type === "user" && a.isFresher && <Badge tone="info">Fresher</Badge>}
+      {a.type === "user" && a.isStudent && <Badge tone="info">Student</Badge>}
       {a.headline && <span className="truncate text-muted">· {a.headline}</span>}
       <span className="text-muted">· <Link href={`/posts/${post.id}`} className="hover:underline" title={post.publishedAt ? new Date(post.publishedAt).toLocaleString("en-IN") : ""}>{post.publishedAt ? timeAgo(post.publishedAt) : "Draft"}</Link></span>
       {post.editedAt && <span className="text-muted">· Edited</span>}
     </div>
+    </div>
+  );
+}
+
+/** Tags on a person's post (17 Dec): "With" people and "at" their company. Tagged people and company Owners/Admins can remove a tag. */
+function DiaryTags({ post, onChanged }: { post: any; onChanged?: () => void }) {
+  const { run, busy, error } = useAction();
+  const people: any[] = post.tagged ?? [];
+  const companies: any[] = post.taggedCompanies ?? [];
+  if (!people.length && !companies.length) return null;
+  const untag = (url: string) => run(async () => { await api(url, { method: "DELETE" }); onChanged?.(); });
+  return (
+    <div className="mt-2 text-sm text-muted">
+      <p className="flex flex-wrap items-center gap-1">
+        {people.length > 0 && <span>With</span>}
+        {people.map((t, i) => (
+          <span key={t.id}><Link href={`/people/${t.id}`} className="font-medium text-ink hover:underline">{t.name}</Link>{i < people.length - 1 ? "," : ""}</span>
+        ))}
+        {companies.map((c) => (
+          <span key={c.id} className="flex items-center gap-1">
+            <span>{people.length ? "at" : "At"}</span>
+            <Link href={`/companies/${c.id}`} className="inline-flex items-center gap-1 font-medium text-ink hover:underline"><Avatar src={c.logoUrl} name={c.name} size={18} square />{c.name}</Link>
+            {c.viewerCanRemove && <button className="ml-1 text-xs text-brand-700 underline" disabled={busy} onClick={() => untag(`/posts/${post.id}/company-tags/${c.id}`)}>Remove company tag</button>}
+          </span>
+        ))}
+        {post.viewerTagged && <button className="ml-2 text-xs text-brand-700 underline" disabled={busy} onClick={() => untag(`/posts/${post.id}/tags/me`)}>Remove my tag</button>}
+      </p>
+      <ErrorText error={error} />
     </div>
   );
 }
@@ -194,6 +223,7 @@ export function PostCard({ post, full, onChanged }: { post: any; full?: boolean;
         <>
           {post.body && <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed">{post.body}</p>}
           {post.achievement && <AchievementBlock a={post.achievement} />}
+          {post.type === "diary" && <DiaryTags post={post} onChanged={onChanged} />}
         </>
       )}
       {post.offTopic && post.topic && (
@@ -308,6 +338,9 @@ export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
   const quota = useApi<any>(me ? "/me/post-quota" : null);
   const [body, setBody] = useState("");
   const [topicId, setTopicId] = useState("");
+  const [tagging, setTagging] = useState(false);
+  const [tags, setTags] = useState<{ id: string; name: string }[]>([]);
+  const [companyTag, setCompanyTag] = useState<{ id: string; name: string } | null>(null);
   const { busy, error, run, setError } = useAction();
   useEffect(() => setError(null), [body, setError]);
   if (!me) return null;
@@ -315,8 +348,8 @@ export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
   const left = LIMITS.dailyDiaries - used;
   const linkProblem = body ? diaryLinkProblem(body) : null;
   const post = () => run(async () => {
-    await api("/posts", { body: { body, topicId: Number(topicId) } });
-    setBody(""); setTopicId(""); quota.reload(); onPosted();
+    await api("/posts", { body: { body, topicId: Number(topicId), taggedUserIds: tags.map((t) => t.id), taggedCompanyId: companyTag?.id ?? null } });
+    setBody(""); setTopicId(""); setTags([]); setCompanyTag(null); setTagging(false); quota.reload(); onPosted();
   });
   if (!me.account.emailVerified) return <Card><p className="text-sm text-muted">Verify your email to write diaries.</p></Card>;
   return (
@@ -329,11 +362,68 @@ export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
         <IndustryTopicPicker compact topics={tax?.topics} topicId={topicId} onChange={setTopicId} disabled={left <= 0} />
         <span className={cx("text-xs", body.length > LIMITS.diaryMax - 50 ? "text-amber-800" : "text-muted")}>{body.length}/{LIMITS.diaryMax}</span>
         <span className="text-xs text-muted">· {left > 0 ? `${left} of ${LIMITS.dailyDiaries} left today` : "Daily limit reached. Back tomorrow."}</span>
-        <Button className="ml-auto" size="sm" busy={busy} disabled={!body.trim() || !topicId || !!linkProblem || left <= 0} onClick={post}>Post</Button>
+        <span className="ml-auto flex gap-2">
+          <Button size="sm" variant="ghost" disabled={left <= 0} onClick={() => setTagging(!tagging)} aria-expanded={tagging}>
+            Tag{tags.length + (companyTag ? 1 : 0) > 0 ? ` · ${tags.length + (companyTag ? 1 : 0)}` : ""}
+          </Button>
+          <Button size="sm" busy={busy} disabled={!body.trim() || !topicId || !!linkProblem || left <= 0} onClick={post}>Post</Button>
+        </span>
       </div>
+      {tagging && <DiaryTagPicker tags={tags} setTags={setTags} companyTag={companyTag} setCompanyTag={setCompanyTag} />}
       {linkProblem && <p className="mt-1 text-xs text-red-700">{linkProblem}</p>}
       <div className="mt-2"><ErrorText error={error} /></div>
     </Card>
+  );
+}
+
+/** 17 Dec: tag your company (verified current job), verified colleagues and your followers. */
+function DiaryTagPicker({ tags, setTags, companyTag, setCompanyTag }: {
+  tags: { id: string; name: string }[]; setTags: (t: { id: string; name: string }[]) => void;
+  companyTag: { id: string; name: string } | null; setCompanyTag: (c: { id: string; name: string } | null) => void;
+}) {
+  const data = useApi<{ companies: any[]; people: any[] }>("/me/taggable");
+  const [q, setQ] = useState("");
+  const companies = data.data?.companies ?? [];
+  const matches = (data.data?.people ?? []).filter((p) => !tags.some((t) => t.id === p.id) && p.name.toLowerCase().includes(q.toLowerCase())).slice(0, 6);
+  const full = tags.length >= LIMITS.diaryTagsMax;
+  return (
+    <div className="mt-3 space-y-2 rounded-md border border-line bg-canvas/50 p-3">
+      <div className="flex flex-wrap items-center gap-1 text-sm">
+        <span className="mr-1 font-medium">Company</span>
+        {companies.length === 0 && <span className="text-xs text-muted">You can tag a company once your current job there is verified.</span>}
+        {companies.map((c) => {
+          const on = companyTag?.id === c.id;
+          return (
+            <button key={c.id} type="button" aria-pressed={on} onClick={() => setCompanyTag(on ? null : { id: c.id, name: c.name })}
+              className={cx("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs", on ? "border-brand-600 bg-brand-50 text-brand-700" : "border-line bg-white")}>
+              <Avatar src={c.logoUrl} name={c.name} size={16} square /> {c.name}{on && " ✓"}
+            </button>
+          );
+        })}
+      </div>
+      <div className="space-y-1">
+        <label htmlFor="diary-tag-search" className="block text-sm font-medium">People ({tags.length}/{LIMITS.diaryTagsMax})</label>
+        <div className="flex flex-wrap gap-1">
+          {tags.map((t) => <button key={t.id} type="button" onClick={() => setTags(tags.filter((x) => x.id !== t.id))} className="rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700">{t.name} ×</button>)}
+        </div>
+        <input id="diary-tag-search" value={q} onChange={(e) => setQ(e.target.value)} disabled={full} placeholder={full ? "Tag limit reached" : "Type a colleague's or follower's name…"}
+          className="w-full rounded-md border border-line bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-none" />
+        {q && (
+          <ul className="rounded-md border border-line bg-white text-sm">
+            {matches.map((p) => (
+              <li key={p.id}>
+                <button type="button" className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-canvas" onClick={() => { setTags([...tags, { id: p.id, name: p.name }]); setQ(""); }}>
+                  <Avatar src={p.avatarUrl} name={p.name} size={24} /> {p.name}
+                  <span className="ml-auto text-xs text-muted">{[p.colleague && "Colleague", p.follower && "Follows you"].filter(Boolean).join(" · ")}</span>
+                </button>
+              </li>
+            ))}
+            {!matches.length && <li className="px-3 py-1.5 text-muted">No colleagues or followers match</li>}
+          </ul>
+        )}
+        <p className="text-xs text-muted">You can tag verified colleagues and people who follow you. They are notified and can remove their tag.</p>
+      </div>
+    </div>
   );
 }
 

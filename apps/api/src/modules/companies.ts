@@ -17,6 +17,7 @@ import { newCode, sha256 } from "../lib/crypto.js";
 import { badRequest, conflict, forbidden, HttpError, notFound } from "../lib/errors.js";
 import { sendEmail } from "../lib/mailer.js";
 import { companyStaff, notify } from "../lib/notify.js";
+import { assertCanAddExperience } from "../lib/profile.js";
 import { doc, params, parse } from "../lib/validate.js";
 
 const tags = ["companies"];
@@ -71,6 +72,7 @@ export default async function companyRoutes(app: FastifyInstance) {
   app.post("/companies", { schema: doc({ tags, summary: "Create a company profile; the creator becomes Owner (COM-01, COM-04)", body: CompanyCreateSchema }) }, async (req, reply) => {
     const u = requireVerified(req);
     const b = parse(CompanyCreateSchema, req.body);
+    await assertCanAddExperience(db, u.id); // creating a company also adds your employment there
     const [existing] = await db`SELECT id, name FROM companies WHERE domain = ${b.domain}`;
     if (existing) {
       throw conflict(`${existing.name} already has a profile for ${b.domain}. Add your employment there to join it.`, { existingCompanyId: existing.id });

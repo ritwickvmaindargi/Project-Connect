@@ -41,7 +41,7 @@ export default function Search() {
             <li key={x.id} className="py-3">
               {type === "people" ? (
                 <>
-                  <Link href={`/people/${x.id}`} className="font-medium underline">{x.name}</Link> {x.isFresher && <Badge tone="info">Fresher</Badge>}
+                  <Link href={`/people/${x.id}`} className="font-medium underline">{x.name}</Link> {x.isFresher && <Badge tone="info">Fresher</Badge>}{x.isStudent && <Badge tone="info">Student</Badge>}
                   <div className="text-sm text-muted">{[x.headline, x.role, x.currentCompany, x.location].filter(Boolean).join(" · ")}</div>
                 </>
               ) : (

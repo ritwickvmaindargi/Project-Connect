@@ -129,3 +129,12 @@ Ritwick answered the open items A1-A9: A1, A2, A4 and A8 confirmed as built; A3,
 - **Build guesses reviewed.** Ritwick confirmed D1, D2, D8, D9, D10, D13, P2, P3, P5, Q5, Q7, Q9, R1 (instant blocking, and caste slurs left to user reports) and R2 as built. Q4 changed: a post leaves its topic after 20 off-topic flags, not 3 (`LIMITS.offTopicFlagThreshold`).
 - **V2 Agency review removed.** The admin console's Agency review tab and its endpoints are gone. Agencies are still labelled "Staffing agency" on their page and must label every job (COM-07).
 
+
+## Tagging in your own posts, and Students (17 Dec 2026)
+
+Ritwick: "users can tag their company and their verified colleagues and their followers" and "fresher cannot add experience and student cannot add experience in the profession". Guesses are marked.
+
+- **W1 Who you can tag.** In a diary you can tag your company (one where your current job is **verified**), your verified colleagues (people with a verified current job at that company) and anyone who follows you. Not yourself, and nobody who blocked you or whom you blocked. *Guess:* up to 10 people and one company per diary; tags are chosen when posting (editing a diary does not change them); colleagues means **current** colleagues, not past ones; a pending job is not enough to tag the company. A "Tag" button in the composer opens the picker (`GET /me/taggable`).
+- **W2 Consent.** Tagged people are notified ("post_tagged") and can remove their tag. The company's Owners and Admins are notified and can remove the company tag. The post shows "With … at …".
+- **W3 Students.** Career stage now has three choices: Working professional, Fresher, Student (sign-up and profile). Students get a Student badge and, like Freshers, can apply for jobs without work experience.
+- **W4 No experience for Freshers and Students.** They cannot add work experience entries, and cannot create a company profile (creating one adds your job there). *Guess:* switching to Fresher or Student is refused while you still have work experience entries; remove them first. Internships are not handled separately: a student who wants to list one stays a Working professional.

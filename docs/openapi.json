@@ -53,7 +53,8 @@
                     "type": "string",
                     "enum": [
                       "working",
-                      "fresher"
+                      "fresher",
+                      "student"
                     ]
                   },
                   "confirmAge16": {
@@ -149,7 +150,8 @@
                     "type": "string",
                     "enum": [
                       "working",
-                      "fresher"
+                      "fresher",
+                      "student"
                     ]
                   },
                   "confirmAge16": {
@@ -526,7 +528,8 @@
                     "type": "string",
                     "enum": [
                       "working",
-                      "fresher"
+                      "fresher",
+                      "student"
                     ]
                   },
                   "phone": {
@@ -3887,6 +3890,7 @@
                             "comment_replied",
                             "post_liked",
                             "photo_tagged",
+                            "post_tagged",
                             "post_off_topic",
                             "agency_job_tagged"
                           ]
@@ -4584,6 +4588,27 @@
         }
       }
     },
+    "/me/taggable": {
+      "get": {
+        "summary": "Who I can tag in my posts: my company, verified colleagues and my followers",
+        "tags": [
+          "posts"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/posts": {
       "post": {
         "summary": "Write an experience diary: plain text, 500 characters, one topic, 2 a day (POST-01, R4); text filters apply (R1)",
@@ -4606,6 +4631,22 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "taggedUserIds": {
+                    "default": [],
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    }
+                  },
+                  "taggedCompanyId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -5257,9 +5298,48 @@
         }
       }
     },
+    "/posts/{id}/company-tags/{companyId}": {
+      "delete": {
+        "summary": "Remove a company's tag from a person's post (company Owner or Admin)",
+        "tags": [
+          "posts"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "companyId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/posts/{id}/tags/me": {
       "delete": {
-        "summary": "Remove my tag from a team photo (tag consent)",
+        "summary": "Remove my tag from a post or team photo (tag consent)",
         "tags": [
           "posts"
         ],

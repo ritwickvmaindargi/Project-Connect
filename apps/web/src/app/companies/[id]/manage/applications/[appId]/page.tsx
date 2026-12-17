@@ -38,7 +38,7 @@ export default function Applicant() {
       {a.note && <Card title="Note from the applicant"><p className="whitespace-pre-line text-sm">{a.note}</p></Card>}
       <Card title="Profile (latest)">
         <p className="text-sm">{p.headline}</p>
-        <p className="text-sm text-muted">{[p.primaryRole?.name, p.location?.name].filter(Boolean).join(" · ")} {p.isFresher && <Badge tone="info">Fresher</Badge>}</p>
+        <p className="text-sm text-muted">{[p.primaryRole?.name, p.location?.name].filter(Boolean).join(" · ")} {p.isFresher && <Badge tone="info">Fresher</Badge>}{p.isStudent && <Badge tone="info">Student</Badge>}</p>
         {p.contact && <p className="mt-2 text-sm">Contact: <a className="underline" href={`mailto:${p.contact.email}`}>{p.contact.email}</a>{p.contact.phone && ` · ${p.contact.phone}`}</p>}
         {p.summary && <p className="mt-3 whitespace-pre-line text-sm">{p.summary}</p>}
         {p.skills?.length > 0 && <div className="mt-3 flex flex-wrap gap-1">{p.skills.map((s: any) => <Badge key={s.id}>{s.name}</Badge>)}</div>}
