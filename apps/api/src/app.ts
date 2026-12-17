@@ -24,6 +24,7 @@ import discoveryRoutes from "./modules/discovery.js";
 import courseRoutes from "./modules/courses.js";
 import courseAdminRoutes from "./modules/courses-admin.js";
 import recommendationRoutes from "./modules/recommendations.js";
+import messageRoutes from "./modules/messages.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -104,7 +105,7 @@ export async function buildApp(opts: AppOptions) {
     return { ok: true };
   });
 
-  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, recommendationRoutes]) {
+  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes]) {
     await app.register(r);
   }
   return app;

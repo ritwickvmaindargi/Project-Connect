@@ -183,6 +183,19 @@ Ritwick: admin should not post, should not see follow suggestions or application
 - **M3 Only the person themselves (guess).** Followers are not told about hires or interviews, since a job change can be private. Certifications and course badges already reach followers through the feed post.
 - **M4 Certification added** is a new notification type (in-app only by default; can be switched off in Settings).
 
+## Direct messages (17 Dec, Ritwick: "add DM facility between users who follow each other")
+
+This overrides the BRD's "no DMs" rule at Ritwick's request.
+
+- **DM1 Who can message.** Two people can message each other only while both follow the other and neither has blocked the other. A Message button shows on their profile and in "New message" on the Messages page. People only; companies and admin/moderator accounts cannot message or be messaged. Sending needs a verified email.
+- **DM2 After an unfollow (guess).** Earlier messages stay readable to both, but nobody can send new ones until they follow each other again.
+- **DM3 After a block (guess).** The chat disappears for both people, history included (it comes back if they unblock and follow each other again).
+- **DM4 Text only (guess).** Up to 2,000 characters, line breaks kept. No photos, files, voice or group chats. No editing or deleting a sent message.
+- **DM5 Filters (guess).** The bad-language filter applies. Phone numbers, email addresses and links are allowed, because a chat is private. Up to 60 messages an hour per person, to slow spam.
+- **DM6 Alerts (guess).** No notification or email per message. The top bar has a chat icon with the number of chats that have unread messages; an open chat checks for new messages every 5 seconds. No "seen" receipts.
+- **DM7 Reporting (guess).** The person who received a message can report it (hover the message, then Report). Moderators see the reporter, sender and text in the reports queue and can remove the message; the sender is told. Moderators cannot read chats otherwise.
+- **DM8 Sample chat.** `seed --demo` adds a short chat between Asha and Kabir (they follow each other) when no chats exist, so the live demo shows the feature.
+
 ## Recommendations between colleagues (17 Dec, Ritwick)
 
 Ritwick: recommendations only between users who share work history; a user can ask colleagues from their work history or recommend them; the receiver chooses whether to highlight each one on their profile, at most 4; a recommendations count next to followers and following.

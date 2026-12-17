@@ -1,4 +1,5 @@
 import { sharedCompanies } from "./recommendations.js";
+import { messageBlocker, unreadChats } from "./messages.js";
 import type { FastifyInstance } from "fastify";
 import { CertificationSchema, EducationSchema, OpenToWorkSchema, ProfileUpdateSchema } from "@connect/shared";
 import { requireUser, type AuthUser } from "../lib/auth.js";
@@ -44,12 +45,14 @@ export default async function profileRoutes(app: FastifyInstance) {
       SELECT m.company_id, m.role, c.name, c.verification_status, c.type FROM company_members m JOIN companies c ON c.id = m.company_id
       WHERE m.user_id = ${u.id} ORDER BY c.name`;
     const [unread] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM notifications WHERE user_id = ${u.id} AND read_at IS NULL`;
+    const unreadMessages = u.platformRole === "user" ? await unreadChats(db, u.id) : 0;
     return {
       account: { id: u.id, email: u.email, emailVerified: u.emailVerified, platformRole: u.platformRole },
       profile,
       applyReadiness: await profileGaps(db, u.id),
       memberships: memberships.map((m) => ({ companyId: m.company_id, role: m.role, name: m.name, verificationStatus: m.verification_status, type: m.type })),
       unreadNotifications: unread.n,
+      unreadMessages,
     };
   });
 
@@ -186,7 +189,9 @@ export default async function profileRoutes(app: FastifyInstance) {
         (SELECT id FROM recommendation_requests WHERE requester_id = ${id} AND recommender_id = ${viewer} AND status = 'pending' LIMIT 1) AS "theirRequestId"`;
       viewerRecommendation = { workedTogether: shared.length > 0, sharedCompanies: shared, ...st };
     }
-    return { ...p, viewerFollows, viewerRecommendation };
+    // Direct messages: the Message button shows when both people follow each other (staff never message).
+    const viewerCanMessage = !!viewer && viewer !== id && req.user?.platformRole === "user" && !(await messageBlocker(db, viewer, id));
+    return { ...p, viewerFollows, viewerCanMessage, viewerRecommendation };
   });
 
   // ACC-04: data export and account deletion (DPDP Act / GDPR).

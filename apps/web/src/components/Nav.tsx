@@ -27,14 +27,40 @@ function BellIcon({ count }: { count: number }) {
   );
 }
 
+function ChatIcon({ count }: { count: number }) {
+  return (
+    <span className="relative flex h-5 items-center">
+      <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      {count > 0 && <span className="absolute -right-2 -top-1.5 min-w-4 rounded-full bg-accent-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">{count > 99 ? "99+" : count}</span>}
+    </span>
+  );
+}
+
+/** Unread chats for the top bar: starts from /me and checks again every 30 seconds while the tab is open. */
+function useUnreadChats(enabled: boolean, initial: number) {
+  const [n, setN] = useState(initial);
+  useEffect(() => setN(initial), [initial]);
+  useEffect(() => {
+    if (!enabled) return;
+    const tick = () => { if (document.visibilityState === "visible") api<{ chats: number }>("/messages/unread").then((r) => setN(r.chats)).catch(() => {}); };
+    const t = setInterval(tick, 30000);
+    window.addEventListener("connect:messages-read", tick);
+    return () => { clearInterval(t); window.removeEventListener("connect:messages-read", tick); };
+  }, [enabled]);
+  return n;
+}
+
 /** Member-only pages: an admin account is sent to the console instead (it has no profile, feed or applications). */
-const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/recommendations/, /^\/applications/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/companies\/[^/]+\/(manage|blogs)/];
+const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/applications/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/messages/, /^\/recommendations/, /^\/companies\/[^/]+\/(manage|blogs)/];
 
 export function Nav() {
   const { me, refresh } = useSession();
   const path = usePathname();
   const router = useRouter();
   const staff = isStaff(me);
+  const unreadChats = useUnreadChats(!!me && !staff, me?.unreadMessages ?? 0);
   useEffect(() => { if (staff && MEMBER_ONLY.some((r) => r.test(path))) router.replace("/admin"); }, [staff, path, router]);
   // "/" is the feed: active only on the home page. Jobs stays active on My applications, which lives under Jobs.
   const active = (href: string) => href === "/" ? path === "/" : path.startsWith(href) || (href === "/jobs" && path.startsWith("/applications"));
@@ -54,6 +80,7 @@ export function Nav() {
           {me ? (
             <>
               {!staff && me.memberships.map((m) => <span key={m.companyId}>{link(m.role === "content_editor" ? `/companies/${m.companyId}/blogs` : `/companies/${m.companyId}/manage`, m.name)}</span>)}
+              {!staff && link("/messages", <ChatIcon count={unreadChats} />, unreadChats ? `Messages, ${unreadChats} unread` : "Messages")}
               {link("/notifications", <BellIcon count={me.unreadNotifications} />, me.unreadNotifications ? `Notifications, ${me.unreadNotifications} unread` : "Notifications")}
               {staff
                 ? <span className="px-2.5 py-1.5 text-sm text-header-muted">{me.account.platformRole === "admin" ? "Platform Admin" : "Moderator"}</span>

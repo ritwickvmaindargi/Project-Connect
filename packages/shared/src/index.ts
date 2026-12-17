@@ -40,7 +40,7 @@ export const APPLICATION_STATUSES = [
   "job_removed",
 ] as const;
 export const ACTIVE_APPLICATION_STATUSES = ["applied", "viewed", "shortlisted", "interview"] as const;
-export const REPORT_TARGETS = ["user", "company", "job", "post", "comment"] as const;
+export const REPORT_TARGETS = ["user", "company", "job", "post", "comment", "message"] as const;
 export const REPORT_KINDS = ["report", "impersonation"] as const;
 export const REPORT_STATUSES = ["open", "actioned", "dismissed"] as const;
 
@@ -149,6 +149,8 @@ export const LIMITS = {
   courseRetakePackAttempts: 3, // Courses Q5: a retake pack costs 25% of the course price
   courseRetakePackPercent: 25,
   courseBadgeYears: 2, // Courses Q6: every badge expires 2 years after it is earned
+  messageMax: 2000, // Direct messages (17 Dec): text only
+  messagesPerHour: 60, // Direct messages: per sender, to slow down spam
   courseRenewalPercent: 25, // Courses Q13 (guess): renewal costs 25% of the course price
   courseExamGraceSeconds: 60, // late submissions within this grace are still scored
   courseChaptersMax: 50,
@@ -405,6 +407,12 @@ export const BlockSchema = z.object({ targetType: z.enum(["user", "company"]), t
 export const NotificationPrefSchema = z.object({
   prefs: z.array(z.object({ type: z.enum(NOTIFICATION_TYPES), inApp: z.boolean(), email: z.boolean(), push: z.boolean() })),
 });
+
+// Direct messages (17 Dec, Ritwick): only between two people who follow each other.
+export const MessageSendSchema = z.object({
+  body: z.string().trim().min(1, "Write a message first").max(LIMITS.messageMax, `Keep it under ${LIMITS.messageMax.toLocaleString("en")} characters`),
+});
+export const MessageListSchema = z.object({ before: z.string().datetime({ offset: true }).optional() });
 
 export const ReportSchema = z.object({
   targetType: z.enum(REPORT_TARGETS),
