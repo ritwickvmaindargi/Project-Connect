@@ -11,7 +11,7 @@ export default function MyApplications() {
   if (!data) return <Loading />;
   return (
     <div>
-      <PageHeader title="My applications" subtitle="Only you and the hiring company's recruiters can see these. Applications without a decision expire after 30 days." />
+      <PageHeader title="My applications" subtitle={<>Only you and the hiring company's recruiters can see these. Applications without a decision expire after 30 days. <Link href="/jobs" className="underline">Back to jobs</Link></>} />
       <Card>
         <ul className="divide-y divide-line">
           {data.map((a) => (

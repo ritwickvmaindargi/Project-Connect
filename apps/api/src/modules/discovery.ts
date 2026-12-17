@@ -50,7 +50,7 @@ export default async function discoveryRoutes(app: FastifyInstance) {
           (SELECT array_agg(DISTINCT c.name) FROM employment_entries e JOIN companies c ON c.id = e.company_id
             WHERE e.user_id = p.user_id AND e.status <> 'rejected' AND e.company_id IN (SELECT company_id FROM my_cos)) AS shared
         FROM employee_profiles p JOIN users us ON us.id = p.user_id LEFT JOIN roles r ON r.id = p.primary_role_id
-        WHERE p.user_id <> ${u.id} AND us.status = 'active'
+        WHERE p.user_id <> ${u.id} AND us.status = 'active' AND us.platform_role = 'user'
           AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = ${u.id} AND f.target_type = 'user' AND f.target_id = p.user_id)
           AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = ${u.id} AND b.blocked_type = 'user' AND b.blocked_id = p.user_id)
           AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = p.user_id AND b.blocked_type = 'user' AND b.blocked_id = ${u.id} AND b.kind = 'block')

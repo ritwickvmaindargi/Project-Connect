@@ -86,7 +86,7 @@ function Accounts({ kind }: { kind: "users" | "companies" }) {
         {(data ?? []).map((x) => (
           <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
             <span>
-              <Link href={kind === "users" ? `/people/${x.id}` : `/companies/${x.id}`} className="underline">{x.name}</Link> · {kind === "users" ? x.email : x.domain}
+              {kind === "users" && x.platformRole !== "user" ? <b>{x.name}</b> : <Link href={kind === "users" ? `/people/${x.id}` : `/companies/${x.id}`} className="underline">{x.name}</Link>} · {kind === "users" ? x.email : x.domain}
               {" "}<Badge tone={x.status === "active" ? "good" : "bad"}>{x.status}</Badge>{kind === "users" && x.platformRole !== "user" && <Badge tone="info">{x.platformRole}</Badge>}
               {kind === "companies" && <Badge>{x.verificationStatus}</Badge>}
             </span>
@@ -96,7 +96,7 @@ function Accounts({ kind }: { kind: "users" | "companies" }) {
                   <option value="user">User</option><option value="moderator">Moderator</option><option value="admin">Admin</option>
                 </select>
               )}
-              {x.status !== "deleted" && <Button size="sm" variant={x.status === "active" ? "danger" : "secondary"} busy={busy} onClick={() => suspend(x.id, x.status === "active")}>{x.status === "active" ? "Suspend" : "Restore"}</Button>}
+              {x.status !== "deleted" && x.id !== me?.account.id && <Button size="sm" variant={x.status === "active" ? "danger" : "secondary"} busy={busy} onClick={() => suspend(x.id, x.status === "active")}>{x.status === "active" ? "Suspend" : "Restore"}</Button>}
             </span>
           </li>
         ))}
@@ -146,26 +146,111 @@ function Audit() {
   );
 }
 
+
+const n = (x: number | undefined) => (x ?? 0).toLocaleString("en-IN");
+/** "1 blog", "3 blogs" (plural defaults to word + "s"). */
+const pl = (x: number | undefined, word: string, plural = word + "s") => `${n(x)} ${x === 1 ? word : plural}`;
+
+/** One number with its label; clicking it opens the section that holds the detail. */
+function Tile({ label, value, sub, onOpen, tone }: { label: string; value: number; sub?: React.ReactNode; onOpen?: () => void; tone?: "warn" }) {
+  const body = (
+    <>
+      <div className="text-xs font-medium uppercase tracking-wide text-muted">{label}</div>
+      <div className={tone === "warn" && value > 0 ? "mt-1 text-3xl font-semibold text-accent-700" : "mt-1 text-3xl font-semibold text-brand-800"}>{n(value)}</div>
+      {sub && <div className="mt-1 text-xs text-muted">{sub}</div>}
+    </>
+  );
+  const cls = "block w-full rounded-lg border border-line bg-white p-4 text-left shadow-sm";
+  return onOpen
+    ? <button type="button" onClick={onOpen} className={cls + " transition-colors hover:border-brand-600 hover:bg-brand-50"}>{body}</button>
+    : <div className={cls}>{body}</div>;
+}
+
+/** 14 days of one count, as thin bars; hover a bar for its day and value. */
+function DailyBars({ title, days, field }: { title: string; days: any[]; field: "signups" | "posts" }) {
+  const max = Math.max(1, ...days.map((d) => d[field]));
+  const total = days.reduce((a, d) => a + d[field], 0);
+  const day = (s: string) => new Date(s + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return (
+    <figure className="rounded-lg border border-line bg-white p-4 shadow-sm">
+      <figcaption className="flex items-baseline justify-between text-sm"><span className="font-medium">{title}</span><span className="text-muted">{n(total)} in 14 days</span></figcaption>
+      <div className="mt-3 flex h-24 items-end gap-[2px]" role="img" aria-label={`${title}: ${days.map((d) => `${day(d.day)} ${d[field]}`).join(", ")}`}>
+        {days.map((d) => (
+          <div key={d.day} className="group relative flex h-full flex-1 items-end" title={`${day(d.day)}: ${d[field]}`}>
+            <div className="w-full rounded-t-[4px] bg-brand-600 group-hover:bg-brand-700" style={{ height: d[field] ? `${Math.max(4, (d[field] / max) * 100)}%` : "2px", opacity: d[field] ? 1 : 0.25 }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 flex justify-between text-[11px] text-muted"><span>{day(days[0].day)}</span><span>Today</span></div>
+    </figure>
+  );
+}
+
+function Overview({ open, isAdmin }: { open: (tab: string) => void; isAdmin: boolean }) {
+  const { data: s, error } = useApi<any>("/admin/stats");
+  if (error) return <ErrorText error={error} />;
+  if (!s) return <Loading />;
+  const t = s.posts.byType;
+  return (
+    <div className="space-y-6">
+      <section>
+        <h2 className="mb-2 text-sm font-semibold text-brand-800">Needs attention</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Tile label="Open reports" value={s.moderation.openReports} tone="warn" sub={s.moderation.overdueReports ? `${s.moderation.overdueReports} older than 48 hours` : "None older than 48 hours"} onOpen={() => open("reports")} />
+          <Tile label="Flagged off-topic" value={s.moderation.offTopic} tone="warn" sub="Posts readers say are not about their topic" onOpen={() => open("offtopic")} />
+          <Tile label="Companies not yet verified" value={s.companies.unverified} sub="Waiting for their domain check" onOpen={() => open("companies")} />
+        </div>
+      </section>
+      <section>
+        <h2 className="mb-2 text-sm font-semibold text-brand-800">Platform</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Tile label="Members" value={s.people.total} sub={<>{n(s.people.today)} joined today · {n(s.people.new7d)} this week<br />{n(s.people.working)} working · {pl(s.people.fresher, "fresher")} · {pl(s.people.student, "student")}{s.people.suspended ? <><br />{n(s.people.suspended)} suspended</> : null}</>} onOpen={() => open("users")} />
+          <Tile label="Companies" value={s.companies.total} sub={<>{n(s.companies.verified)} verified · {pl(s.companies.agencies, "agency", "agencies")}<br />{n(s.companies.new7d)} new this week{s.companies.suspended ? ` · ${n(s.companies.suspended)} suspended` : ""}</>} onOpen={() => open("companies")} />
+          <Tile label="Posts" value={s.posts.total} sub={<>{n(s.posts.today)} today · {n(s.posts.new7d)} this week<br />{pl(t.diary, "diary", "diaries")} · {pl(t.blog, "blog")} · {pl(t.achievement, "achievement")} · {pl(t.team_photo, "team photo")} · {pl(t.reshare, "reshare")}{s.posts.removed ? <><br />{n(s.posts.removed)} removed by moderators</> : null}</>} />
+          <Tile label="Courses" value={s.courses.published} sub={<>published · {pl(s.courses.draft, "draft")}<br />{pl(s.courses.enrolments, "enrolment")} · {pl(s.courses.badges, "valid badge")}</>} onOpen={isAdmin ? () => open("courses") : undefined} />
+          <Tile label="Open jobs" value={s.jobs.open} sub={<>{n(s.jobs.new7d)} published this week<br />{pl(s.jobs.draft, "draft")} · {n(s.jobs.closed)} closed</>} />
+          <Tile label="Applications" value={s.applications.total} sub={<>{n(s.applications.active)} in progress · {n(s.applications.hired)} hired<br />{n(s.applications.new7d)} this week</>} />
+          <Tile label="Verified work history" value={s.employment.verified} sub={`${pl(s.employment.pending, "entry", "entries")} waiting for their company`} />
+          <Tile label="Engagement" value={s.comments.total} sub={<>comments ({n(s.comments.new7d)} this week)<br />{pl(s.likes, "like")} · {pl(s.follows, "follow")}</>} />
+        </div>
+      </section>
+      <section className="grid gap-3 sm:grid-cols-2">
+        <DailyBars title="New members per day" days={s.daily} field="signups" />
+        <DailyBars title="Posts per day" days={s.daily} field="posts" />
+      </section>
+      <p className="text-xs text-muted">Members exclude admin and moderator accounts ({n(s.staff.admins)} admin, {n(s.staff.moderators)} moderator). Days follow India time.</p>
+    </div>
+  );
+}
+
 export default function Admin() {
   const { me, loading } = useSession();
-  const [tab, setTab] = useState("reports");
-  useEffect(() => { const t = new URLSearchParams(window.location.search).get("tab"); if (t) setTab(t); }, []);
+  const [tab, setTabState] = useState("overview");
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get("tab"); if (t) setTabState(t); }, []);
+  // Keep the open section in the address bar, so links and the Back button work.
+  const setTab = (t: string) => { setTabState(t); window.history.replaceState(null, "", t === "overview" ? "/admin" : `/admin?tab=${t}`); window.scrollTo(0, 0); };
+  const counts = useApi<any>(me && me.account.platformRole !== "user" ? "/admin/stats" : null);
   if (loading) return <Loading />;
   if (!me || me.account.platformRole === "user") return <Alert tone="bad">Platform staff only.</Alert>;
   const isAdmin = me.account.platformRole === "admin";
-  const tabs = [{ id: "reports", label: "Reports" }, { id: "offtopic", label: "Off-topic" }, { id: "users", label: "Users" }, { id: "companies", label: "Companies" },
+  const m = counts.data?.moderation;
+  const pill = (x?: number) => (x ? <span className="ml-1 rounded-full bg-accent-100 px-1.5 text-xs font-semibold text-accent-700">{x}</span> : null);
+  const tabs = [{ id: "overview", label: "Overview" }, { id: "reports", label: <>Reports{pill(m?.openReports)}</> }, { id: "offtopic", label: <>Off-topic{pill(m?.offTopic)}</> },
+    { id: "users", label: "Users" }, { id: "companies", label: "Companies" },
     ...(isAdmin ? [{ id: "courses", label: "Courses" }, { id: "lists", label: "Lists" }, { id: "audit", label: "Audit log" }] : [])];
+  const current = tabs.some((t) => t.id === tab) ? tab : "overview";
   return (
     <div>
       <PageHeader title="Admin console" subtitle={isAdmin ? "Platform Admin" : "Moderator"} />
-      <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      {tab === "reports" && <Reports />}
-      {tab === "offtopic" && <OffTopic />}
-      {tab === "users" && <Accounts kind="users" />}
-      {tab === "companies" && <Accounts kind="companies" />}
-      {tab === "courses" && isAdmin && <AdminCourses />}
-      {tab === "lists" && isAdmin && <Taxonomy />}
-      {tab === "audit" && isAdmin && <Audit />}
+      <Tabs tabs={tabs} value={current} onChange={setTab} />
+      {current === "overview" && <Overview open={setTab} isAdmin={isAdmin} />}
+      {current === "reports" && <Reports />}
+      {current === "offtopic" && <OffTopic />}
+      {current === "users" && <Accounts kind="users" />}
+      {current === "companies" && <Accounts kind="companies" />}
+      {current === "courses" && isAdmin && <AdminCourses />}
+      {current === "lists" && isAdmin && <Taxonomy />}
+      {current === "audit" && isAdmin && <Audit />}
     </div>
   );
 }

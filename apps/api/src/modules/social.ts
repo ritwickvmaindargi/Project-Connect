@@ -13,7 +13,7 @@ export default async function socialRoutes(app: FastifyInstance) {
 
   async function targetExists(type: "user" | "company", id: string) {
     const [r] = type === "user"
-      ? await db`SELECT p.name FROM employee_profiles p JOIN users u ON u.id = p.user_id WHERE p.user_id = ${id} AND u.status = 'active'`
+      ? await db`SELECT p.name FROM employee_profiles p JOIN users u ON u.id = p.user_id WHERE p.user_id = ${id} AND u.status = 'active' AND u.platform_role = 'user'`
       : await db`SELECT name FROM companies WHERE id = ${id} AND status = 'active'`;
     if (!r) throw notFound(type === "user" ? "Person" : "Company");
     return r.name as string;
@@ -101,7 +101,7 @@ export default async function socialRoutes(app: FastifyInstance) {
            AND e.status <> 'rejected' AND e.exit_status NOT IN ('verified','not_verified') ORDER BY (e.status = 'verified') DESC LIMIT 1) AS current_company
       FROM employee_profiles p JOIN users u ON u.id = p.user_id
       LEFT JOIN roles r ON r.id = p.primary_role_id LEFT JOIN locations l ON l.id = p.location_id
-      WHERE u.status = 'active'
+      WHERE u.status = 'active' AND u.platform_role = 'user'
       ${q.q ? db`AND (p.name ILIKE ${like} OR p.headline ILIKE ${like} OR r.name ILIKE ${like} OR p.custom_role ILIKE ${like}
                  OR EXISTS (SELECT 1 FROM profile_skills ps JOIN skills s ON s.id = ps.skill_id WHERE ps.user_id = p.user_id AND s.name ILIKE ${like}))` : db``}
       ${q.roleId ? db`AND p.primary_role_id = ${q.roleId}` : db``}

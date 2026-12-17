@@ -5,7 +5,7 @@ import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import { LIMITS, MEDIA_PATH_RE, diaryLinkProblem, youtubeId } from "@connect/shared";
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
-import { useSession } from "@/lib/session";
+import { isStaff, useSession } from "@/lib/session";
 import { industryOptions, topicGroups, useTaxonomy, type Item } from "@/lib/taxonomy";
 import { Avatar, Badge, Button, Card, ErrorText, Select, TextArea, VerifiedBadge, cx } from "./ui";
 import { label } from "./status";
@@ -171,7 +171,7 @@ export function LikeButton({ targetType, targetId, liked, count }: { targetType:
     setS({ liked: r.liked, count: r.likeCount });
   });
   return (
-    <button type="button" disabled={!me || busy} onClick={toggle} aria-pressed={s.liked}
+    <button type="button" disabled={!me || isStaff(me) || busy} onClick={toggle} aria-pressed={s.liked}
       className={cx("inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm hover:bg-canvas disabled:cursor-default", s.liked ? "font-medium text-brand-700" : "text-muted")}>
       <span aria-hidden>{s.liked ? "♥" : "♡"}</span> Like{s.count > 0 && <span>· {s.count}</span>}
     </button>
@@ -243,6 +243,8 @@ function ReshareButton({ post, onChanged }: { post: any; onChanged?: () => void 
 
 /** One post in a list or on its own page. `embedded` shows a reshared post inside the reshare, without its own actions. */
 export function PostCard({ post, full, embedded, onChanged }: { post: any; full?: boolean; embedded?: boolean; onChanged?: () => void }) {
+  const { me } = useSession();
+  const staff = isStaff(me);
   const [editing, setEditing] = useState(false);
   const { busy, error, run } = useAction();
   const remove = () => confirm("Delete this post? It will still count toward today's limit.") && run(async () => { await api(`/posts/${post.id}`, { method: "DELETE" }); onChanged?.(); });
@@ -302,8 +304,8 @@ export function PostCard({ post, full, embedded, onChanged }: { post: any; full?
       <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-line pt-2">
         {post.status === "published" && <LikeButton targetType="post" targetId={post.id} liked={post.viewerLiked} count={post.likeCount} />}
         {post.status === "published" && !full && <Link href={`/posts/${post.id}#comments`} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-canvas">Comment{post.commentCount > 0 && ` · ${post.commentCount}`}</Link>}
-        {post.status === "published" && reshareTarget && <ReshareButton key={reshareTarget.id} post={reshareTarget} onChanged={onChanged} />}
-        {post.status === "published" && <OffTopicButton post={post} />}
+        {post.status === "published" && reshareTarget && !staff && <ReshareButton key={reshareTarget.id} post={reshareTarget} onChanged={onChanged} />}
+        {post.status === "published" && !staff && <OffTopicButton post={post} />}
         <span className="ml-auto flex gap-1">
           {post.canEdit && post.type !== "blog" && !editing && <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>Edit</Button>}
           {post.canEdit && post.type === "blog" && <Link href={`/companies/${post.author.id}/blogs/${post.id}`} className="rounded-md px-2.5 py-1 text-sm text-brand-700 hover:bg-brand-50">Edit</Link>}
@@ -406,7 +408,7 @@ export function IndustryTopicPicker({ topics, topicId, onChange, disabled, compa
 export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
   const { me } = useSession();
   const tax = useTaxonomy();
-  const quota = useApi<any>(me ? "/me/post-quota" : null);
+  const quota = useApi<any>(me && !isStaff(me) ? "/me/post-quota" : null);
   const [body, setBody] = useState("");
   const [topicId, setTopicId] = useState("");
   const [tagging, setTagging] = useState(false);
@@ -507,12 +509,12 @@ function DiaryTagPicker({ tags, setTags, companyTag, setCompanyTag }: {
 export function Comments({ post }: { post: any }) {
   const { me } = useSession();
   const { data, reload } = useApi<any[]>(`/posts/${post.id}/comments`);
-  const quota = useApi<any>(me ? "/me/post-quota" : null);
+  const quota = useApi<any>(me && !isStaff(me) ? "/me/post-quota" : null);
   const companies = (quota.data?.companies ?? []).filter((c: any) => c.verified);
   return (
     <section id="comments" className="rounded-lg border border-line bg-white p-5">
       <h2 className="mb-3 text-base font-semibold">Comments</h2>
-      {me?.account.emailVerified ? <CommentForm postId={post.id} companies={companies} onDone={reload} /> : <p className="text-sm text-muted">{me ? "Verify your email to comment." : <><Link href="/login" className="underline">Log in</Link> to comment.</>}</p>}
+      {isStaff(me) ? <p className="text-sm text-muted">Admin accounts can read comments but not write them.</p> : me?.account.emailVerified ? <CommentForm postId={post.id} companies={companies} onDone={reload} /> : <p className="text-sm text-muted">{me ? "Verify your email to comment." : <><Link href="/login" className="underline">Log in</Link> to comment.</>}</p>}
       <ul className="mt-4 space-y-4">
         {(data ?? []).map((c) => (
           <li key={c.id}>

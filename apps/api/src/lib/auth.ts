@@ -67,3 +67,18 @@ export function requirePlatform(req: FastifyRequest, role: "moderator" | "admin"
   if (!ok) throw forbidden();
   return u;
 }
+
+/** Platform staff (admins and moderators) use dedicated console accounts: no profile, posts, follows or applications. */
+export const isStaff = (u: Pick<AuthUser, "platformRole"> | null | undefined) => !!u && u.platformRole !== "user";
+
+// What a staff account may still do outside /admin: sign in and out, manage its password and sessions, and read notifications.
+const STAFF_WRITE_PREFIXES = ["/admin/", "/auth/", "/notifications"];
+const STAFF_WRITE_ROUTES = new Set(["PUT /me/notification-prefs"]);
+// Personal pages that only make sense for members (feed, applications, suggestions, saved jobs, posting quota and so on).
+const STAFF_BLOCKED_READS = ["/feed/", "/me/applications", "/me/suggestions", "/me/saved-jobs", "/me/post-quota", "/me/taggable", "/me/work-emails", "/me/export", "/me/topic-mutes", "/me/blocks"];
+
+/** Returns true when a staff account may call this route (method + route pattern, e.g. "POST /posts"). */
+export function staffMayCall(method: string, route: string): boolean {
+  if (["GET", "HEAD", "OPTIONS"].includes(method)) return !STAFF_BLOCKED_READS.some((p) => route.startsWith(p));
+  return STAFF_WRITE_PREFIXES.some((p) => route.startsWith(p)) || STAFF_WRITE_ROUTES.has(`${method} ${route}`);
+}

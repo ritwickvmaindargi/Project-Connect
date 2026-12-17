@@ -6,7 +6,7 @@ import { ProfileView } from "@/components/ProfileView";
 import { CAREER_STAGES, CAREER_STAGE_LABELS, EMPLOYMENT_TYPES, LIMITS } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
-import { useSession } from "@/lib/session";
+import { isStaff, useSession } from "@/lib/session";
 import { industryOptions, locationOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Avatar, Button, ButtonLink, Card, Checkbox, ErrorText, ImagePickButton, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
@@ -317,7 +317,7 @@ function MeInner() {
   const sp = useSearchParams();
   const welcome = sp.has("welcome");
   const editing = welcome || sp.has("edit");
-  if (loading) return <Loading />;
+  if (loading || isStaff(me)) return <Loading />; // admin accounts have no profile; Nav sends them to the console
   if (!me) return <Alert>Please <Link href="/login" className="underline">log in</Link>.</Alert>;
   if (!editing) return (
     <div className="space-y-6">
