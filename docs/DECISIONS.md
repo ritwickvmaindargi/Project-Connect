@@ -110,7 +110,7 @@ Ritwick: "Posting topics need to be related to industry only." Guesses are marke
 
 - **T1 Topic list.** Every topic now belongs to an industry. IT: Engineering, Product, Design, Data, Cloud and DevOps, Security, AI and machine learning, Testing and QA, Mobile development, IT services and support. Marketing: Digital marketing, Brand and content, Growth, SEO and search ads, Social media, Performance marketing, Marketing analytics, PR and communications, Email and CRM. *Guess:* the general career topics (Career growth, Interviews, Workplace, Learning, Leadership, Remote work, Freshers) are retired, not renamed. Migration `004_industry_topics.sql`; the database refuses an active topic with no industry, and admins must pick IT or Marketing when adding one.
 - **T2 Old posts.** Posts already on a retired topic keep their label and stay in feeds and search, but the retired topics leave every topic picker and filter. Editing such a diary or blog asks for an industry topic.
-- **T3 Any industry.** *Guess:* people can post in either industry's topics; their own industry's topics are listed first. Blocking cross-industry posting would stop, say, a marketer writing about a tool their engineers built.
+- **T3 Any industry, chosen first.** Ritwick confirmed (17 Dec): people can post under any industry's topics, but must choose the industry first. The diary composer, diary editor and company blog editor show an Industry picker (empty for a new post) and then only that industry's topics.
 
 ## Regions, industries, own roles and company videos (17 Dec 2026)
 

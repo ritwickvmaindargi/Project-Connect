@@ -6,7 +6,7 @@ import { LIMITS, MEDIA_PATH_RE, diaryLinkProblem, youtubeId } from "@connect/sha
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
-import { topicGroups, topicLabel, useTaxonomy, type Item } from "@/lib/taxonomy";
+import { industryOptions, topicGroups, useTaxonomy, type Item } from "@/lib/taxonomy";
 import { Avatar, Badge, Button, Card, ErrorText, Select, TextArea, VerifiedBadge, cx } from "./ui";
 import { label } from "./status";
 import { ReportButton } from "./ReportButton";
@@ -233,7 +233,7 @@ function DiaryEditor({ post, onDone }: { post: any; onDone: () => void }) {
   return (
     <div className="mt-2 space-y-2">
       <TextArea label={post.type === "team_photo" ? "Edit caption" : "Edit"} value={body} maxLength={LIMITS.diaryMax} onChange={(e) => setBody(e.target.value)} hint={`${body.length}/${LIMITS.diaryMax}`} />
-      {post.type === "diary" && tax && <Select label="Topic" placeholder="Choose an industry topic…" value={topicId} onChange={(e) => setTopicId(e.target.value)} options={topicGroups(tax.topics, me?.profile?.industry).flatMap((g) => g.topics).map((t) => ({ value: t.id, label: topicLabel(t) }))} />}
+      {post.type === "diary" && tax && <div className="grid gap-2 sm:grid-cols-2"><IndustryTopicPicker topics={tax.topics} topicId={topicId} onChange={setTopicId} /></div>}
       <ErrorText error={error} />
       <div className="flex gap-2"><Button size="sm" busy={busy} onClick={save}>Save</Button><Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button></div>
     </div>
@@ -265,6 +265,42 @@ export function TopicOptions({ topics, first, industry }: { topics?: Item[]; fir
   ))}</>;
 }
 
+/**
+ * 17 Dec (Ritwick): people can post under any industry's topics, but must choose the industry first, then a topic in it.
+ * The industry starts empty for a new post; editing starts from the post's current topic.
+ */
+export function IndustryTopicPicker({ topics, topicId, onChange, disabled, compact, error }: {
+  topics?: Item[]; topicId: string; onChange: (topicId: string) => void; disabled?: boolean; compact?: boolean; error?: string;
+}) {
+  const current = topics?.find((t) => String(t.id) === topicId);
+  const [industry, setIndustry] = useState<string>(current?.industry ?? "");
+  useEffect(() => { if (current?.industry) setIndustry(current.industry); }, [current?.industry]);
+  const inIndustry = (topics ?? []).filter((t) => t.industry === industry);
+  const pickIndustry = (v: string) => { setIndustry(v); if (!topics?.some((t) => String(t.id) === topicId && t.industry === v)) onChange(""); };
+  if (compact) {
+    const cls = "rounded-md border border-line bg-white px-2 py-1.5 text-sm";
+    return (
+      <>
+        <select aria-label="Industry" value={industry} onChange={(e) => pickIndustry(e.target.value)} disabled={disabled} className={cls}>
+          <option value="">Choose an industry…</option>
+          {industryOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+        <select aria-label="Topic" value={topicId} onChange={(e) => onChange(e.target.value)} disabled={disabled || !industry} className={cls}>
+          <option value="">{industry ? "Choose a topic…" : "Then a topic"}</option>
+          {inIndustry.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+      </>
+    );
+  }
+  return (
+    <>
+      <Select label="Industry" value={industry} onChange={(e) => pickIndustry(e.target.value)} placeholder="Choose an industry…" options={industryOptions} disabled={disabled} />
+      <Select label="Topic" value={topicId} onChange={(e) => onChange(e.target.value)} placeholder={industry ? "Choose a topic…" : "Choose an industry first"}
+        options={inIndustry.map((t) => ({ value: t.id, label: t.name }))} disabled={disabled || !industry} error={error} />
+    </>
+  );
+}
+
 /** POST-01 composer: plain text, 500 characters, one topic, LIMITS.dailyDiaries a day. */
 export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
   const { me } = useSession();
@@ -290,10 +326,7 @@ export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
         placeholder="What did you learn or work through today? Plain text, no links."
         className="mt-1 min-h-24 w-full rounded-md border border-line px-3 py-2 text-sm focus:border-brand-600 focus:outline-none disabled:bg-canvas" />
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <select aria-label="Topic" value={topicId} onChange={(e) => setTopicId(e.target.value)} disabled={left <= 0} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
-          <option value="">Choose a topic…</option>
-          <TopicOptions topics={tax?.topics} first={me.profile?.industry} />
-        </select>
+        <IndustryTopicPicker compact topics={tax?.topics} topicId={topicId} onChange={setTopicId} disabled={left <= 0} />
         <span className={cx("text-xs", body.length > LIMITS.diaryMax - 50 ? "text-amber-800" : "text-muted")}>{body.length}/{LIMITS.diaryMax}</span>
         <span className="text-xs text-muted">· {left > 0 ? `${left} of ${LIMITS.dailyDiaries} left today` : "Daily limit reached. Back tomorrow."}</span>
         <Button className="ml-auto" size="sm" busy={busy} disabled={!body.trim() || !topicId || !!linkProblem || left <= 0} onClick={post}>Post</Button>
