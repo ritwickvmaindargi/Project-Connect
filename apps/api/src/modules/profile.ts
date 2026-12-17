@@ -3,6 +3,7 @@ import { CertificationSchema, EducationSchema, OpenToWorkSchema, ProfileUpdateSc
 import { requireUser, type AuthUser } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
+import { notify } from "../lib/notify.js";
 import { buildProfile, profileGaps } from "../lib/profile.js";
 import { assertCleanText, assertNoPersonalVideo } from "../lib/posts.js";
 import { doc, params, parse } from "../lib/validate.js";
@@ -134,7 +135,13 @@ export default async function profileRoutes(app: FastifyInstance) {
     const [row] = await db`INSERT INTO certifications (user_id, catalog_id, name, issuer, issued_on, expires_on, credential_ref)
       VALUES (${u.id}, ${b.catalogId}, ${b.name}, ${b.issuer}, ${b.issuedOn}, ${b.expiresOn ?? null}, ${b.credentialRef ?? null}) RETURNING id`;
     reply.code(201);
-    return { id: row.id, ...(await shareAchievement(db, u, "certification", row.id, b.shareNote)) };
+    const shared = await shareAchievement(db, u, "certification", row.id, b.shareNote);
+    // Celebratory notification for the person who earned it.
+    await notify(db, [u.id], "certification_added", {
+      text: `Congratulations on your ${b.name} certification!${shared.shared ? " We've shared it on your feed so your followers can see it." : ""}`,
+      link: shared.shared ? `/posts/${shared.postId}` : `/me`, certificationId: row.id, celebrate: "certification",
+    });
+    return { id: row.id, ...shared };
   });
   app.put("/me/certifications/:id", { schema: doc({ tags, summary: "Edit a certification", body: CertificationSchema }) }, async (req) => {
     const u = requireUser(req);

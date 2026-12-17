@@ -1,9 +1,9 @@
-import type { NotificationType } from "@connect/shared";
+import type { CelebrationKind, NotificationType } from "@connect/shared";
 import { config } from "../config.js";
 import type { Db } from "../db/index.js";
 import { sendEmail } from "./mailer.js";
 
-type Payload = Record<string, unknown> & { text: string; link?: string };
+type Payload = Record<string, unknown> & { text: string; link?: string; celebrate?: CelebrationKind };
 
 /** Events that send email by default (others are in-app only unless the user opts in). */
 const EMAIL_DEFAULT: Partial<Record<NotificationType, boolean>> = {

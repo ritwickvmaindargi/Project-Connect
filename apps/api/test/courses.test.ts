@@ -118,6 +118,7 @@ describe("learning and the exam (COU-15 to COU-22)", () => {
     expect(pdf.headers["content-type"]).toBe("application/pdf");
     expect(pdf.rawPayload.subarray(0, 4).toString()).toBe("%PDF");
     expect((await u.req("GET", "/notifications")).body.map((n: any) => n.type)).toContain("course_result");
+    expect((await u.req("GET", "/notifications")).body.find((n: any) => n.type === "course_result").celebrate).toBe("course_passed");
 
     // Share to feed (COU-24): an Achievement marked as a verified course; does not use a daily post.
     const s = await u.req("POST", `/me/course-badges/${r.body.badge.id}/share`, { note: "Done!" });

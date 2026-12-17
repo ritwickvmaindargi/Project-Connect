@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { NOTIFICATION_TYPES, NotificationPrefSchema } from "@connect/shared";
+import { CELEBRATION_POPUP_DAYS, NOTIFICATION_TYPES, NotificationPrefSchema } from "@connect/shared";
 import { requireUser } from "../lib/auth.js";
 import { defaultPref } from "../lib/notify.js";
 import { doc, params, parse } from "../lib/validate.js";
@@ -16,7 +16,22 @@ export default async function notificationRoutes(app: FastifyInstance) {
     const rows = await db`SELECT id, type, payload, read_at, created_at FROM notifications WHERE user_id = ${u.id}
       ${q.before ? db`AND created_at < ${q.before}` : db``} ${q.unreadOnly === "true" ? db`AND read_at IS NULL` : db``}
       ORDER BY created_at DESC LIMIT 50`;
-    return rows.map((n) => ({ id: n.id, type: n.type, text: n.payload.text, link: n.payload.link ?? null, payload: n.payload, readAt: n.read_at, createdAt: n.created_at }));
+    return rows.map((n) => ({ id: n.id, type: n.type, text: n.payload.text, link: n.payload.link ?? null, celebrate: n.payload.celebrate ?? null, payload: n.payload, readAt: n.read_at, createdAt: n.created_at }));
+  });
+
+  // Celebratory notifications: the oldest good-news milestone whose pop-up the person has not seen yet.
+  app.get("/notifications/celebration", { schema: doc({ tags, summary: "Next celebration pop-up to show (course passed, certification, shortlisted, interview, hired, role verified), or null" }) }, async (req) => {
+    const u = requireUser(req);
+    const [n] = await db`SELECT id, type, payload, read_at, created_at FROM notifications
+      WHERE user_id = ${u.id} AND payload ? 'celebrate' AND celebration_shown_at IS NULL AND read_at IS NULL
+        AND created_at > now() - make_interval(days => ${CELEBRATION_POPUP_DAYS})
+      ORDER BY created_at LIMIT 1`;
+    return n ? { id: n.id, type: n.type, text: n.payload.text, link: n.payload.link ?? null, celebrate: n.payload.celebrate, createdAt: n.created_at } : null;
+  });
+  app.post("/notifications/:id/celebrated", { schema: doc({ tags, summary: "Record that the celebration pop-up was shown, so it is not shown again" }) }, async (req) => {
+    const u = requireUser(req);
+    await db`UPDATE notifications SET celebration_shown_at = coalesce(celebration_shown_at, now()) WHERE id = ${params(req.params)} AND user_id = ${u.id}`;
+    return { ok: true };
   });
   app.post("/notifications/:id/read", { schema: doc({ tags, summary: "Mark one as read" }) }, async (req) => {
     const u = requireUser(req);

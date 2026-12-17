@@ -23,6 +23,7 @@ describe("employment verification (VER)", () => {
     const pub = await ctx.app.inject({ method: "GET", url: `/users/${emp.id}` });
     expect(JSON.parse(pub.body).currentJob.status).toBe("verified");
     expect(await notifications(emp)).toContain("employment_approved");
+    expect((await emp.req("GET", "/notifications/celebration")).body.celebrate).toBe("role_verified");
   });
 
   it("reminds on day 7 and shows Not verified by company after 14 days; the company can still approve", async () => {
