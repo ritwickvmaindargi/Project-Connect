@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
-import { useTaxonomy } from "@/lib/taxonomy";
-import { DiaryComposer, JobFeedCard, PostCard } from "@/components/posts";
+import { industryOptions, useTaxonomy } from "@/lib/taxonomy";
+import { DiaryComposer, JobFeedCard, PostCard, TopicOptions } from "@/components/posts";
 import { useSession } from "@/lib/session";
 import { Alert, Avatar, Button, ButtonLink, Card, ErrorText, Loading, Tabs } from "@/components/ui";
 import { FollowButton } from "@/components/ReportButton";
@@ -41,6 +41,7 @@ function Landing() {
 
 function Feed() {
   const tax = useTaxonomy();
+  const { me } = useSession();
   const [tab, setTab] = useState<"following" | "explore">("following");
   const [industry, setIndustry] = useState("");
   const [topicId, setTopicId] = useState("");
@@ -62,12 +63,12 @@ function Feed() {
       <Tabs tabs={[{ id: "following", label: "Following" }, { id: "explore", label: "Explore" }]} value={tab} onChange={(t) => setTab(t as any)} />
       {tab === "explore" && (
         <div className="flex flex-wrap gap-2">
-          <select aria-label="Industry" value={industry} onChange={(e) => setIndustry(e.target.value)} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
-            <option value="">All industries</option><option value="it">IT</option><option value="marketing">Marketing</option>
+          <select aria-label="Industry" value={industry} onChange={(e) => { setIndustry(e.target.value); setTopicId(""); }} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
+            <option value="">All industries</option>{industryOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
           <select aria-label="Topic" value={topicId} onChange={(e) => setTopicId(e.target.value)} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
             <option value="">All topics</option>
-            {tax?.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            <TopicOptions topics={tax?.topics} first={me?.profile?.industry} industry={industry || null} />
           </select>
         </div>
       )}

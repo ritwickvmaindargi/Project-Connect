@@ -2,11 +2,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
-import { LIMITS, MEDIA_PATH_RE, diaryLinkProblem } from "@connect/shared";
+import { LIMITS, MEDIA_PATH_RE, diaryLinkProblem, youtubeId } from "@connect/shared";
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
-import { useTaxonomy } from "@/lib/taxonomy";
+import { topicGroups, topicLabel, useTaxonomy, type Item } from "@/lib/taxonomy";
 import { Avatar, Badge, Button, Card, ErrorText, Select, TextArea, VerifiedBadge, cx } from "./ui";
 import { label } from "./status";
 import { ReportButton } from "./ReportButton";
@@ -20,6 +20,15 @@ export function timeAgo(d: string) {
   return fmtDate(d);
 }
 
+/** Companies can share YouTube videos (17 Dec). Played from youtube-nocookie.com, so nothing loads from YouTube until it plays. */
+export function YouTubeEmbed({ id, title }: { id: string; title?: string }) {
+  return (
+    <span className="my-3 block aspect-video w-full overflow-hidden rounded-md bg-black">
+      <iframe src={`https://www.youtube-nocookie.com/embed/${id}`} title={title ?? "YouTube video"} className="h-full w-full" loading="lazy"
+        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+    </span>
+  );
+}
 /** Blog bodies are Markdown (P1). Raw HTML is never rendered; links must be http(s); images https or uploaded here. */
 export function Markdown({ text }: { text: string }) {
   return (
@@ -28,7 +37,11 @@ export function Markdown({ text }: { text: string }) {
         skipHtml
         urlTransform={(url) => (/^https?:\/\//i.test(url) || url.startsWith("/") ? defaultUrlTransform(url) : "")}
         components={{
-          a: ({ href, children }) => <a href={href} rel="noopener nofollow ugc" target="_blank">{children}</a>,
+          // A YouTube link in a company blog plays in place.
+          a: ({ href, children }) => {
+            const vid = href ? youtubeId(href) : null;
+            return vid ? <YouTubeEmbed id={vid} /> : <a href={href} rel="noopener nofollow ugc" target="_blank">{children}</a>;
+          },
           // eslint-disable-next-line @next/next/no-img-element
           img: ({ src, alt }) => (typeof src === "string" && (src.startsWith("https://") || MEDIA_PATH_RE.test(src)) ? <img src={src} alt={alt ?? ""} loading="lazy" /> : null),
         }}
@@ -66,6 +79,7 @@ function TeamPhotoBlock({ post, onChanged }: { post: any; onChanged?: () => void
   return (
     <div className="mt-3 space-y-2">
       {post.body && <p className="whitespace-pre-line text-[15px] leading-relaxed">{post.body}</p>}
+      {post.videoId && <YouTubeEmbed id={post.videoId} />}
       <div className={cx("grid gap-1 overflow-hidden rounded-md", grid)}>
         {photos.map((ph, i) => (
           <button key={ph.id} type="button" onClick={() => setOpen(i)} className="block bg-canvas" aria-label={`Open photo ${i + 1} of ${photos.length}`}>
@@ -167,7 +181,10 @@ export function PostCard({ post, full, onChanged }: { post: any; full?: boolean;
             <img src={post.coverUrl} alt="" className={cx("mb-3 w-full rounded-md object-cover", full ? "max-h-80" : "max-h-48")} loading="lazy" />
           )}
           {full ? <h1 className="text-2xl font-semibold">{post.title}</h1> : <Link href={`/posts/${post.id}`} className="text-lg font-semibold hover:underline">{post.title}</Link>}
-          {full ? <div className="mt-3"><Markdown text={post.body ?? ""} /></div> : <p className="mt-1 text-sm text-muted">{post.excerpt} <Link href={`/posts/${post.id}`} className="text-brand-700 underline">Read</Link></p>}
+          {full ? <div className="mt-3"><Markdown text={post.body ?? ""} /></div> : <>
+            <p className="mt-1 text-sm text-muted">{post.excerpt} <Link href={`/posts/${post.id}`} className="text-brand-700 underline">Read</Link></p>
+            {post.videoId && <YouTubeEmbed id={post.videoId} title={post.title} />}
+          </>}
         </div>
       ) : post.type === "team_photo" && !editing ? (
         <TeamPhotoBlock post={post} onChanged={onChanged} />
@@ -203,8 +220,11 @@ export function PostCard({ post, full, onChanged }: { post: any; full?: boolean;
 
 function DiaryEditor({ post, onDone }: { post: any; onDone: () => void }) {
   const tax = useTaxonomy();
+  const { me } = useSession();
   const [body, setBody] = useState(post.body ?? "");
   const [topicId, setTopicId] = useState(String(post.topic?.id ?? ""));
+  // A post on a retired (non-industry) topic must move to an industry topic when edited.
+  useEffect(() => { if (tax && topicId && !tax.topics.some((t) => String(t.id) === topicId)) setTopicId(""); }, [tax, topicId]);
   const { busy, error, run } = useAction();
   const save = () => run(async () => {
     await api(`/posts/${post.id}`, { method: "PATCH", body: post.type === "diary" ? { body, topicId: Number(topicId) } : post.type === "team_photo" ? { caption: body } : { body } });
@@ -213,7 +233,7 @@ function DiaryEditor({ post, onDone }: { post: any; onDone: () => void }) {
   return (
     <div className="mt-2 space-y-2">
       <TextArea label={post.type === "team_photo" ? "Edit caption" : "Edit"} value={body} maxLength={LIMITS.diaryMax} onChange={(e) => setBody(e.target.value)} hint={`${body.length}/${LIMITS.diaryMax}`} />
-      {post.type === "diary" && tax && <Select label="Topic" value={topicId} onChange={(e) => setTopicId(e.target.value)} options={tax.topics.map((t) => ({ value: t.id, label: t.name }))} />}
+      {post.type === "diary" && tax && <Select label="Topic" placeholder="Choose an industry topic…" value={topicId} onChange={(e) => setTopicId(e.target.value)} options={topicGroups(tax.topics, me?.profile?.industry).flatMap((g) => g.topics).map((t) => ({ value: t.id, label: topicLabel(t) }))} />}
       <ErrorText error={error} />
       <div className="flex gap-2"><Button size="sm" busy={busy} onClick={save}>Save</Button><Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button></div>
     </div>
@@ -236,6 +256,13 @@ export function JobFeedCard({ job }: { job: any }) {
       <p className="mt-1 text-sm">{salaryText(job.salary)} · Visa sponsorship: {job.visaSponsorship ? "Yes" : "No"}</p>
     </article>
   );
+}
+
+/** Topic choices grouped by industry: posting topics are about the industry only (17 Dec). */
+export function TopicOptions({ topics, first, industry }: { topics?: Item[]; first?: string | null; industry?: string | null }) {
+  return <>{topicGroups(topics ?? [], first, industry).map((g) => (
+    <optgroup key={g.industry} label={g.label}>{g.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+  ))}</>;
 }
 
 /** POST-01 composer: plain text, 500 characters, one topic, LIMITS.dailyDiaries a day. */
@@ -265,7 +292,7 @@ export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <select aria-label="Topic" value={topicId} onChange={(e) => setTopicId(e.target.value)} disabled={left <= 0} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
           <option value="">Choose a topic…</option>
-          {tax?.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <TopicOptions topics={tax?.topics} first={me.profile?.industry} />
         </select>
         <span className={cx("text-xs", body.length > LIMITS.diaryMax - 50 ? "text-amber-800" : "text-muted")}>{body.length}/{LIMITS.diaryMax}</span>
         <span className="text-xs text-muted">· {left > 0 ? `${left} of ${LIMITS.dailyDiaries} left today` : "Daily limit reached. Back tomorrow."}</span>

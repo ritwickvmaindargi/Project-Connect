@@ -6,7 +6,7 @@ import { EMPLOYMENT_TYPES, SIZE_BANDS } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
-import { useTaxonomy } from "@/lib/taxonomy";
+import { industryOptions, locationOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Button, Card, ErrorText, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
 import { label } from "@/components/status";
 
@@ -26,11 +26,11 @@ export default function NewCompany() {
         <div className="grid gap-4 sm:grid-cols-2">
           <TextInput label="Company name" value={f.name} onChange={set("name")} error={fe.name} />
           <Select label="Type" value={f.type} onChange={set("type")} options={[{ value: "company", label: "Company" }, { value: "agency", label: "Staffing agency (manual review)" }]} />
-          <Select label="Industry" value={f.industry} onChange={set("industry")} options={[{ value: "it", label: "IT" }, { value: "marketing", label: "Marketing" }]} />
+          <Select label="Industry" value={f.industry} onChange={set("industry")} options={industryOptions} />
           <Select label="Size" value={f.sizeBand} onChange={set("sizeBand")} options={SIZE_BANDS.map((s) => ({ value: s, label: `${s} employees` }))} />
           <TextInput label="Website" value={f.website} onChange={set("website")} error={fe.website} />
           <TextInput label="Email domain" value={f.domain} onChange={set("domain")} error={fe.domain} placeholder="example.com" hint="One profile per domain" />
-          <Select label="Headquarters" value={f.hqLocationId} onChange={set("hqLocationId")} placeholder="Choose…" options={(tax?.locations ?? []).map((l) => ({ value: l.id, label: l.name }))} />
+          <Select label="Headquarters" value={f.hqLocationId} onChange={set("hqLocationId")} placeholder="Choose…" options={locationOptions(tax?.locations ?? []).map((l) => ({ value: l.id, label: l.name }))} />
         </div>
         <div className="mt-4"><TextArea label="About" value={f.about} onChange={set("about")} /></div>
         <h2 className="mt-6 mb-2 font-semibold">Your role there</h2>

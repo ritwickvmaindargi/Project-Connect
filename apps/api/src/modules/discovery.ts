@@ -46,7 +46,7 @@ export default async function discoveryRoutes(app: FastifyInstance) {
     const people = await db`
       WITH my_cos AS (SELECT DISTINCT company_id FROM employment_entries WHERE user_id = ${u.id} AND status <> 'rejected'),
       cand AS (
-        SELECT p.user_id, p.name, p.headline, p.avatar_url, p.primary_role_id, p.industry, r.name AS role_name,
+        SELECT p.user_id, p.name, p.headline, p.avatar_url, p.primary_role_id, p.industry, coalesce(r.name, p.custom_role) AS role_name,
           (SELECT array_agg(DISTINCT c.name) FROM employment_entries e JOIN companies c ON c.id = e.company_id
             WHERE e.user_id = p.user_id AND e.status <> 'rejected' AND e.company_id IN (SELECT company_id FROM my_cos)) AS shared
         FROM employee_profiles p JOIN users us ON us.id = p.user_id LEFT JOIN roles r ON r.id = p.primary_role_id

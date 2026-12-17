@@ -9,7 +9,7 @@ import { requireUser, requireVerified } from "../lib/auth.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { notify } from "../lib/notify.js";
 import {
-  assertCleanText, assertCompanyQuota, assertDiaryQuota, assertNotDuplicateComment, assertNotDuplicateDiary, companyPostsToday, diariesToday, isCompanyPoster, postFrom, requireCompanyPoster, shapePosts,
+  assertCleanText, assertNoPersonalVideo, assertCompanyQuota, assertDiaryQuota, assertNotDuplicateComment, assertNotDuplicateDiary, companyPostsToday, diariesToday, isCompanyPoster, postFrom, requireCompanyPoster, shapePosts,
   visibleTo, withinEditWindow,
 } from "../lib/posts.js";
 import { doc, params, parse } from "../lib/validate.js";
@@ -28,8 +28,9 @@ function decodeCursor(c?: string): { ts: Date; id: string } | null {
 }
 
 async function checkTopic(db: Db, topicId: number) {
-  const [t] = await db`SELECT 1 FROM topics WHERE id = ${topicId} AND active`;
-  if (!t) throw badRequest("Unknown topic");
+  // Posting topics are industry topics only (17 Dec). Retired general topics are inactive and have no industry.
+  const [t] = await db`SELECT 1 FROM topics WHERE id = ${topicId} AND active AND industry IS NOT NULL`;
+  if (!t) throw badRequest("Choose a topic about your industry", [{ field: "topicId", message: "Choose a topic about your industry" }]);
 }
 function checkDiaryText(body: string) {
   const p = diaryLinkProblem(body);
@@ -146,6 +147,7 @@ export default async function postRoutes(app: FastifyInstance) {
       if (b.topicId !== undefined) { await checkTopic(db, b.topicId); fields.topic_id = b.topicId; }
     } else if (p.type === "achievement") {
       fields.body = parse(AchievementUpdateSchema, req.body).body;
+      assertNoPersonalVideo([{ field: "body", text: fields.body as string }]);
       await assertCleanText(db, u.id, [{ field: "body", text: fields.body as string }], "achievement");
     } else if (p.type === "team_photo") {
       await requireCompanyPoster(db, u, p.author_company_id);
@@ -452,6 +454,7 @@ export default async function postRoutes(app: FastifyInstance) {
     const p = await visiblePost(params(req.params), u.id);
     const b = parse(CommentCreateSchema, req.body);
     if (b.asCompanyId) await requireCompanyPoster(db, u, b.asCompanyId);
+    else assertNoPersonalVideo([{ field: "body", text: b.body }]);
     await assertCleanText(db, u.id, [{ field: "body", text: b.body }], "comment");
     await assertNotDuplicateComment(db, u.id, p.id, b.body);
     let parentId: string | null = null;
@@ -487,6 +490,7 @@ export default async function postRoutes(app: FastifyInstance) {
     if (!mine) throw forbidden();
     if (!withinEditWindow(c.created_at)) throw forbidden(`Comments can only be edited for ${LIMITS.editWindowMinutes} minutes`);
     const b = parse(CommentUpdateSchema, req.body);
+    if (!c.as_company_id) assertNoPersonalVideo([{ field: "body", text: b.body }]);
     await assertCleanText(db, u.id, [{ field: "body", text: b.body }], "comment");
     await db`UPDATE comments SET body = ${b.body}, edited_at = now() WHERE id = ${c.id}`;
     return { ok: true };

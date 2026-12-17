@@ -4,15 +4,16 @@
  */
 import { fileURLToPath } from "node:url";
 import { hashPassword } from "../lib/crypto.js";
+import { INDUSTRIES } from "@connect/shared";
 import { createDb, type Sql } from "./index.js";
 import { CERTIFICATIONS, LOCATIONS, ROLES, SKILLS, TOPICS } from "./taxonomy.js";
 
 export async function seedTaxonomy(sql: Sql) {
-  for (const industry of ["it", "marketing"] as const) {
+  for (const industry of INDUSTRIES) {
     for (const name of ROLES[industry]) await sql`INSERT INTO roles (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
     for (const name of SKILLS[industry]) await sql`INSERT INTO skills (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
+    for (const name of TOPICS[industry]) await sql`INSERT INTO topics (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
   }
-  for (const name of TOPICS) await sql`INSERT INTO topics (name) VALUES (${name}) ON CONFLICT DO NOTHING`;
   for (const [name, issuer, industry] of CERTIFICATIONS) await sql`INSERT INTO cert_catalog (name, issuer, industry) VALUES (${name}, ${issuer}, ${industry}) ON CONFLICT DO NOTHING`;
   for (const [name, state, country] of LOCATIONS) await sql`INSERT INTO locations (name, state, country) VALUES (${name}, ${state}, ${country}) ON CONFLICT DO NOTHING`;
 }
@@ -90,9 +91,9 @@ export async function seedDemoContent(sql: Sql) {
   }
   for (const f of [asha, kabir]) await sql`INSERT INTO follows (follower_user_id, target_type, target_id) VALUES (${f}, 'company', ${acme.id}) ON CONFLICT DO NOTHING`;
 
-  const d1 = await post({ type: "diary", author_user_id: owner, topic_id: await topic("Leadership"), published_at: ago(30),
+  const d1 = await post({ type: "diary", author_user_id: owner, topic_id: await topic("Engineering"), published_at: ago(30),
     body: "We stopped doing status meetings and moved to a written update every Friday. Two months in: fewer interruptions, better decisions, and people who were quiet in meetings now write the most thoughtful updates." });
-  const d2 = await post({ type: "diary", author_user_id: kabir, topic_id: await topic("Freshers"), published_at: ago(20),
+  const d2 = await post({ type: "diary", author_user_id: kabir, topic_id: await topic("Engineering"), published_at: ago(20),
     body: "Third technical interview this month. What finally helped: explaining my thinking out loud before writing any code. The interviewer said that mattered more than the final answer." });
   const [ed] = await sql`INSERT INTO education (user_id, institution, degree, field, start_year, end_year) VALUES (${kabir}, 'College of Engineering Pune', 'B.Tech', 'Computer Engineering', 2022, 2026) RETURNING id`;
   await post({ type: "achievement", author_user_id: kabir, education_id: ed.id, published_at: ago(12), body: "Graduated! Grateful to my teachers and my batchmates." });

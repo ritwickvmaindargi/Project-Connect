@@ -103,3 +103,20 @@ Ritwick asked for automated filters for bad language and spam in posts, and a li
 - **R2 Duplicate diaries.** The same text (ignoring case and punctuation) as one of your own diaries from the last 7 days is blocked, deleted ones included.
 - **R3 Copy-paste comments (MOD-04).** A comment of 25+ characters that you already left on the same post, or on 3 other posts in the last 24 hours, is blocked. Short ones like "Congratulations!" can repeat.
 - **R4 Two diaries a day.** People can publish 2 diaries a day (India calendar day), down from 3. Deleted diaries still count; achievement posts (certifications, education) do not. *Guess:* the company limit (blogs and team photos) stays at 3 a day, since the ask was about user posts.
+
+## Industry-only posting topics (17 Dec 2026)
+
+Ritwick: "Posting topics need to be related to industry only." Guesses are marked.
+
+- **T1 Topic list.** Every topic now belongs to an industry. IT: Engineering, Product, Design, Data, Cloud and DevOps, Security, AI and machine learning, Testing and QA, Mobile development, IT services and support. Marketing: Digital marketing, Brand and content, Growth, SEO and search ads, Social media, Performance marketing, Marketing analytics, PR and communications, Email and CRM. *Guess:* the general career topics (Career growth, Interviews, Workplace, Learning, Leadership, Remote work, Freshers) are retired, not renamed. Migration `004_industry_topics.sql`; the database refuses an active topic with no industry, and admins must pick IT or Marketing when adding one.
+- **T2 Old posts.** Posts already on a retired topic keep their label and stay in feeds and search, but the retired topics leave every topic picker and filter. Editing such a diary or blog asks for an industry topic.
+- **T3 Any industry.** *Guess:* people can post in either industry's topics; their own industry's topics are listed first. Blocking cross-industry posting would stop, say, a marketer writing about a tool their engineers built.
+
+## Regions, industries, own roles and company videos (17 Dec 2026)
+
+Ritwick asked for more regions, more industries (HR and recruiting among them, where interviews can be discussed), a "my role is not mentioned" option with a text box, and YouTube links for companies but not for other users. Guesses are marked.
+
+- **U1 Regions.** The location list grows from 27 to about 100 places: more Indian cities, plus the Gulf, South and Southeast Asia, East Asia, Australia and New Zealand, the UK and Europe, the US and Canada, Africa and Latin America, and regional remote options. Lists show the country ("Dubai, United Arab Emirates"), India first. Admins can add a location with its two-letter country code. *Not changed:* salary currency stays a free three-letter code (default INR) and "per day" limits still use India time.
+- **U2 Industries.** Twelve industries: IT, Marketing, HR and recruiting, Finance and accounting, Sales and business development, Operations and supply chain, Consulting, Healthcare and life sciences, Education and training, Manufacturing and engineering, Media and creative, Legal and compliance. *Guess:* this list. Each has starter roles, skills and posting topics; some have certifications. HR and recruiting's topics include "Hiring and interviews". The list is fixed in code (`INDUSTRIES`); adding one needs a migration (005 widens the database checks).
+- **U3 My role is not listed.** The last choice in the profile's role list opens a text box (2–80 characters). The typed role shows on the profile, in people search and suggestions, and counts as a role for applying. Choosing a listed role clears it. *Guess:* only for people's profiles; jobs still pick a role from the list.
+- **U4 YouTube.** Companies can put YouTube links in blogs (an "Add video" box in the editor; the link plays inside the blog and the first video shows on the feed card), in team-photo captions, and in comments made as the company. People cannot: personal comments, achievement notes and diaries refuse YouTube links ("Only companies can share YouTube videos"). Videos play from youtube-nocookie.com.

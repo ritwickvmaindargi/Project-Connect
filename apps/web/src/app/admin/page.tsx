@@ -1,4 +1,5 @@
 "use client";
+import { industryLabel, industryOptions } from "@/lib/taxonomy";
 import Link from "next/link";
 import { useState } from "react";
 import { api, qs } from "@/lib/api";
@@ -128,7 +129,7 @@ function Accounts({ kind }: { kind: "users" | "companies" }) {
 function Taxonomy() {
   const { data, reload } = useApi<any>("/taxonomy?all=true");
   const [kind, setKind] = useState("roles");
-  const [f, setF] = useState({ name: "", industry: "it", issuer: "" });
+  const [f, setF] = useState({ name: "", industry: "it", issuer: "", country: "IN" });
   const { busy, error, run } = useAction();
   if (!data) return <Loading />;
   return (
@@ -136,15 +137,16 @@ function Taxonomy() {
       <Tabs tabs={["roles", "skills", "topics", "locations", "certifications"].map((k) => ({ id: k, label: k[0].toUpperCase() + k.slice(1) }))} value={kind} onChange={setKind} />
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <TextInput label="New item" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        {kind === "locations" && <TextInput label="Country code" value={f.country} maxLength={2} onChange={(e) => setF({ ...f, country: e.target.value.toUpperCase() })} hint="e.g. IN, AE, GB" />}
         {kind === "certifications" && <TextInput label="Issuer" value={f.issuer} onChange={(e) => setF({ ...f, issuer: e.target.value })} />}
-        {kind !== "locations" && <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} options={[{ value: "it", label: "IT" }, { value: "marketing", label: "Marketing" }, ...(kind !== "roles" ? [{ value: "", label: "Both" }] : [])]} />}
-        <Button busy={busy} onClick={() => run(async () => { await api(`/admin/taxonomy/${kind}`, { body: { name: f.name, ...(kind !== "locations" ? { industry: f.industry || null } : {}), ...(kind === "certifications" ? { issuer: f.issuer } : {}) } }); setF({ ...f, name: "", issuer: "" }); reload(); })}>Add</Button>
+        {kind !== "locations" && <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} options={[...industryOptions, ...(kind !== "roles" && kind !== "topics" ? [{ value: "", label: "Both" }] : [])]} />}
+        <Button busy={busy} onClick={() => run(async () => { await api(`/admin/taxonomy/${kind}`, { body: { name: f.name, ...(kind !== "locations" ? { industry: f.industry || null } : { country: f.country }), ...(kind === "certifications" ? { issuer: f.issuer } : {}) } }); setF({ ...f, name: "", issuer: "" }); reload(); })}>Add</Button>
       </div>
       <ErrorText error={error} />
       <ul className="grid gap-1 text-sm sm:grid-cols-2">
         {data[kind].map((x: any) => (
           <li key={x.id} className="flex items-center justify-between rounded px-2 py-1 hover:bg-canvas">
-            <span className={x.active ? "" : "text-muted line-through"}>{x.name} {x.issuer && <span className="text-xs text-muted">· {x.issuer}</span>} {x.industry && <span className="text-xs text-muted">({x.industry})</span>}</span>
+            <span className={x.active ? "" : "text-muted line-through"}>{x.name} {x.issuer && <span className="text-xs text-muted">· {x.issuer}</span>} {x.industry && <span className="text-xs text-muted">({industryLabel(x.industry)})</span>} {kind === "locations" && x.country && <span className="text-xs text-muted">({x.country})</span>}</span>
             <Button size="sm" variant="ghost" onClick={() => run(async () => { await api(`/admin/taxonomy/${kind}/${x.id}`, { method: "PATCH", body: { active: !x.active } }); reload(); })}>{x.active ? "Deactivate" : "Activate"}</Button>
           </li>
         ))}

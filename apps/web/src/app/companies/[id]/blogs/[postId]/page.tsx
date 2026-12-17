@@ -2,10 +2,10 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LIMITS } from "@connect/shared";
+import { LIMITS, youtubeId } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
-import { useTaxonomy } from "@/lib/taxonomy";
+import { topicLabel, useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Button, Card, ErrorText, ImagePickButton, Loading, PageHeader, Select, Tabs, TextInput } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
 import { Markdown } from "@/components/posts";
@@ -52,7 +52,7 @@ export default function BlogEditor() {
         <div className="space-y-4">
           <TextInput label="Title" value={f.title} maxLength={LIMITS.blogTitleMax} onChange={(e) => setF({ ...f, title: e.target.value })} error={fe.title} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Select label="Topic" value={f.topicId} onChange={(e) => setF({ ...f, topicId: e.target.value })} placeholder="Choose…" options={(tax?.topics ?? []).map((t) => ({ value: t.id, label: t.name }))} error={fe.topicId} />
+            <Select label="Topic" value={f.topicId} onChange={(e) => setF({ ...f, topicId: e.target.value })} placeholder="Choose…" options={(tax?.topics ?? []).map((t) => ({ value: t.id, label: topicLabel(t) }))} error={fe.topicId} />
             <div className="space-y-1">
               <TextInput label="Cover image (optional)" placeholder="Upload, or paste an https:// link" value={f.coverUrl} onChange={(e) => setF({ ...f, coverUrl: e.target.value })} error={fe.coverUrl} />
               <ImagePickButton busy={img.busy} onPick={async ([file]) => { const url = await uploadBlogImage(file); if (url) setF((x) => ({ ...x, coverUrl: url })); }}>Upload cover</ImagePickButton>
@@ -68,9 +68,9 @@ export default function BlogEditor() {
                 <div className="mt-1"><ImagePickButton variant="ghost" busy={img.busy} onPick={async ([file]) => {
                   const url = await uploadBlogImage(file);
                   if (url) setF((x) => ({ ...x, body: `${x.body}${x.body && !x.body.endsWith("\n") ? "\n\n" : ""}![Describe the image](${url})\n` }));
-                }}>+ Insert image</ImagePickButton></div>
+                }}>+ Insert image</ImagePickButton> <VideoLinkAdder onAdd={(url) => setF((x) => ({ ...x, body: `${x.body}${x.body && !x.body.endsWith("\n") ? "\n\n" : ""}[Watch the video](${url})\n` }))} /></div>
                 <p className="mt-1 text-xs text-muted">
-                  {f.body.length.toLocaleString("en-IN")}/{LIMITS.blogMax.toLocaleString("en-IN")} · Formatting: <code>## Heading</code>, <code>- list item</code>, <code>[link text](https://…)</code>, <code>![image description](https://…)</code>, <code>**bold**</code>
+                  {f.body.length.toLocaleString("en-IN")}/{LIMITS.blogMax.toLocaleString("en-IN")} · Formatting: <code>## Heading</code>, <code>- list item</code>, <code>[link text](https://…)</code>, <code>![image description](https://…)</code>, <code>**bold**</code>, <code>[Watch](https://youtu.be/…)</code> for a YouTube video
                 </p>
               </>
             ) : (
@@ -95,5 +95,18 @@ export default function BlogEditor() {
         </div>
       </Card>
     </div>
+  );
+}
+
+/** Companies can share YouTube videos (17 Dec): the link plays in the blog. */
+function VideoLinkAdder({ onAdd }: { onAdd: (url: string) => void }) {
+  const [url, setUrl] = useState("");
+  const ok = !!youtubeId(url);
+  return (
+    <span className="ml-2 inline-flex items-center gap-1">
+      <input aria-label="YouTube link" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Paste a YouTube link"
+        className="w-56 rounded-md border border-line px-2 py-1 text-sm focus:border-brand-600 focus:outline-none" />
+      <Button size="sm" variant="ghost" disabled={!ok} onClick={() => { onAdd(url.trim()); setUrl(""); }}>+ Add video</Button>
+    </span>
   );
 }

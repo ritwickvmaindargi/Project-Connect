@@ -50,6 +50,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     const { kind } = parse(KindParam, req.params);
     const b = parse(TaxonomyItemSchema, req.body);
     if (kind === "roles" && !b.industry) throw badRequest("Roles need an industry");
+    if (kind === "topics" && !b.industry) throw badRequest("Topics need an industry: posting topics are about the industry only");
     if (kind === "certifications" && !b.issuer) throw badRequest("Certifications need an issuer");
     const row = kind === "locations"
       ? { name: b.name, state: b.state ?? null, country: b.country ?? "IN", active: b.active }
@@ -79,6 +80,9 @@ export default async function adminRoutes(app: FastifyInstance) {
     if (!Object.keys(fields).length) return { ok: true };
     const [before] = await db`SELECT * FROM ${db(table(kind))} WHERE id = ${id}`;
     if (!before) throw notFound("Item");
+    if (kind === "topics" && (fields.active ?? before.active) && !(fields.industry !== undefined ? fields.industry : before.industry)) {
+      throw badRequest("Topics need an industry: posting topics are about the industry only");
+    }
     await db`UPDATE ${db(table(kind))} SET ${db(fields as any)} WHERE id = ${id}`;
     await audit(db, u.id, "taxonomy.update", kind, String(id), before, fields);
     return { ok: true };
