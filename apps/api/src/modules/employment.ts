@@ -17,6 +17,7 @@ import { getCompany, requireCompanyRole, requireVerifiedCompany } from "../lib/c
 import { endCompanyRoles, entryAuditView, getEntry, updateEntry } from "../lib/employment.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
+import { assertCanAddExperience } from "../lib/profile.js";
 import { doc, params, parse } from "../lib/validate.js";
 
 const tags = ["employment"];
@@ -46,6 +47,7 @@ export default async function employmentRoutes(app: FastifyInstance) {
   app.post("/me/employment", { schema: doc({ tags, summary: "Add an employment entry; it goes to the company for approval (VER-01)", body: EmploymentCreateSchema }) }, async (req, reply) => {
     const u = requireVerified(req);
     const b = parse(EmploymentCreateSchema, req.body);
+    await assertCanAddExperience(db, u.id);
     const c = await getCompany(db, b.companyId);
     if (c.status === "suspended") throw badRequest("This company is suspended");
     if (b.isCurrent) {

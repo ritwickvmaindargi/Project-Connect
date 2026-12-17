@@ -112,7 +112,7 @@ export default async function socialRoutes(app: FastifyInstance) {
       ORDER BY similarity(p.name, ${q.q}) DESC, p.name LIMIT ${q.pageSize} OFFSET ${offset}`;
     return {
       total: rows[0]?.total ?? 0, page: q.page,
-      items: rows.map((p) => ({ id: p.id, name: p.name, headline: p.headline, isFresher: p.career_stage === "fresher", role: p.role_name, location: p.location_name, currentCompany: p.current_company })),
+      items: rows.map((p) => ({ id: p.id, name: p.name, headline: p.headline, isFresher: p.career_stage === "fresher", isStudent: p.career_stage === "student", role: p.role_name, location: p.location_name, currentCompany: p.current_company })),
     };
   });
 }

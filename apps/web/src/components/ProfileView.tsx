@@ -28,7 +28,7 @@ export function ProfileView({ id }: { id: string }) {
           <div className="flex items-start gap-4">
           <Avatar src={p.avatarUrl} name={p.name} size={88} />
           <div>
-            <h1 className="text-2xl font-semibold text-brand-800">{p.name} {p.isFresher && <Badge tone="info">Fresher</Badge>}</h1>
+            <h1 className="text-2xl font-semibold text-brand-800">{p.name} {p.isFresher && <Badge tone="info">Fresher</Badge>}{p.isStudent && <Badge tone="info">Student</Badge>}</h1>
             <p className="text-muted">{p.headline}</p>
             <p className="mt-1 text-sm text-muted">{[p.primaryRole?.name, p.location?.name, industryLabel(p.industry)].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-sm text-muted">{p.followers} followers · {p.following} following · Verified work history: {p.verifiedWorkHistory.verified} of {p.verifiedWorkHistory.total}</p>
@@ -64,7 +64,7 @@ export function ProfileView({ id }: { id: string }) {
         {p.summary && <p className="mt-4 whitespace-pre-line text-sm">{p.summary}</p>}
         {p.skills.length > 0 && <div className="mt-3 flex flex-wrap gap-1">{p.skills.map((s: any) => <Badge key={s.id}>{s.name}</Badge>)}</div>}
       </Card>
-      {!p.isFresher && (
+      {!p.isFresher && !p.isStudent && (
         <Card title="Experience">
           <ul className="divide-y divide-line">
             {p.experience.map((e: any) => (

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CAREER_STAGES, CAREER_STAGE_LABELS } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
@@ -33,7 +34,7 @@ export default function Signup() {
           <Field label="I am a">
             {() => (
               <div className="flex gap-4 text-sm">
-                {[["working", "Working professional"], ["fresher", "Fresher"]].map(([v, l]) => (
+                {CAREER_STAGES.map((v) => [v, CAREER_STAGE_LABELS[v]]).map(([v, l]) => (
                   <label key={v} className="flex items-center gap-2">
                     <input type="radio" name="stage" checked={f.careerStage === v} onChange={() => setF({ ...f, careerStage: v })} /> {l}
                   </label>

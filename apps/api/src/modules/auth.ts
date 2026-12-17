@@ -89,7 +89,7 @@ export default async function authRoutes(app: FastifyInstance) {
     if (!u) {
       // New account: the client must collect career stage, age and terms first (ACC-01/02).
       if (!b.careerStage || b.confirmAge18 !== true || b.acceptTerms !== true)
-        throw new HttpError(428, "signup_details_required", "Choose Working professional or Fresher, confirm you are 18 or over, and accept the terms");
+        throw new HttpError(428, "signup_details_required", "Choose Working professional, Fresher or Student, confirm you are 18 or over, and accept the terms");
       u = await db.begin(async (tx) => {
         const [n] = await tx<{ id: string; status: string; google_sub: string }[]>`
           INSERT INTO users (email, google_sub, email_verified_at, terms_accepted_at, age_confirmed_at)

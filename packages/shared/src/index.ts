@@ -12,7 +12,9 @@ import { z } from "zod";
 export const INDUSTRIES = [
   "it", "marketing", "hr", "finance", "sales", "operations", "consulting", "healthcare", "education", "engineering", "media", "legal",
 ] as const;
-export const CAREER_STAGES = ["working", "fresher"] as const;
+/** 17 Dec: Students and Freshers cannot add work experience; only Working professionals can. */
+export const CAREER_STAGES = ["working", "fresher", "student"] as const;
+export const CAREER_STAGE_LABELS: Record<(typeof CAREER_STAGES)[number], string> = { working: "Working professional", fresher: "Fresher", student: "Student" };
 export const PLATFORM_ROLES = ["user", "moderator", "admin"] as const;
 export const COMPANY_TYPES = ["company", "agency"] as const;
 export const SIZE_BANDS = ["1-10", "11-50", "51-200", "201-1000", "1001-5000", "5000+"] as const;
@@ -81,6 +83,7 @@ export const NOTIFICATION_TYPES = [
   "comment_replied",
   "post_liked",
   "photo_tagged",
+  "post_tagged",
   "post_off_topic",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -114,6 +117,7 @@ export const LIMITS = {
   teamPhotosMax: 10, // POST-03
   teamPhotoCaptionMax: 500, // POST-03
   teamPhotoTagsMax: 20, // POST-03
+  diaryTagsMax: 10, // 17 Dec: people tagged in one diary
   requiredCertsMax: 2, // Phase 3: must-have certifications per job
   offTopicFlagThreshold: 3, // Q4: readers' off-topic flags before a post leaves its topic
 } as const;
@@ -413,8 +417,11 @@ export function diaryLinkProblem(text: string): string | null {
 export const DiaryCreateSchema = z.object({
   body: z.string().trim().min(1, "Write something first").max(LIMITS.diaryMax, `Keep it under ${LIMITS.diaryMax} characters`),
   topicId: z.number().int().positive({ error: "Choose a topic" }),
+  /** 17 Dec: tag your current company, verified colleagues and your followers. */
+  taggedUserIds: z.array(id).max(LIMITS.diaryTagsMax, `Tag up to ${LIMITS.diaryTagsMax} people`).default([]),
+  taggedCompanyId: id.nullable().optional(),
 });
-export const DiaryUpdateSchema = DiaryCreateSchema.partial();
+export const DiaryUpdateSchema = DiaryCreateSchema.pick({ body: true, topicId: true }).partial();
 
 /** An https:// link, or an image uploaded here (/api/media/...). */
 const httpsUrl = z.string().trim().max(1000).refine((u) => MEDIA_PATH_RE.test(u) || (u.startsWith("https://") && z.string().url().safeParse(u).success), { message: "Use an https:// link or upload an image" });

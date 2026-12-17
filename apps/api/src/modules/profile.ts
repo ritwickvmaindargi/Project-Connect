@@ -58,6 +58,15 @@ export default async function profileRoutes(app: FastifyInstance) {
       const [r] = await db`SELECT 1 FROM roles WHERE id = ${b.primaryRoleId} AND active`;
       if (!r) throw badRequest("Unknown role");
     }
+    if (b.careerStage && b.careerStage !== "working") {
+      // 17 Dec: Freshers and Students have no work experience, so the switch needs an empty experience list.
+      const [e] = await db`SELECT 1 FROM employment_entries WHERE user_id = ${u.id} LIMIT 1`;
+      if (e) {
+        const label = b.careerStage === "student" ? "Student" : "Fresher";
+        throw badRequest(`A ${label} has no work experience. Remove your work experience entries first, or stay a Working professional.`,
+          [{ field: "careerStage", message: `Remove your work experience to become a ${label}` }]);
+      }
+    }
     if (b.locationId) {
       const [l] = await db`SELECT 1 FROM locations WHERE id = ${b.locationId} AND active`;
       if (!l) throw badRequest("Unknown location");
