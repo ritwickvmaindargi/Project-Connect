@@ -32,7 +32,7 @@ Proposed success measures (first six months, to be calibrated)
 
 - Transparent by default. Salary, visa terms, company policies, and application status are visible.
 
-- Calm feed. Text-first posts for employees, posting limits, no reposts, no ads, no unrelated content.
+- Calm feed. Text-first posts for employees, posting limits (reshares count toward them), no ads, no unrelated content.
 
 - Privacy for job seekers. Open-to-work and applications are never exposed to the current employer.
 
@@ -64,7 +64,7 @@ Confirmed by the product owner
 
 - Company profiles are created by a verified user, then verified by email domain.
 
-- Threaded comments with edit and delete, a single Like reaction, no reposts, no direct messages.
+- Threaded comments with edit and delete, a single Like reaction, reshares (17 Dec), no direct messages.
 
 - Education and certifications are self-declared with an optional credential link.
 
@@ -204,7 +204,7 @@ Priority: M = must have, S = should have, C = could have. Phase is shown in sect
 
 - REA-01 (M) One Like reaction on posts and comments, with a count.
 
-- FEED-01 (M) Home has two tabs. Following is chronological, from accounts the user follows. Explore is the latest posts, filterable by industry and topic. There are no ads, no reposts, and no injected unrelated content.
+- FEED-01 (M) Home has two tabs. Following is chronological, from accounts the user follows. Explore is the latest posts, filterable by industry and topic. There are no ads and no injected unrelated content. Reshares (17 Dec) appear in Following, not in Explore.
 
 - FEED-02 (S) Users can mute topics.
 

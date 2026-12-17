@@ -1,4 +1,5 @@
 import { LIMITS, YOUTUBE_PEOPLE_MESSAGE, hasYouTubeLink, youtubeId } from "@connect/shared";
+import type { PendingQuery, Row } from "postgres";
 import type { Db } from "../db/index.js";
 import type { AuthUser } from "./auth.js";
 import { getCompany, memberRole } from "./company.js";
@@ -29,9 +30,12 @@ export async function isCompanyPoster(db: Db, userId: string | null, companyId: 
 /** Start of "today" in India time (P3), as a SQL fragment. */
 const todayStart = (db: Db) => db`(date_trunc('day', now() AT TIME ZONE ${LIMITS.postDayTimeZone}) AT TIME ZONE ${LIMITS.postDayTimeZone})`;
 
-/** POST-01 / A5: diaries published today by this person, deleted ones included (P3). */
+/**
+ * POST-01 / A5: a person's own posts published today, deleted ones included (P3). Diaries and reshares share
+ * the same daily limit (17 Dec); achievement cards from the profile do not count.
+ */
 export async function diariesToday(db: Db, userId: string) {
-  const [r] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM posts WHERE type = 'diary' AND author_user_id = ${userId} AND published_at >= ${todayStart(db)}`;
+  const [r] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM posts WHERE type IN ('diary','reshare') AND author_user_id = ${userId} AND published_at >= ${todayStart(db)}`;
   return r.n;
 }
 /** POST-05 / A5: company feed posts published today (blogs and team photos). Job posts do not count. */
@@ -40,7 +44,7 @@ export async function companyPostsToday(db: Db, companyId: string) {
   return r.n;
 }
 export async function assertDiaryQuota(db: Db, userId: string) {
-  if ((await diariesToday(db, userId)) >= LIMITS.dailyDiaries) throw tooMany(`You can post ${LIMITS.dailyDiaries} diaries a day. Try again tomorrow.`);
+  if ((await diariesToday(db, userId)) >= LIMITS.dailyDiaries) throw tooMany(`You can post ${LIMITS.dailyDiaries} times a day, diaries and reshares together. Try again tomorrow.`);
 }
 export async function assertCompanyQuota(db: Db, companyId: string) {
   if ((await companyPostsToday(db, companyId)) >= LIMITS.dailyCompanyPosts) throw tooMany(`A company can publish ${LIMITS.dailyCompanyPosts} posts a day. Try again tomorrow.`);
@@ -92,8 +96,9 @@ export const withinEditWindow = (from: Date | null) => !!from && Date.now() - fr
  * Feed visibility for a viewer, as a SQL fragment on alias `p` (posts), `au` (author user), `co` (company):
  * published, author and company active, nothing from accounts the viewer blocked or muted, nothing from
  * people who blocked the viewer, and nothing in topics the viewer muted (FEED-02).
+ * A reshare is visible only while the post it reshares is visible to the same viewer under the same rules.
  */
-export function visibleTo(db: Db, viewerId: string | null, opts: { includeMutes?: boolean } = {}) {
+export function visibleTo(db: Db, viewerId: string | null, opts: { includeMutes?: boolean; nested?: boolean } = {}): PendingQuery<Row[]> {
   const mutes = opts.includeMutes !== false;
   return db`
     p.status = 'published' AND au.status = 'active' AND (co.id IS NULL OR co.status = 'active')
@@ -104,7 +109,8 @@ export function visibleTo(db: Db, viewerId: string | null, opts: { includeMutes?
       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = p.author_user_id AND p.author_company_id IS NULL
         AND b.blocked_type = 'user' AND b.blocked_id = ${viewerId} AND b.kind = 'block')
       ${mutes ? db`AND (p.topic_id IS NULL OR NOT EXISTS (SELECT 1 FROM topic_mutes tm WHERE tm.user_id = ${viewerId} AND tm.topic_id = p.topic_id))` : db``}
-    ` : db``}`;
+    ` : db``}
+    ${opts.nested ? db`` : db`AND (p.reshare_of IS NULL OR p.reshare_of IN (SELECT p.id FROM ${postFrom(db)} WHERE ${visibleTo(db, viewerId, { ...opts, nested: true })}))`}`;
 }
 
 /** Base FROM clause matching `visibleTo` aliases. */
@@ -130,6 +136,8 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
       t.name AS topic_name,
       (SELECT count(*)::int FROM reactions r WHERE r.target_type = 'post' AND r.target_id = p.id) AS like_count,
       (SELECT count(*)::int FROM comments c WHERE c.post_id = p.id AND c.status = 'active') AS comment_count,
+      (SELECT count(*)::int FROM posts r WHERE r.reshare_of = p.id AND r.status = 'published') AS reshare_count,
+      ${viewerId ? db`EXISTS (SELECT 1 FROM posts r WHERE r.reshare_of = p.id AND r.author_user_id = ${viewerId} AND r.status = 'published')` : db`false`} AS viewer_reshared,
       ${viewerId ? db`EXISTS (SELECT 1 FROM reactions r WHERE r.target_type = 'post' AND r.target_id = p.id AND r.user_id = ${viewerId})` : db`false`} AS viewer_liked,
       ${viewerId ? db`EXISTS (SELECT 1 FROM post_flags f WHERE f.post_id = p.id AND f.user_id = ${viewerId} AND f.topic_id IS NOT DISTINCT FROM p.topic_id)` : db`false`} AS viewer_flagged,
       ed.institution, ed.degree, ed.field AS ed_field, ed.start_year, ed.end_year,
@@ -147,6 +155,13 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
     }
   }
   const byId = new Map(rows.map((r) => [r.id as string, r]));
+  // Reshares (17 Dec) carry the original post, shaped for this viewer, or null once it is no longer visible.
+  const originalIds = [...new Set(rows.filter((r) => r.reshare_of).map((r) => r.reshare_of as string))];
+  const originals = new Map<string, any>();
+  if (originalIds.length) {
+    const vis = await db`SELECT p.id FROM ${postFrom(db)} WHERE p.id = ANY(${originalIds}::uuid[]) AND ${visibleTo(db, viewerId, { includeMutes: false })}`;
+    for (const o of await shapePosts(db, vis.map((r) => r.id as string), viewerId)) originals.set(o.id, o);
+  }
   // Team photos (POST-03): photos in order, and tags the tagged people have not removed.
   const photoIds = rows.filter((r) => r.type === "team_photo").map((r) => r.id as string);
   const photos = new Map<string, { id: string; url: string; width: number; height: number }[]>();
@@ -220,6 +235,11 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
       canEdit: editable,
       editableUntil: p.status === "published" && owns ? new Date(p.published_at.getTime() + LIMITS.editWindowMinutes * 60e3) : null,
       canDelete: owns && p.status !== "deleted" && p.status !== "removed",
+      reshareOf: p.type === "reshare" ? originals.get(p.reshare_of) ?? null : undefined,
+      reshareCount: p.reshare_count,
+      viewerReshared: p.viewer_reshared,
+      // Anyone signed in can reshare someone else's published post (not their own, and not a reshare itself).
+      canReshare: !!viewerId && p.type !== "reshare" && p.status === "published" && (isCompany || p.author_user_id !== viewerId),
     };
   });
 }

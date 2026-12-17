@@ -86,6 +86,7 @@ export const NOTIFICATION_TYPES = [
   "post_tagged",
   "post_off_topic",
   "agency_job_tagged",
+  "post_reshared",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -110,7 +111,7 @@ export const LIMITS = {
   blogMax: 50000, // POST-04
   blogTitleMax: 200,
   commentMax: 1000, // CMT-01
-  dailyDiaries: 2, // POST-01, A5; lowered from 3 at the product owner's request (R4)
+  dailyDiaries: 2, // POST-01, A5; lowered from 3 at the product owner's request (R4). Reshares count toward it too (17 Dec).
   dailyCompanyPosts: 2, // POST-05, A5; lowered from 3 to match people (Ritwick, 17 Dec)
   editWindowMinutes: 15, // POST-06, CMT-02
   postDayTimeZone: "Asia/Kolkata", // P3: "per day" means a calendar day in India time
@@ -395,7 +396,7 @@ export const TaxonomyItemSchema = z.object({
 // ---------------------------------------------------------------------------
 // Content (Phase 2: POST, CMT, REA, FEED, SRCH-04)
 // ---------------------------------------------------------------------------
-export const POST_TYPES = ["diary", "achievement", "blog", "team_photo"] as const;
+export const POST_TYPES = ["diary", "achievement", "blog", "team_photo", "reshare"] as const;
 export type PostType = (typeof POST_TYPES)[number];
 
 /** POST-01: diaries are plain text with no links. Returns a message when the text looks like it contains a link. */
@@ -424,6 +425,10 @@ export const DiaryCreateSchema = z.object({
   taggedCompanyId: id.nullable().optional(),
 });
 export const DiaryUpdateSchema = DiaryCreateSchema.pick({ body: true, topicId: true }).partial();
+/** 17 Dec: reshare someone else's post, with an optional note (plain text, no links, like a diary). */
+export const ReshareSchema = z.object({
+  body: z.string().trim().max(LIMITS.diaryMax, `Keep it under ${LIMITS.diaryMax} characters`).default(""),
+});
 
 /** An https:// link, or an image uploaded here (/api/media/...). */
 const httpsUrl = z.string().trim().max(1000).refine((u) => MEDIA_PATH_RE.test(u) || (u.startsWith("https://") && z.string().url().safeParse(u).success), { message: "Use an https:// link or upload an image" });
@@ -497,6 +502,6 @@ export const LABELS = {
     operations: "Operations and supply chain", consulting: "Consulting", healthcare: "Healthcare and life sciences", education: "Education and training",
     engineering: "Manufacturing and engineering", media: "Media and creative", legal: "Legal and compliance",
   },
-  postType: { diary: "Diary", achievement: "Achievement", blog: "Blog", team_photo: "Team photo" },
+  postType: { diary: "Diary", achievement: "Achievement", blog: "Blog", team_photo: "Team photo", reshare: "Reshare" },
   jobStatus: { draft: "Draft", open: "Open", finalized: "Position finalized", deleted: "Deleted", auto_closed: "Closed" },
 } as const;

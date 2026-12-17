@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
   AchievementUpdateSchema, BlogSchema, BlogUpdateSchema, CommentCreateSchema, CommentUpdateSchema, DiaryCreateSchema, DiaryUpdateSchema,
-  FeedQuerySchema, LIMITS, PostSearchSchema, TeamPhotoSchema, TeamPhotoUpdateSchema, diaryLinkProblem,
+  FeedQuerySchema, LIMITS, PostSearchSchema, ReshareSchema, TeamPhotoSchema, TeamPhotoUpdateSchema, diaryLinkProblem,
 } from "@connect/shared";
 import type { Db } from "../db/index.js";
 import { requireUser, requireVerified } from "../lib/auth.js";
@@ -139,7 +139,38 @@ export default async function postRoutes(app: FastifyInstance) {
     return (await shapePosts(db, [id], u.id, { full: true }))[0];
   });
 
-  app.get("/me/post-quota", { schema: doc({ tags, summary: "Diaries left today, and posts left today for each company I can post for" }) }, async (req) => {
+  // ---- Reshares (17 Dec) -------------------------------------------------------------------
+  // Reshare someone else's post to your profile and your followers' feeds, with an optional note.
+  // A reshare is one of your 2 posts a day, the same as a diary.
+  app.post("/posts/:id/reshare", { schema: doc({ tags, summary: "Reshare someone else's post with an optional note; counts toward your 2 posts a day", body: ReshareSchema }), config: postLimit }, async (req, reply) => {
+    const u = requireVerified(req);
+    const b = parse(ReshareSchema, req.body ?? {});
+    let orig = await loadPost(db, params(req.params));
+    if (orig.type === "reshare") orig = await loadPost(db, orig.reshare_of); // resharing a reshare shares the original
+    const [vis] = await db`SELECT p.id FROM ${postFrom(db)} WHERE p.id = ${orig.id} AND ${visibleTo(db, u.id, { includeMutes: false })}`;
+    if (!vis) throw notFound("Post");
+    if (!orig.author_company_id && orig.author_user_id === u.id) throw badRequest("You can't reshare your own post");
+    if (b.body) {
+      checkDiaryText(b.body);
+      await assertCleanText(db, u.id, [{ field: "body", text: b.body }], "diary");
+    }
+    const id = await db.begin(async (tx) => {
+      await tx`SELECT pg_advisory_xact_lock(hashtext(${"diary:" + u.id}))`; // same daily count as diaries
+      const [dup] = await tx`SELECT 1 FROM posts WHERE type = 'reshare' AND author_user_id = ${u.id} AND reshare_of = ${orig.id} AND status = 'published'`;
+      if (dup) throw badRequest("You already reshared this post");
+      await assertDiaryQuota(tx, u.id);
+      const [p] = await tx`INSERT INTO posts (type, author_user_id, body, reshare_of, published_at) VALUES ('reshare', ${u.id}, ${b.body}, ${orig.id}, now()) RETURNING id`;
+      return p.id as string;
+    });
+    if (!orig.author_company_id) {
+      const [me] = await db`SELECT name FROM employee_profiles WHERE user_id = ${u.id}`;
+      await notify(db, [orig.author_user_id], "post_reshared", { text: `${me.name} reshared your post.`, link: `/posts/${id}` });
+    }
+    reply.code(201);
+    return (await shapePosts(db, [id], u.id, { full: true }))[0];
+  });
+
+  app.get("/me/post-quota", { schema: doc({ tags, summary: "Posts left today (diaries and reshares together), and posts left today for each company I can post for" }) }, async (req) => {
     const u = requireUser(req);
     const cos = await db`SELECT m.company_id, c.name, c.verification_status FROM company_members m JOIN companies c ON c.id = m.company_id
                          WHERE m.user_id = ${u.id} AND m.role IN ('owner','admin','content_editor')`;
@@ -205,6 +236,10 @@ export default async function postRoutes(app: FastifyInstance) {
         fields.body = b.body;
       }
       if (b.topicId !== undefined) { await checkTopic(db, b.topicId); fields.topic_id = b.topicId; }
+    } else if (p.type === "reshare") {
+      const body = parse(ReshareSchema, req.body).body;
+      if (body) { checkDiaryText(body); await assertCleanText(db, u.id, [{ field: "body", text: body }], "diary"); }
+      fields.body = body;
     } else if (p.type === "achievement") {
       fields.body = parse(AchievementUpdateSchema, req.body).body;
       assertNoPersonalVideo([{ field: "body", text: fields.body as string }]);
@@ -252,7 +287,7 @@ export default async function postRoutes(app: FastifyInstance) {
     return (await shapePosts(db, [p.id], viewer, { full: true }))[0];
   });
 
-  app.get("/users/:id/posts", { schema: doc({ tags, summary: "A person's diaries and achievements, newest first", query: FeedQuerySchema, auth: false }) }, async (req) => {
+  app.get("/users/:id/posts", { schema: doc({ tags, summary: "A person's diaries, achievements and reshares, newest first", query: FeedQuerySchema, auth: false }) }, async (req) => {
     const userId = params(req.params);
     const q = parse(FeedQuerySchema, req.query);
     const viewer = req.user?.id ?? null;
@@ -334,7 +369,7 @@ export default async function postRoutes(app: FastifyInstance) {
     const q = parse(FeedQuerySchema, req.query);
     const cur = decodeCursor(q.cursor);
     const rows = await db`SELECT p.id, p.published_at FROM ${postFrom(db)}
-      WHERE ${visibleTo(db, u.id)}
+      WHERE ${visibleTo(db, u.id)} AND p.type <> 'reshare' -- Explore shows original posts; reshares go to followers
       ${q.topicId ? db`AND p.topic_id = ${q.topicId} AND p.off_topic_at IS NULL` : db``}
       ${q.industry ? db`AND coalesce(co.industry, ap.industry) = ${q.industry}` : db``}
       ${cur ? db`AND (p.published_at, p.id) < (${cur.ts}, ${cur.id})` : db``}
@@ -348,7 +383,7 @@ export default async function postRoutes(app: FastifyInstance) {
     const q = parse(PostSearchSchema, req.query);
     const viewer = req.user?.id ?? null;
     const rows = await db`SELECT p.id, count(*) OVER()::int AS total FROM ${postFrom(db)}
-      WHERE ${visibleTo(db, viewer, { includeMutes: false })}
+      WHERE ${visibleTo(db, viewer, { includeMutes: false })} AND p.type <> 'reshare'
       ${q.q ? db`AND p.search @@ websearch_to_tsquery('english', ${q.q})` : db``}
       ${q.topicId ? db`AND p.topic_id = ${q.topicId} AND p.off_topic_at IS NULL` : db``}
       ${q.type ? db`AND p.type = ${q.type}` : db``}

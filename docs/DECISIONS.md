@@ -138,3 +138,12 @@ Ritwick: "users can tag their company and their verified colleagues and their fo
 - **W2 Consent.** Tagged people are notified ("post_tagged") and can remove their tag. The company's Owners and Admins are notified and can remove the company tag. The post shows "With … at …".
 - **W3 Students.** Career stage now has three choices: Working professional, Fresher, Student (sign-up and profile). Students get a Student badge and, like Freshers, can apply for jobs without work experience.
 - **W4 No experience for Freshers and Students.** They cannot add work experience entries, and cannot create a company profile (creating one adds your job there). *Guess:* switching to Fresher or Student is refused while you still have work experience entries; remove them first. Internships are not handled separately: a student who wants to list one stays a Working professional.
+
+## Reshares (17 Dec 2026)
+
+Ritwick: "Among the two posts you can post on a day you can also reshare others post to your profile and feed." This replaces the BRD's "no reposts". Guesses are marked.
+
+- **X1 Daily limit.** A reshare is one of a person's 2 posts a day, shared with diaries ("1 of 2 posts left today"). A deleted reshare still counts, like a deleted diary. Achievement cards from the profile still do not count.
+- **X2 What can be reshared.** Anyone with a verified email can reshare someone else's published diary, achievement, company blog or team photo, with an optional note (plain text, 500 characters, no links, same text filters as diaries; editable for 15 minutes). Not your own post, not a draft, and a post only once while that reshare is up. Resharing a reshare shares the original. *Guess:* companies cannot reshare.
+- **X3 Where it shows.** On the resharer's profile and in their followers' Following feed, as "Name reshared" with the note and the original inside. *Guess:* not in Explore or post search, so the same post doesn't appear twice there. Blocks, mutes and removals of the original apply to the reshare too; when the original is deleted or removed, the reshare disappears from lists.
+- **X4 Counts and alerts.** Posts show a reshare count. The author of a personal post gets a "reshared your post" notification. Likes and comments on a reshare belong to the reshare.
