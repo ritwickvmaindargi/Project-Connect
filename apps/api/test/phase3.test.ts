@@ -86,7 +86,7 @@ describe("team photos (POST-03)", () => {
     expect((await emp.req("GET", `/posts/${p.body.id}`)).body.viewerTagged).toBe(true);
     expect((await emp.req("DELETE", `/posts/${p.body.id}/tags/me`)).status).toBe(200);
     expect((await emp.req("GET", `/posts/${p.body.id}`)).body.tagged).toEqual([]);
-    // Counts toward the company's 3 posts a day.
+    // Counts toward the company's 2 posts a day.
     expect((await owner.req("GET", "/me/post-quota")).body.companies[0].used).toBe(1);
   });
 

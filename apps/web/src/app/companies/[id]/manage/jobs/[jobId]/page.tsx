@@ -47,7 +47,7 @@ export default function ManageJob() {
       </Card>
       {editing && (
         <Card title="Edit job">
-          <JobForm initial={jobFromApi(j)} isAgency={company.data.type === "agency"} busy={edit.busy} error={edit.error} submitLabel="Save changes"
+          <JobForm initial={jobFromApi(j)} isAgency={company.data.type === "agency"} companyId={id} busy={edit.busy} error={edit.error} submitLabel="Save changes"
             onSubmit={(v) => edit.run(async () => { await api(`/jobs/${jobId}`, { method: "PATCH", body: jobBody(v) }); setEditing(false); reload(); })} />
         </Card>
       )}
@@ -68,7 +68,7 @@ export default function ManageJob() {
                   <div>
                     <Link href={`/companies/${id}/manage/applications/${a.id}`} className="font-medium underline">{a.name}</Link> <span className="text-sm text-muted">{a.headline}</span>
                     <div className="text-xs text-muted">
-                      {a.snapshot.isFresher ? "Fresher" : a.snapshot.currentJob ? `${a.snapshot.currentJob.title} at ${a.snapshot.currentJob.company.name}` : ""} · applied {fmtDate(a.submittedAt)} · expires {fmtDate(a.expiresAt)}
+                      {a.profile.isFresher ? "Fresher" : a.profile.currentJob ? `${a.profile.currentJob.title} at ${a.profile.currentJob.company.name}` : ""} · applied {fmtDate(a.submittedAt)} · expires {fmtDate(a.expiresAt)}
                     </div>
                   </div>
                 </div>

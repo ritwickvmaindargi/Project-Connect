@@ -41,7 +41,6 @@ function Overview({ company, role, reload }: { company: any; role: string; reloa
     <div className="space-y-4">
       <Card title="Verification">
         {company.verified ? <Alert tone="good">Verified. Your company can approve employment and publish jobs.</Alert>
-          : company.verificationStatus === "under_review" ? <Alert>Domain confirmed. Agencies also need a manual review by the platform team, which usually takes a couple of days.</Alert>
           : role === "owner" ? (
             <div className="space-y-3">
               <p className="text-sm">Prove you control <b>{company.domain}</b> by confirming a code sent to your work email there. Until then, you can edit the profile but cannot approve employment, publish jobs, or post.</p>
@@ -226,7 +225,7 @@ function Jobs({ company }: { company: any }) {
   if (creating) {
     return (
       <Card title="New job">
-        <JobForm policy={company.policies} isAgency={company.type === "agency"} busy={busy} error={error} submitLabel="Save draft"
+        <JobForm policy={company.policies} isAgency={company.type === "agency"} companyId={company.id} busy={busy} error={error} submitLabel="Save draft"
           onSubmit={(v) => run(async () => { const r = await api<{ id: string }>(`/companies/${company.id}/jobs`, { body: jobBody(v) }); router.push(`/companies/${company.id}/manage/jobs/${r.id}`); })} />
       </Card>
     );

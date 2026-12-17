@@ -109,7 +109,7 @@ Priority: M = must have, S = should have, C = could have. Phase is shown in sect
 
 ### 6.1 Accounts and onboarding
 
-- ACC-01 (M) Sign up with email and password or Google. Email verification is required before posting, following, or applying. User confirms age 18 or over and accepts terms and privacy policy.
+- ACC-01 (M) Sign up with email and password or Google. Email verification is required before posting, following, or applying. User confirms age 16 or over and accepts terms and privacy policy.
 
 - ACC-02 (M) At sign-up the user is an Employee and chooses Working professional or Fresher. There is no freelancer or self-employed option. Company profiles are created later from a verified account (COM-01).
 
@@ -124,7 +124,7 @@ Priority: M = must have, S = should have, C = could have. Phase is shown in sect
 
 - COM-01 (M) A verified user can create a company profile: name, type (Company or Staffing Agency), industry, size band, website, email domain, headquarters, about, logo. The creator becomes Owner.
 
-- COM-02 (M) Verification: the Owner proves control of the company domain by a one-time code sent to a work email on that domain. A Verified badge is shown. Agencies also pass a manual Platform Admin review.
+- COM-02 (M) Verification: the Owner proves control of the company domain by a one-time code sent to a work email on that domain. A Verified badge is shown. Agencies are verified the same way, with no manual review (A3).
 
 - COM-03 (M) An unverified company can edit its profile and be viewed, but cannot approve employment, publish jobs, or post.
 
@@ -429,15 +429,15 @@ Note: company policies were moved into Phase 1 because they are central to the p
 
 - A2: Moving an application to Shortlisted or Interview restarts the 30-day timer.
 
-- A3: Staffing agencies may post jobs for clients, labelled Direct or On behalf of a client, and agencies are manually reviewed.
+- A3: Staffing agencies may post jobs for clients, labelled Direct or On behalf of a client, and may tag the client company. Agencies are not manually reviewed (decided 17 Dec 2026).
 
 - A4: Maximum salary may be at most 2 times the minimum (configurable).
 
-- A5: Posting limits: 3 diary posts per day for employees, 3 feed posts per day for companies.
+- A5: Posting limits: 2 diary posts per day for employees, 2 feed posts per day for companies (decided 17 Dec 2026).
 
-- A6: Minimum age is 18.
+- A6: Minimum age is 16 (decided 17 Dec 2026).
 
-- A7: Recruiters see a snapshot of the profile taken when the person applied.
+- A7: Recruiters see the applicant's latest profile, not a snapshot from the time of applying (decided 17 Dec 2026).
 
 - A8: Product name, branding, and the first set of topics, roles, and skills still need to be defined.
 
