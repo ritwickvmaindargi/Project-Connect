@@ -75,7 +75,7 @@ export const isStaff = (u: Pick<AuthUser, "platformRole"> | null | undefined) =>
 const STAFF_WRITE_PREFIXES = ["/admin/", "/auth/", "/notifications"];
 const STAFF_WRITE_ROUTES = new Set(["PUT /me/notification-prefs"]);
 // Personal pages that only make sense for members (feed, applications, suggestions, saved jobs, posting quota and so on).
-const STAFF_BLOCKED_READS = ["/feed/", "/me/applications", "/me/suggestions", "/me/saved-jobs", "/me/post-quota", "/me/taggable", "/me/work-emails", "/me/export", "/me/topic-mutes", "/me/blocks"];
+const STAFF_BLOCKED_READS = ["/feed/", "/me/applications", "/me/suggestions", "/me/saved-jobs", "/me/post-quota", "/me/taggable", "/me/work-emails", "/me/export", "/me/topic-mutes", "/me/blocks", "/messages"];
 
 /** Returns true when a staff account may call this route (method + route pattern, e.g. "POST /posts"). */
 export function staffMayCall(method: string, route: string): boolean {

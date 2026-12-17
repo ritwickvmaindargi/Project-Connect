@@ -193,6 +193,31 @@ export async function seedCoursesDemo(sql: Sql) {
   return true;
 }
 
+/**
+ * Direct messages demo (17 Dec): a short chat between Asha and Kabir, who follow each other.
+ * Runs once (when no chats exist), so it also fills older demo databases.
+ */
+export async function seedMessagesDemo(sql: Sql) {
+  if ((await sql`SELECT 1 FROM conversations LIMIT 1`).length) return false;
+  const uid = async (email: string) => (await sql`SELECT id FROM users WHERE email = ${email}`)[0]?.id as string | undefined;
+  const [asha, kabir] = await Promise.all(["asha@example.com", "fresher@example.com"].map(uid));
+  if (!asha || !kabir) return false;
+  for (const [f, t] of [[asha, kabir], [kabir, asha]]) {
+    await sql`INSERT INTO follows (follower_user_id, target_type, target_id) VALUES (${f}, 'user', ${t}) ON CONFLICT DO NOTHING`;
+  }
+  const ago = (m: number) => new Date(Date.now() - m * 60e3);
+  const [a, b] = asha < kabir ? [asha, kabir] : [kabir, asha];
+  const [c] = await sql`INSERT INTO conversations (user_a, user_b, last_message_at, a_read_at, b_read_at)
+    VALUES (${a}, ${b}, ${ago(5)}, ${a === kabir ? ago(5) : null}, ${b === kabir ? ago(5) : null}) RETURNING id`;
+  const lines: [string, string, number][] = [
+    [kabir, "Hi Asha, thanks for the EXPLAIN ANALYZE tip on your post. Could I ask you a couple of questions about backend interviews?", 90],
+    [asha, "Of course! Happy to help. What would you like to know?", 60],
+    [kabir, "How much system design do they expect from a fresher? I have an interview at Acme next week.", 5],
+  ];
+  for (const [from, body, m] of lines) await sql`INSERT INTO messages (conversation_id, sender_id, body, created_at) VALUES (${c.id}, ${from}, ${body}, ${ago(m)})`;
+  return true;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sql = createDb();
   try {
@@ -207,6 +232,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--demo") && (await seedDemoContent(sql))) console.log("seeded demo posts");
     if (process.argv.includes("--demo") && (await seedPhase3Demo(sql))) console.log("seeded Phase 3 demo data");
     if (process.argv.includes("--demo") && (await seedCoursesDemo(sql))) console.log("seeded sample courses");
+    if (process.argv.includes("--demo") && (await seedMessagesDemo(sql))) console.log("seeded a sample chat");
   } finally {
     await sql.end();
   }
