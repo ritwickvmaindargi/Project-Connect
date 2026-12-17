@@ -103,3 +103,11 @@ Ritwick asked for automated filters for bad language and spam in posts, and a li
 - **R2 Duplicate diaries.** The same text (ignoring case and punctuation) as one of your own diaries from the last 7 days is blocked, deleted ones included.
 - **R3 Copy-paste comments (MOD-04).** A comment of 25+ characters that you already left on the same post, or on 3 other posts in the last 24 hours, is blocked. Short ones like "Congratulations!" can repeat.
 - **R4 Two diaries a day.** People can publish 2 diaries a day (India calendar day), down from 3. Deleted diaries still count; achievement posts (certifications, education) do not. *Guess:* the company limit (blogs and team photos) stays at 3 a day, since the ask was about user posts.
+
+## Industry-only posting topics (17 Dec 2026)
+
+Ritwick: "Posting topics need to be related to industry only." Guesses are marked.
+
+- **T1 Topic list.** Every topic now belongs to an industry. IT: Engineering, Product, Design, Data, Cloud and DevOps, Security, AI and machine learning, Testing and QA, Mobile development, IT services and support. Marketing: Digital marketing, Brand and content, Growth, SEO and search ads, Social media, Performance marketing, Marketing analytics, PR and communications, Email and CRM. *Guess:* the general career topics (Career growth, Interviews, Workplace, Learning, Leadership, Remote work, Freshers) are retired, not renamed. Migration `004_industry_topics.sql`; the database refuses an active topic with no industry, and admins must pick IT or Marketing when adding one.
+- **T2 Old posts.** Posts already on a retired topic keep their label and stay in feeds and search, but the retired topics leave every topic picker and filter. Editing such a diary or blog asks for an industry topic.
+- **T3 Any industry.** *Guess:* people can post in either industry's topics; their own industry's topics are listed first. Blocking cross-industry posting would stop, say, a marketer writing about a tool their engineers built.

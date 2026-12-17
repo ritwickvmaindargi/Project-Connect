@@ -7,7 +7,7 @@ let topic2: number;
 beforeAll(async () => {
   ctx = await setup();
   topic = (await ctx.sql`SELECT id FROM topics WHERE name = 'Engineering'`)[0].id;
-  topic2 = (await ctx.sql`SELECT id FROM topics WHERE name = 'Interviews'`)[0].id;
+  topic2 = (await ctx.sql`SELECT id FROM topics WHERE name = 'Security'`)[0].id;
 });
 afterAll(async () => { await ctx.app.close(); await ctx.sql.end(); });
 
@@ -341,5 +341,38 @@ describe("Automated text filters (MOD-02, MOD-04, R1-R3)", () => {
     expect(ok.status).toBe(201);
     const bad = await owner.req("POST", `/companies/${companyId}/blogs`, { title: "Shitty week", body: "x", topicId: topic, publish: false });
     expect(bad.status).toBe(400);
+  });
+});
+
+describe("Posting topics are about the industry only (17 Dec)", () => {
+  it("every active topic has an industry; retired general topics cannot be used", async () => {
+    const tax = (await ctx.app.inject({ method: "GET", url: "/taxonomy" })).json();
+    expect(tax.topics.length).toBeGreaterThan(10);
+    expect(tax.topics.every((t: any) => t.industry === "it" || t.industry === "marketing")).toBe(true);
+    expect(tax.topics.map((t: any) => t.name)).not.toContain("Career growth");
+
+    const [old] = await ctx.sql`INSERT INTO topics (name, active) VALUES ('Career growth', false) RETURNING id`;
+    const u = await signup(ctx.app, ctx.sql);
+    const r = await u.req("POST", "/posts", diary("Some thoughts on my career", old.id));
+    expect(r.status).toBe(400);
+    expect(r.body.error.message).toMatch(/industry/);
+    // A diary already on a retired topic has to move to an industry topic when its topic is changed.
+    const ok = (await u.req("POST", "/posts", diary("Moving our CI to GitHub Actions"))).body;
+    expect((await u.req("PATCH", `/posts/${ok.id}`, { topicId: old.id })).status).toBe(400);
+    expect((await u.req("PATCH", `/posts/${ok.id}`, { topicId: topic2 })).status).toBe(200);
+    // The database refuses an active topic without an industry.
+    await expect(ctx.sql`UPDATE topics SET active = true WHERE id = ${old.id}`).rejects.toThrow(/topics_active_need_industry/);
+  });
+
+  it("admins can only add topics with an industry", async () => {
+    const admin = await signup(ctx.app, ctx.sql);
+    await ctx.sql`UPDATE users SET platform_role = 'admin' WHERE id = ${admin.id}`;
+    const none = await admin.req("POST", "/admin/taxonomy/topics", { name: "Life lessons" });
+    expect(none.status).toBe(400);
+    expect(none.body.error.message).toMatch(/industry/);
+    const added = await admin.req("POST", "/admin/taxonomy/topics", { name: "Web performance", industry: "it" });
+    expect(added.status).toBe(201);
+    expect((await admin.req("PATCH", `/admin/taxonomy/topics/${added.body.id}`, { industry: null })).status).toBe(400);
+    expect((await admin.req("PATCH", `/admin/taxonomy/topics/${added.body.id}`, { active: false, industry: null })).status).toBe(200);
   });
 });

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { LIMITS } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
-import { useTaxonomy } from "@/lib/taxonomy";
+import { topicLabel, useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Button, Card, ErrorText, ImagePickButton, Loading, PageHeader, Select, Tabs, TextInput } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
 import { Markdown } from "@/components/posts";
@@ -52,7 +52,7 @@ export default function BlogEditor() {
         <div className="space-y-4">
           <TextInput label="Title" value={f.title} maxLength={LIMITS.blogTitleMax} onChange={(e) => setF({ ...f, title: e.target.value })} error={fe.title} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Select label="Topic" value={f.topicId} onChange={(e) => setF({ ...f, topicId: e.target.value })} placeholder="Choose…" options={(tax?.topics ?? []).map((t) => ({ value: t.id, label: t.name }))} error={fe.topicId} />
+            <Select label="Topic" value={f.topicId} onChange={(e) => setF({ ...f, topicId: e.target.value })} placeholder="Choose…" options={(tax?.topics ?? []).map((t) => ({ value: t.id, label: topicLabel(t) }))} error={fe.topicId} />
             <div className="space-y-1">
               <TextInput label="Cover image (optional)" placeholder="Upload, or paste an https:// link" value={f.coverUrl} onChange={(e) => setF({ ...f, coverUrl: e.target.value })} error={fe.coverUrl} />
               <ImagePickButton busy={img.busy} onPick={async ([file]) => { const url = await uploadBlogImage(file); if (url) setF((x) => ({ ...x, coverUrl: url })); }}>Upload cover</ImagePickButton>

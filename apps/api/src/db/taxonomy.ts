@@ -27,10 +27,17 @@ export const SKILLS: Record<"it" | "marketing", string[]> = {
     "Product Marketing", "Marketing Analytics",
   ],
 };
-export const TOPICS = [
-  "Career growth", "Interviews", "Workplace", "Learning", "Leadership", "Remote work", "Engineering", "Product", "Design", "Data",
-  "Cloud and DevOps", "Security", "Digital marketing", "Brand and content", "Growth", "Freshers",
-];
+/** Posting topics, by industry. Only industry topics can be used for posts (17 Dec: "related to industry only"). */
+export const TOPICS: Record<"it" | "marketing", string[]> = {
+  it: [
+    "Engineering", "Product", "Design", "Data", "Cloud and DevOps", "Security", "AI and machine learning", "Testing and QA",
+    "Mobile development", "IT services and support",
+  ],
+  marketing: [
+    "Digital marketing", "Brand and content", "Growth", "SEO and search ads", "Social media", "Performance marketing",
+    "Marketing analytics", "PR and communications", "Email and CRM",
+  ],
+};
 export const LOCATIONS: [string, string | null, string][] = [
   ["Bengaluru", "Karnataka", "IN"], ["Mumbai", "Maharashtra", "IN"], ["Pune", "Maharashtra", "IN"], ["Hyderabad", "Telangana", "IN"],
   ["Chennai", "Tamil Nadu", "IN"], ["Delhi", "Delhi", "IN"], ["Gurugram", "Haryana", "IN"], ["Noida", "Uttar Pradesh", "IN"],

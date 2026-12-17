@@ -137,7 +137,7 @@ function Taxonomy() {
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <TextInput label="New item" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         {kind === "certifications" && <TextInput label="Issuer" value={f.issuer} onChange={(e) => setF({ ...f, issuer: e.target.value })} />}
-        {kind !== "locations" && <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} options={[{ value: "it", label: "IT" }, { value: "marketing", label: "Marketing" }, ...(kind !== "roles" ? [{ value: "", label: "Both" }] : [])]} />}
+        {kind !== "locations" && <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} options={[{ value: "it", label: "IT" }, { value: "marketing", label: "Marketing" }, ...(kind !== "roles" && kind !== "topics" ? [{ value: "", label: "Both" }] : [])]} />}
         <Button busy={busy} onClick={() => run(async () => { await api(`/admin/taxonomy/${kind}`, { body: { name: f.name, ...(kind !== "locations" ? { industry: f.industry || null } : {}), ...(kind === "certifications" ? { issuer: f.issuer } : {}) } }); setF({ ...f, name: "", issuer: "" }); reload(); })}>Add</Button>
       </div>
       <ErrorText error={error} />

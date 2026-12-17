@@ -6,7 +6,7 @@ import { LIMITS, MEDIA_PATH_RE, diaryLinkProblem } from "@connect/shared";
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
-import { useTaxonomy } from "@/lib/taxonomy";
+import { topicGroups, topicLabel, useTaxonomy, type Item } from "@/lib/taxonomy";
 import { Avatar, Badge, Button, Card, ErrorText, Select, TextArea, VerifiedBadge, cx } from "./ui";
 import { label } from "./status";
 import { ReportButton } from "./ReportButton";
@@ -203,8 +203,11 @@ export function PostCard({ post, full, onChanged }: { post: any; full?: boolean;
 
 function DiaryEditor({ post, onDone }: { post: any; onDone: () => void }) {
   const tax = useTaxonomy();
+  const { me } = useSession();
   const [body, setBody] = useState(post.body ?? "");
   const [topicId, setTopicId] = useState(String(post.topic?.id ?? ""));
+  // A post on a retired (non-industry) topic must move to an industry topic when edited.
+  useEffect(() => { if (tax && topicId && !tax.topics.some((t) => String(t.id) === topicId)) setTopicId(""); }, [tax, topicId]);
   const { busy, error, run } = useAction();
   const save = () => run(async () => {
     await api(`/posts/${post.id}`, { method: "PATCH", body: post.type === "diary" ? { body, topicId: Number(topicId) } : post.type === "team_photo" ? { caption: body } : { body } });
@@ -213,7 +216,7 @@ function DiaryEditor({ post, onDone }: { post: any; onDone: () => void }) {
   return (
     <div className="mt-2 space-y-2">
       <TextArea label={post.type === "team_photo" ? "Edit caption" : "Edit"} value={body} maxLength={LIMITS.diaryMax} onChange={(e) => setBody(e.target.value)} hint={`${body.length}/${LIMITS.diaryMax}`} />
-      {post.type === "diary" && tax && <Select label="Topic" value={topicId} onChange={(e) => setTopicId(e.target.value)} options={tax.topics.map((t) => ({ value: t.id, label: t.name }))} />}
+      {post.type === "diary" && tax && <Select label="Topic" placeholder="Choose an industry topic…" value={topicId} onChange={(e) => setTopicId(e.target.value)} options={topicGroups(tax.topics, me?.profile?.industry).flatMap((g) => g.topics).map((t) => ({ value: t.id, label: topicLabel(t) }))} />}
       <ErrorText error={error} />
       <div className="flex gap-2"><Button size="sm" busy={busy} onClick={save}>Save</Button><Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button></div>
     </div>
@@ -236,6 +239,13 @@ export function JobFeedCard({ job }: { job: any }) {
       <p className="mt-1 text-sm">{salaryText(job.salary)} · Visa sponsorship: {job.visaSponsorship ? "Yes" : "No"}</p>
     </article>
   );
+}
+
+/** Topic choices grouped by industry: posting topics are about the industry only (17 Dec). */
+export function TopicOptions({ topics, first, industry }: { topics?: Item[]; first?: string | null; industry?: string | null }) {
+  return <>{topicGroups(topics ?? [], first, industry).map((g) => (
+    <optgroup key={g.industry} label={g.label}>{g.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+  ))}</>;
 }
 
 /** POST-01 composer: plain text, 500 characters, one topic, LIMITS.dailyDiaries a day. */
@@ -265,7 +275,7 @@ export function DiaryComposer({ onPosted }: { onPosted: () => void }) {
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <select aria-label="Topic" value={topicId} onChange={(e) => setTopicId(e.target.value)} disabled={left <= 0} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
           <option value="">Choose a topic…</option>
-          {tax?.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <TopicOptions topics={tax?.topics} first={me.profile?.industry} />
         </select>
         <span className={cx("text-xs", body.length > LIMITS.diaryMax - 50 ? "text-amber-800" : "text-muted")}>{body.length}/{LIMITS.diaryMax}</span>
         <span className="text-xs text-muted">· {left > 0 ? `${left} of ${LIMITS.dailyDiaries} left today` : "Daily limit reached. Back tomorrow."}</span>

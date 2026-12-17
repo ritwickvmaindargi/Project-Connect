@@ -14,3 +14,14 @@ export function useTaxonomy() {
   }, []);
   return t;
 }
+
+/** Posting topics are industry topics only (17 Dec). Groups them by industry, the reader's own industry first. */
+export const INDUSTRY_LABEL: Record<string, string> = { it: "IT", marketing: "Marketing" };
+export function topicGroups(topics: Item[], first?: string | null, industry?: string | null) {
+  const order = first === "marketing" ? ["marketing", "it"] : ["it", "marketing"];
+  return order
+    .filter((ind) => !industry || ind === industry)
+    .map((ind) => ({ industry: ind, label: INDUSTRY_LABEL[ind], topics: topics.filter((t) => t.industry === ind) }))
+    .filter((g) => g.topics.length);
+}
+export const topicLabel = (t: Item) => (t.industry ? `${t.name} (${INDUSTRY_LABEL[t.industry] ?? t.industry})` : t.name);

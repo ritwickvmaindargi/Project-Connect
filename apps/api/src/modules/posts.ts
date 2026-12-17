@@ -28,8 +28,9 @@ function decodeCursor(c?: string): { ts: Date; id: string } | null {
 }
 
 async function checkTopic(db: Db, topicId: number) {
-  const [t] = await db`SELECT 1 FROM topics WHERE id = ${topicId} AND active`;
-  if (!t) throw badRequest("Unknown topic");
+  // Posting topics are industry topics only (17 Dec). Retired general topics are inactive and have no industry.
+  const [t] = await db`SELECT 1 FROM topics WHERE id = ${topicId} AND active AND industry IS NOT NULL`;
+  if (!t) throw badRequest("Choose a topic about your industry", [{ field: "topicId", message: "Choose a topic about your industry" }]);
 }
 function checkDiaryText(body: string) {
   const p = diaryLinkProblem(body);
