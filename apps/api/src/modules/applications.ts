@@ -31,6 +31,7 @@ async function setStatus(db: Db, app: { id: string; user_id: string; status: str
   await notify(db, [app.user_id], "application_status_changed", {
     text: statusMessage(status, job.title, job.company_name),
     link: `/jobs/${job.id}`, applicationId: app.id, status,
+    ...(status === "shortlisted" || status === "interview" || status === "hired" ? { celebrate: status } : {}),
   });
 }
 

@@ -88,8 +88,26 @@ export const NOTIFICATION_TYPES = [
   "agency_job_tagged",
   "post_reshared",
   "course_result",
+  "certification_added",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+/**
+ * Celebratory notifications (17 Dec 2026): good-news milestones get a highlighted card in Notifications
+ * and a one-time "Congratulations" pop-up the next time the person opens the app.
+ */
+export const CELEBRATION_KINDS = ["course_passed", "certification", "shortlisted", "interview", "hired", "role_verified"] as const;
+export type CelebrationKind = (typeof CELEBRATION_KINDS)[number];
+export const CELEBRATIONS: Record<CelebrationKind, { emoji: string; title: string }> = {
+  course_passed: { emoji: "🎓", title: "Course passed!" },
+  certification: { emoji: "🏅", title: "New certification!" },
+  shortlisted: { emoji: "⭐", title: "You've been shortlisted!" },
+  interview: { emoji: "🤝", title: "Interview invitation!" },
+  hired: { emoji: "🎉", title: "You're hired!" },
+  role_verified: { emoji: "✅", title: "Role verified!" },
+};
+/** Pop-ups are shown only for celebrations from the last 30 days. */
+export const CELEBRATION_POPUP_DAYS = 30;
 
 // ---------------------------------------------------------------------------
 // Limits and timings (configurable defaults, see docs/DECISIONS.md)

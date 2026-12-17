@@ -384,6 +384,7 @@ export default async function courseRoutes(app: FastifyInstance) {
     await notify(db, [u.id], "course_result", {
       text: result.passed ? `You passed "${c.title}" with ${result.score}%. Your badge and certificate are ready.` : `Your exam result for "${c.title}": ${result.score}%. The pass mark is ${c.pass_mark}%.`,
       link: `/courses/${c.id}`,
+      ...(result.passed ? { celebrate: "course_passed" as const } : {}),
     });
     const ex = await examState(db, (await enrolmentState(db, u.id, c)).row, c);
     return { ...result, passMark: c.pass_mark, attemptsLeft: ex.attemptsLeft, nextAttemptAt: ex.nextAttemptAt };

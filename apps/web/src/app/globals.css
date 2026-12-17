@@ -35,3 +35,20 @@ html { color: var(--color-ink); background: var(--color-canvas); }
   a.underline { color: var(--color-brand-700); text-underline-offset: 2px; }
   a.underline:hover { color: var(--color-brand-800); }
 }
+
+/* Celebratory notifications (17 Dec 2026): falling confetti behind the "Congratulations" pop-up. */
+@keyframes confetti-fall {
+  0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: 0.9; }
+}
+@keyframes celebrate-pop {
+  0% { transform: scale(0.85); opacity: 0; }
+  60% { transform: scale(1.03); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.confetti-piece { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: confetti-fall linear forwards; }
+.celebrate-pop { animation: celebrate-pop 0.45s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece { display: none; }
+  .celebrate-pop { animation: none; }
+}

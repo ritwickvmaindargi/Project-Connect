@@ -210,7 +210,9 @@ export default async function employmentRoutes(app: FastifyInstance) {
         await updateEntry(tx, u.id, "entry.approve", e, {
           status: "verified", verified_via: "company", decided_at: new Date(), decided_by: u.id, proposed_title: null, proposed_start_date: null,
         });
-        await notify(tx, [e.user_id], "employment_approved", { text: `${company.name} verified your role as ${e.title}.`, link: `/me`, entryId: e.id });
+        await notify(tx, [e.user_id], "employment_approved", {
+          text: `Congratulations! ${company.name} verified your role as ${e.title}. It now shows as verified on your profile.`, link: `/me`, entryId: e.id, celebrate: "role_verified",
+        });
       } else if (b.action === "reject") {
         await updateEntry(tx, u.id, "entry.reject", e, { status: "rejected", rejection_reason: b.reason, decided_at: new Date(), decided_by: u.id });
         await notify(tx, [e.user_id], "employment_rejected", {
