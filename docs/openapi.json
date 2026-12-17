@@ -5176,7 +5176,7 @@
     },
     "/posts/search": {
       "get": {
-        "summary": "Search diaries, achievements and blogs by keyword and topic (SRCH-04)",
+        "summary": "Search diaries, achievements, blogs and reshares by keyword and topic (SRCH-04); a reshare matches its note or the original",
         "tags": [
           "search"
         ],
