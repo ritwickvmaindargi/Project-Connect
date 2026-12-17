@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { AgencyReviewSchema, ReportResolveSchema, ReportSchema, SuspendSchema, TaxonomyItemSchema, TaxonomyKinds } from "@connect/shared";
+import { ReportResolveSchema, ReportSchema, SuspendSchema, TaxonomyItemSchema, TaxonomyKinds } from "@connect/shared";
 import type { Db } from "../db/index.js";
 import { audit } from "../lib/audit.js";
 import { requirePlatform, requireVerified } from "../lib/auth.js";
@@ -183,32 +183,6 @@ export default async function adminRoutes(app: FastifyInstance) {
     if (keep) await db`UPDATE posts SET off_topic_at = NULL, off_topic_cleared_at = now() WHERE id = ${id}`;
     else await db`UPDATE posts SET off_topic_cleared_at = now() WHERE id = ${id}`;
     await audit(db, u.id, keep ? "admin.keep_in_topic" : "admin.confirm_off_topic", "post", id, { offTopicAt: p.off_topic_at }, { keep });
-    return { ok: true };
-  });
-
-  // ---- Agency review (COM-02, A3) -----------------------------------------------------------
-  app.get("/admin/agencies", { schema: doc({ tags: ["admin"], summary: "Staffing agencies waiting for manual review" }) }, async (req) => {
-    requirePlatform(req, "moderator");
-    return db`SELECT c.id, c.name, c.domain, c.website, c.size_band AS "sizeBand", c.about, c.domain_verified_at AS "domainVerifiedAt", c.created_at AS "createdAt",
-                     p.name AS "ownerName"
-              FROM companies c JOIN employee_profiles p ON p.user_id = c.created_by
-              WHERE c.verification_status = 'under_review' ORDER BY c.domain_verified_at`;
-  });
-  app.post("/admin/companies/:id/review", { schema: doc({ tags: ["admin"], summary: "Approve or reject an agency", body: AgencyReviewSchema }) }, async (req) => {
-    const u = requirePlatform(req, "moderator");
-    const id = params(req.params);
-    const b = parse(AgencyReviewSchema, req.body);
-    const [c] = await db`SELECT * FROM companies WHERE id = ${id}`;
-    if (!c) throw notFound("Company");
-    if (c.verification_status !== "under_review") throw badRequest("This company is not waiting for review");
-    const status = b.approve ? "verified" : "rejected";
-    await db.begin(async (tx) => {
-      await tx`UPDATE companies SET verification_status = ${status}, verified_at = ${b.approve ? new Date() : null}, review_note = ${b.note ?? null} WHERE id = ${id}`;
-      await audit(tx, u.id, "admin.agency_review", "company", id, { verificationStatus: "under_review" }, { verificationStatus: status, note: b.note });
-      await notify(tx, await companyStaff(tx, id, "admin"), b.approve ? "company_verified" : "moderation_outcome", {
-        text: b.approve ? `${c.name} is now verified.` : `${c.name} was not approved as an agency${b.note ? `: ${b.note}` : "."}`, link: `/companies/${id}`,
-      });
-    });
     return { ok: true };
   });
 

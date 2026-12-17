@@ -56,7 +56,7 @@
                       "fresher"
                     ]
                   },
-                  "confirmAge18": {
+                  "confirmAge16": {
                     "type": "boolean",
                     "enum": [
                       true
@@ -74,7 +74,7 @@
                   "password",
                   "name",
                   "careerStage",
-                  "confirmAge18",
+                  "confirmAge16",
                   "acceptTerms"
                 ]
               }
@@ -152,7 +152,7 @@
                       "fresher"
                     ]
                   },
-                  "confirmAge18": {
+                  "confirmAge16": {
                     "type": "boolean"
                   },
                   "acceptTerms": {
@@ -2517,6 +2517,12 @@
                     "maxLength": 160,
                     "nullable": true
                   },
+                  "clientCompanyId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "nullable": true
+                  },
                   "requiredCertIds": {
                     "default": [],
                     "maxItems": 2,
@@ -2719,6 +2725,12 @@
                   "clientName": {
                     "type": "string",
                     "maxLength": 160,
+                    "nullable": true
+                  },
+                  "clientCompanyId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                     "nullable": true
                   },
                   "requiredCertIds": {
@@ -3875,7 +3887,8 @@
                             "comment_replied",
                             "post_liked",
                             "photo_tagged",
-                            "post_off_topic"
+                            "post_off_topic",
+                            "agency_job_tagged"
                           ]
                         },
                         "inApp": {
@@ -4344,81 +4357,6 @@
         }
       }
     },
-    "/admin/agencies": {
-      "get": {
-        "summary": "Staffing agencies waiting for manual review",
-        "tags": [
-          "admin"
-        ],
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
-    "/admin/companies/{id}/review": {
-      "post": {
-        "summary": "Approve or reject an agency",
-        "tags": [
-          "admin"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "approve": {
-                    "type": "boolean"
-                  },
-                  "note": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "nullable": true
-                  }
-                },
-                "required": [
-                  "approve"
-                ]
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
     "/admin/users/{id}/suspend": {
       "post": {
         "summary": "Suspend or restore a user",
@@ -4788,7 +4726,7 @@
     },
     "/posts/{id}/publish": {
       "post": {
-        "summary": "Publish a blog draft (counts toward the company's 3 posts a day)",
+        "summary": "Publish a blog draft (counts toward the company's 2 posts a day)",
         "tags": [
           "posts"
         ],

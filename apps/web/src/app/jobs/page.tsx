@@ -54,7 +54,7 @@ function JobsInner() {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <Link href={`/jobs/${j.id}`} className="text-lg font-semibold text-brand-700 hover:underline">{j.title}</Link>
-                  <div className="flex items-center gap-2 text-sm"><Link href={`/companies/${j.company.id}`} className="underline">{j.company.name}</Link> <VerifiedBadge verified={j.company.verified} />{j.hiringType === "on_behalf_of_client" && <Badge>Agency, for a client</Badge>}</div>
+                  <div className="flex items-center gap-2 text-sm"><Link href={`/companies/${j.company.id}`} className="underline">{j.company.name}</Link> <VerifiedBadge verified={j.company.verified} />{j.hiringType === "on_behalf_of_client" && <Badge>{j.clientName ? `Agency, for ${j.clientName}` : "Agency, for a client"}</Badge>}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="rounded-md bg-accent-50 px-2 py-1 text-right text-sm font-semibold text-accent-700">{salaryText(j.salary)}</div>

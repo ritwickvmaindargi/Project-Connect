@@ -35,7 +35,9 @@ export default function JobDetail() {
           <h1 className="text-2xl font-semibold text-brand-800">{j.title}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
             <Link href={`/companies/${j.company.id}`} className="underline">{j.company.name}</Link> <VerifiedBadge verified={j.company.verified} />
-            {j.company.type === "agency" && <Badge>{j.hiringType === "on_behalf_of_client" ? `On behalf of a client${j.clientName ? `: ${j.clientName}` : ""}` : "Direct hire by agency"}</Badge>}
+            {j.company.type === "agency" && (j.hiringType === "on_behalf_of_client" && j.clientCompany
+              ? <Badge>On behalf of <Link href={`/companies/${j.clientCompany.id}`} className="underline">{j.clientCompany.name}</Link></Badge>
+              : <Badge>{j.hiringType === "on_behalf_of_client" ? `On behalf of a client${j.clientName ? `: ${j.clientName}` : ""}` : "Direct hire by agency"}</Badge>)}
           </div>
           <p className="mt-1 text-sm text-muted">Posted {fmtDate(j.publishedAt)}{j.termsUpdatedAt && <> · Pay or visa terms updated {fmtDate(j.termsUpdatedAt)}</>}</p>
           <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">

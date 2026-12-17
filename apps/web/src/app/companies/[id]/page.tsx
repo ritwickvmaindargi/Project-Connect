@@ -29,8 +29,7 @@ export default function Company() {
           {c.viewerRole && c.viewerRole !== "content_editor" && <ButtonLink href={`/companies/${c.id}/manage`} variant="secondary">Manage</ButtonLink>}
         </>}
       />
-      {c.verificationStatus === "under_review" && <Alert>This agency is waiting for review by the platform team.</Alert>}
-      {!c.verified && c.verificationStatus !== "under_review" && <Alert tone="warn">This company is not verified yet. It cannot approve employment or publish jobs until it is.</Alert>}
+      {!c.verified && <Alert tone="warn">This company is not verified yet. It cannot approve employment or publish jobs until it is.</Alert>}
       {c.about && <Card><p className="whitespace-pre-line text-sm">{c.about}</p></Card>}
       <Card title="Policies">
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
