@@ -1,0 +1,22 @@
+# Render Blueprint for the free hosted demo API. See docs/DEPLOY.md.
+services:
+  - type: web
+    name: connect-api
+    runtime: node
+    plan: free
+    branch: phase-1
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false
+    # Applies migrations and loads demo data (once) on every start, then serves the API.
+    startCommand: pnpm --filter @connect/api start:demo
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DATABASE_URL
+        sync: false # paste the Neon connection string in Render when asked
+      - key: WEB_ORIGIN
+        sync: false # the Vercel address, e.g. https://project-connect.vercel.app

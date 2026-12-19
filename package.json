@@ -1,0 +1,17 @@
+{
+  "name": "connect",
+  "private": true,
+  "packageManager": "pnpm@10.9.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev:api": "pnpm --filter @connect/api dev",
+    "dev:worker": "pnpm --filter @connect/api worker",
+    "dev:web": "pnpm --filter @connect/web dev",
+    "db:migrate": "pnpm --filter @connect/api db:migrate",
+    "db:seed": "pnpm --filter @connect/api db:seed",
+    "openapi": "pnpm --filter @connect/api openapi",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build"
+  }
+}
