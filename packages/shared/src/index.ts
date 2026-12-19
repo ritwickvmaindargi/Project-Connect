@@ -164,7 +164,7 @@ export const LIMITS = {
   inviteMessageMax: 1000, // Find candidates (19 Dec): the recruiter's note with an interview invite
   inviteReplyMax: 500,
   inviteExpiryDays: 14, // Find candidates (guess): an unanswered invite lapses after 14 days
-  invitesPerDay: 20, // Find candidates (guess): per recruiter, per India calendar day, to keep invites personal
+  invitesPerDay: 5, // Find candidates: per recruiter, per India calendar day (Ritwick 19 Dec, was 20)
   reinviteAfterDays: 30, // Find candidates (guess): after a "No thanks", the same company waits 30 days
   candidateCertFiltersMax: 2,
   offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
