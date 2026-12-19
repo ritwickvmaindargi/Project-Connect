@@ -1,6 +1,6 @@
 /**
  * Seeds taxonomy lists (always) and, with --demo, a small data set for trying the app locally:
- *   admin@connect.local, owner@acme.test, recruiter@acme.test, asha@example.com (all with password "password1234")
+ *   admin@connect.local, owner@acme.test, recruiter@acme.test, asha@example.com, arjun@example.com, meera@example.com (all with password "password1234")
  */
 import { fileURLToPath } from "node:url";
 import { hashPassword } from "../lib/crypto.js";
@@ -237,6 +237,39 @@ export async function seedMessagesDemo(sql: Sql) {
   return true;
 }
 
+/**
+ * Find candidates demo (19 Dec): Asha and Kabir turn on Open to work, and two more people who are open to work
+ * (a senior DevOps engineer and a marketer) so Acme's recruiters have someone to find. Runs once.
+ */
+export async function seedTalentDemo(sql: Sql) {
+  if ((await sql`SELECT 1 FROM users WHERE email = 'arjun@example.com'`).length) return false;
+  const uid = async (email: string) => (await sql`SELECT id FROM users WHERE email = ${email}`)[0]?.id as string | undefined;
+  const [asha, kabir] = await Promise.all(["asha@example.com", "fresher@example.com"].map(uid));
+  const [globex] = await sql`SELECT id FROM companies WHERE domain = 'globex.test'`;
+  if (!asha || !kabir || !globex) return false;
+  const pw = await hashPassword("password1234");
+  const role = async (n: string) => (await sql`SELECT id FROM roles WHERE name = ${n}`)[0].id as number;
+  const loc = async (n: string) => (await sql`SELECT id FROM locations WHERE name = ${n}`)[0].id as number;
+  const cert = async (name: string) => (await sql`SELECT id, name, issuer FROM cert_catalog WHERE name = ${name}`)[0];
+  const [blr, hyd, pune, mum] = await Promise.all(["Bengaluru", "Hyderabad", "Pune", "Mumbai"].map(loc));
+  const arjun = await user(sql, "arjun@example.com", "Arjun Nair", "working", pw, { headline: "Senior DevOps engineer, Kubernetes and AWS", roleId: await role("DevOps Engineer"), locationId: blr, industry: "it" });
+  const meera = await user(sql, "meera@example.com", "Meera Iyer", "working", pw, { headline: "Performance marketer, Google and Meta ads", roleId: await role("Performance Marketing Manager"), locationId: mum, industry: "marketing" });
+  const otw = async (id: string, roles: number[], locs: number[]) =>
+    sql`UPDATE employee_profiles SET open_to_work = true, otw_role_ids = ${roles}, otw_location_ids = ${locs}, updated_at = now() WHERE user_id = ${id}`;
+  await otw(asha, [await role("Backend Engineer")], [blr, hyd]);
+  await otw(kabir, [await role("Software Engineer"), await role("Backend Engineer")], [pune, blr]);
+  await otw(arjun, [await role("DevOps Engineer")], [blr]);
+  await otw(meera, [await role("Performance Marketing Manager")], [mum, blr]);
+  await sql`INSERT INTO employment_entries (user_id, company_id, title, employment_type, start_date, end_date, is_current, status)
+    VALUES (${arjun}, ${globex.id}, 'Site Reliability Engineer', 'full_time', '2014-06-01', '2025-09-30', false, 'not_verified'),
+           (${meera}, ${globex.id}, 'Marketing Executive', 'full_time', '2021-01-04', '2025-11-30', false, 'not_verified')`;
+  for (const [id, name, on] of [[arjun, "Certified Kubernetes Administrator (CKA)", "2024-05-02"], [meera, "Google Ads Search Certification", "2025-02-14"]] as const) {
+    const c = await cert(name);
+    if (c) await sql`INSERT INTO certifications (user_id, catalog_id, name, issuer, issued_on) VALUES (${id}, ${c.id}, ${c.name}, ${c.issuer}, ${on})`;
+  }
+  return true;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sql = createDb();
   try {
@@ -253,6 +286,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--demo") && (await seedCoursesDemo(sql))) console.log("seeded sample courses");
     if (process.argv.includes("--demo") && (await seedRecommendationsDemo(sql))) console.log("seeded sample recommendations");
     if (process.argv.includes("--demo") && (await seedMessagesDemo(sql))) console.log("seeded a sample chat");
+    if (process.argv.includes("--demo") && (await seedTalentDemo(sql))) console.log("seeded open-to-work candidates");
   } finally {
     await sql.end();
   }

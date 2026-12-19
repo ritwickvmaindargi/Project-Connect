@@ -218,6 +218,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       photoTags: await db`SELECT post_id, removed_at, created_at FROM post_tags WHERE user_id = ${u.id}`,
       recommendationsWritten: await db`SELECT recipient_id, company_id, relationship, body, created_at, updated_at FROM recommendations WHERE author_id = ${u.id}`,
       recommendationsReceived: await db`SELECT author_id, company_id, relationship, body, highlighted, hidden, created_at FROM recommendations WHERE recipient_id = ${u.id}`,
+      interviewInvites: await db`SELECT company_id, job_id, message, status, reply, created_at, answered_at FROM interview_invites WHERE candidate_id = ${u.id}`,
       recommendationRequests: await db`SELECT requester_id, recommender_id, company_id, message, status, created_at FROM recommendation_requests WHERE requester_id = ${u.id} OR recommender_id = ${u.id}`,
       reportsFiled: await db`SELECT target_type, target_id, reason, details, status, created_at FROM reports WHERE reporter_id = ${u.id}`,
     };

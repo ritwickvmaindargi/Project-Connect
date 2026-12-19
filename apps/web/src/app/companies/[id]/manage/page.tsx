@@ -6,6 +6,7 @@ import { WORK_MODES } from "@connect/shared";
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
+import { FindCandidates, SentInvites } from "@/components/talent";
 import { Alert, Avatar, Badge, Button, Card, Empty, ErrorText, ImagePickButton, Loading, PageHeader, Select, Tabs, TextArea, TextInput, VerifiedBadge, YesNo } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
 import { EntryStatus, label } from "@/components/status";
@@ -300,6 +301,8 @@ function Manage() {
     { id: "overview", label: "Verification" },
     ...(isAdmin ? [{ id: "approvals", label: "Employment requests" }, { id: "members", label: "Members" }, { id: "policies", label: "Policies" }, { id: "profile", label: "Profile" }] : []),
     { id: "jobs", label: "Jobs" },
+    { id: "talent", label: "Find candidates" },
+    { id: "invites", label: "Invitations" },
     ...(isAdmin ? [{ id: "posts", label: "Posts" }] : []),
   ];
   return (
@@ -312,6 +315,8 @@ function Manage() {
       {tab === "policies" && isAdmin && <Policies company={company} />}
       {tab === "profile" && isAdmin && <ProfileTab company={company} reload={reload} />}
       {tab === "jobs" && <Jobs company={company} />}
+      {tab === "talent" && <FindCandidates company={company} />}
+      {tab === "invites" && <SentInvites company={company} />}
     </div>
   );
 }
