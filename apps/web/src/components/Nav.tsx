@@ -53,7 +53,7 @@ function useUnreadChats(enabled: boolean, initial: number) {
 }
 
 /** Member-only pages: an admin account is sent to the console instead (it has no profile, feed or applications). */
-const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/applications/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/messages/, /^\/recommendations/, /^\/companies\/[^/]+\/(manage|blogs)/];
+const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/applications/, /^\/invites/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/messages/, /^\/recommendations/, /^\/companies\/[^/]+\/(manage|blogs)/];
 
 export function Nav() {
   const { me, refresh } = useSession();
@@ -63,7 +63,7 @@ export function Nav() {
   const unreadChats = useUnreadChats(!!me && !staff, me?.unreadMessages ?? 0);
   useEffect(() => { if (staff && MEMBER_ONLY.some((r) => r.test(path))) router.replace("/admin"); }, [staff, path, router]);
   // "/" is the feed: active only on the home page. Jobs stays active on My applications, which lives under Jobs.
-  const active = (href: string) => href === "/" ? path === "/" : path.startsWith(href) || (href === "/jobs" && path.startsWith("/applications"));
+  const active = (href: string) => href === "/" ? path === "/" : path.startsWith(href) || (href === "/jobs" && (path.startsWith("/applications") || path.startsWith("/invites")));
   const link = (href: string, text: React.ReactNode, label?: string) => (
     <Link href={href} aria-label={label} title={label} className={cx("rounded-md px-2.5 py-1.5 text-sm transition-colors hover:bg-header-soft hover:text-header-ink", active(href) ? "bg-header-soft font-medium text-header-ink" : "text-header-muted")}>{text}</Link>
   );

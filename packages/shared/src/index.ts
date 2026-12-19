@@ -91,6 +91,8 @@ export const NOTIFICATION_TYPES = [
   "certification_added",
   "recommendation_requested",
   "recommendation_received",
+  "interview_invite",
+  "interview_invite_answered",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -159,6 +161,12 @@ export const LIMITS = {
   recommendationMax: 3000,
   recommendationRequestNoteMax: 500,
   highlightedRecommendations: 4, // 17 Dec (Ritwick): at most 4 highlighted on a profile
+  inviteMessageMax: 1000, // Find candidates (19 Dec): the recruiter's note with an interview invite
+  inviteReplyMax: 500,
+  inviteExpiryDays: 14, // Find candidates (guess): an unanswered invite lapses after 14 days
+  invitesPerDay: 20, // Find candidates (guess): per recruiter, per India calendar day, to keep invites personal
+  reinviteAfterDays: 30, // Find candidates (guess): after a "No thanks", the same company waits 30 days
+  candidateCertFiltersMax: 2,
   offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
 
@@ -213,6 +221,49 @@ export const OpenToWorkSchema = z.object({
   roleIds: z.array(z.number().int().positive()).max(10).default([]),
   locationIds: z.array(z.number().int().positive()).max(10).default([]),
 });
+
+/**
+ * Find candidates (19 Dec 2026): experience levels a recruiter can filter by. Years are counted from the person's
+ * work history (overlapping jobs counted once); Students and Freshers are their own levels.
+ */
+export const EXPERIENCE_LEVELS = ["student", "fresher", "entry", "mid", "senior", "lead"] as const;
+export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number];
+export const EXPERIENCE_LEVEL_INFO: Record<ExperienceLevel, { label: string; minYears?: number; maxYears?: number }> = {
+  student: { label: "Student" },
+  fresher: { label: "Fresher" },
+  entry: { label: "Entry (under 2 years)", minYears: 0, maxYears: 2 },
+  mid: { label: "Mid (2 to 5 years)", minYears: 2, maxYears: 5 },
+  senior: { label: "Senior (5 to 10 years)", minYears: 5, maxYears: 10 },
+  lead: { label: "Lead (10+ years)", minYears: 10 },
+};
+const csvInts = z
+  .union([z.string(), z.array(z.string())])
+  .transform((v) => (Array.isArray(v) ? v : v.split(",")).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0))
+  .optional();
+export const CandidateSearchSchema = z
+  .object({
+    companyId: id,
+    locationId: z.coerce.number().int().positive().optional(),
+    country: z.string().trim().length(2).toUpperCase().optional(),
+    roleId: z.coerce.number().int().positive().optional(),
+    certIds: csvInts.refine((v) => !v || v.length <= LIMITS.candidateCertFiltersMax, { message: `Choose up to ${LIMITS.candidateCertFiltersMax} certifications` }),
+    level: z.enum(EXPERIENCE_LEVELS).optional(),
+    q: z.string().trim().max(100).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(20),
+  })
+  .refine((v) => v.locationId || v.country, { message: "Choose a region (a country or a city)", path: ["locationId"] });
+export const InviteCreateSchema = z.object({
+  companyId: id,
+  candidateId: id,
+  jobId: id.nullable().optional(),
+  message: z.string().trim().min(20, "Write a short note (at least 20 characters) so they know why you are reaching out").max(LIMITS.inviteMessageMax),
+});
+export const InviteAnswerSchema = z.object({
+  accept: z.boolean(),
+  reply: z.string().trim().max(LIMITS.inviteReplyMax).nullable().optional(),
+});
+export const INVITE_STATUSES = ["pending", "accepted", "declined", "withdrawn", "expired"] as const;
 
 /** EMP-04: optional "Share to feed" on education and certification entries creates an Achievement post. */
 const shareFields = {

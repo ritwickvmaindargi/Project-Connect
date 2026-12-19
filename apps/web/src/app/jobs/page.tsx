@@ -29,7 +29,7 @@ function JobsInner() {
   const search = (page = 1) => router.push(`/jobs?${qs({ ...f, page: page > 1 ? page : undefined })}`);
   return (
     <div className="space-y-6">
-      <PageHeader title="Jobs" subtitle="Every job shows its salary range and visa terms." actions={me && !isStaff(me) && <div className="flex gap-2"><ButtonLink href="/applications" variant="secondary">My applications</ButtonLink><ButtonLink href="/jobs/saved" variant="secondary">★ Saved jobs</ButtonLink></div>} />
+      <PageHeader title="Jobs" subtitle="Every job shows its salary range and visa terms." actions={me && !isStaff(me) && <div className="flex gap-2"><ButtonLink href="/applications" variant="secondary">My applications</ButtonLink><ButtonLink href="/invites" variant="secondary">Interview invites</ButtonLink><ButtonLink href="/jobs/saved" variant="secondary">★ Saved jobs</ButtonLink></div>} />
       <Card>
         <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <Select label="Location *" value={f.locationId ?? ""} onChange={set("locationId")} placeholder="Choose…" options={locationOptions(tax.locations).map((l) => ({ value: l.id, label: l.name }))} />
