@@ -10,6 +10,8 @@ export const config = {
   googleClientId: env.GOOGLE_CLIENT_ID ?? "",
   smtpUrl: env.SMTP_URL ?? "",
   mailFrom: env.MAIL_FROM ?? "Connect <no-reply@connect.local>",
+  // Name shown on jobs the platform lists itself ("Listed by Connect"); change when the product is named.
+  platformName: env.PLATFORM_NAME ?? "Connect",
   salaryMaxRatio: Number(env.SALARY_MAX_RATIO ?? 2),
   sessionDays: 30,
   lockout: { maxFailures: 5, minutes: 15 },

@@ -22,7 +22,7 @@ const COLS: Record<string, string> = {
 
 export async function loadJob(db: Db, id: string): Promise<any> {
   const [j] = await db<any[]>`
-    SELECT j.*, c.name AS company_name, c.type AS company_type, c.verification_status AS company_verification, c.logo_url, c.status AS company_status,
+    SELECT j.*, c.is_platform, c.name AS company_name, c.type AS company_type, c.verification_status AS company_verification, c.logo_url, c.status AS company_status,
            r.name AS role_name, cc.name AS client_company_name, cc.logo_url AS client_logo_url, cc.verification_status AS client_verification
     FROM jobs j JOIN companies c ON c.id = j.company_id JOIN roles r ON r.id = j.role_id
     LEFT JOIN companies cc ON cc.id = j.client_company_id WHERE j.id = ${id}`;
@@ -34,6 +34,9 @@ export function jobView(j: any, extra: Record<string, unknown> = {}) {
     id: j.id,
     company: { id: j.company_id, name: j.company_name, type: j.company_type, verified: j.company_verification === "verified", logoUrl: j.logo_url },
     title: j.title,
+    // Jobs the platform lists itself: the employer is named by text and people apply on the employer's site.
+    listedByPlatform: !!j.is_platform,
+    employerName: j.is_platform ? j.employer_name : null,
     role: { id: j.role_id, name: j.role_name },
     description: j.description,
     locations: j.locations ?? [],
@@ -64,7 +67,7 @@ export function jobView(j: any, extra: Record<string, unknown> = {}) {
   };
 }
 
-async function withLists(db: Db, jobs: any[]) {
+export async function withLists(db: Db, jobs: any[]) {
   if (!jobs.length) return jobs;
   const ids = jobs.map((j) => j.id);
   const locs = await db`SELECT jl.job_id, l.id, l.name FROM job_locations jl JOIN locations l ON l.id = jl.location_id WHERE jl.job_id = ANY(${ids}::uuid[]) ORDER BY l.name`;
@@ -93,7 +96,7 @@ export async function missingCerts(db: Db, userId: string, jobId: string) {
     ORDER BY cc.name`;
 }
 
-async function setLists(db: Db, jobId: string, locationIds?: number[], skillIds?: number[], certIds?: number[]) {
+export async function setLists(db: Db, jobId: string, locationIds?: number[], skillIds?: number[], certIds?: number[]) {
   if (certIds) {
     const ids = [...new Set(certIds)];
     if (ids.length > LIMITS.requiredCertsMax) throw badRequest(`Choose at most ${LIMITS.requiredCertsMax} must-have certifications`);
@@ -118,13 +121,19 @@ async function setLists(db: Db, jobId: string, locationIds?: number[], skillIds?
   }
 }
 
-function problemsFor(j: any) {
-  return publishProblems(
+export function problemsFor(j: any) {
+  const p = publishProblems(
     { salaryMin: j.salary_min, salaryMax: j.salary_max, currency: j.currency, payPeriod: j.pay_period, visaSponsorship: j.visa_sponsorship,
       hiringForeigners: j.hiring_foreigners, hiringType: j.hiring_type, expMin: j.exp_min, expMax: j.exp_max },
-    { isAgency: j.company_type === "agency", salaryMaxRatio: config.salaryMaxRatio },
+    { isAgency: j.company_type === "agency", salaryMaxRatio: config.salaryMaxRatio, payOptional: !!j.is_platform },
   );
+  if (j.is_platform && !j.employer_name) p.push({ field: "employerName", message: "Name the employer" });
+  if (j.is_platform && !j.apply_url) p.push({ field: "applyUrl", message: "Add the link to apply on the employer's site" });
+  return p;
 }
+
+/** How long a "went to the employer's site" record shows on a listed job, the same as an application (APP-03). */
+const CLICK_DAYS = `${LIMITS.applicationExpiryDays} days`;
 
 /** Closes active applications of a job with the given final status and notifies the applicants (JOB-04, JOB-05, A1). */
 export async function closeApplications(db: Db, jobId: string, status: "position_finalized" | "job_removed", actorId: string | null, text: string, type: "job_finalized" | "job_deleted") {
@@ -284,7 +293,8 @@ export default async function jobRoutes(app: FastifyInstance) {
     if (!j) throw notFound("Job");
     const viewer = req.user;
     const role = viewer ? await memberRole(db, j.company_id, viewer.id) : null;
-    const isStaff = !!role && role !== "content_editor";
+    // Listed jobs are managed by platform admins from the console.
+    const isStaff = j.is_platform ? viewer?.platformRole === "admin" : !!role && role !== "content_editor";
     let myApps: any[] = [];
     if (viewer) {
       myApps = await db`SELECT id, status, note, submitted_at, expires_at FROM applications WHERE job_id = ${id} AND user_id = ${viewer.id} ORDER BY submitted_at DESC`;
@@ -301,10 +311,25 @@ export default async function jobRoutes(app: FastifyInstance) {
       : [];
     await withLists(db, [j]);
     const saved = viewer ? (await db`SELECT 1 FROM saved_jobs WHERE user_id = ${viewer.id} AND job_id = ${id}`).length > 0 : false;
+    let listing: Record<string, unknown> = {};
+    if (j.is_platform) {
+      // Visitors see the basics and a sign-up prompt; members see the full description and the employer's apply link.
+      const [click] = viewer
+        ? await db`SELECT last_clicked_at, expires_at FROM job_apply_clicks WHERE job_id = ${id} AND user_id = ${viewer.id} AND expires_at > now()`
+        : [];
+      if (!viewer) j.description = j.description.length > 280 ? j.description.slice(0, 280).trimEnd() + "…" : j.description;
+      listing = {
+        detailsLocked: !viewer,
+        applyUrl: viewer ? j.apply_url : null,
+        myApplyClick: click ? { at: click.last_clicked_at, expiresAt: click.expires_at } : null,
+        ...(isStaff ? { applyClicks: (await db`SELECT count(*)::int AS n FROM job_apply_clicks WHERE job_id = ${id}`)[0].n } : {}),
+      };
+    }
     return jobView(j, {
+      ...listing,
       viewerSaved: saved,
       viewerMissingCertifications: viewer && j.required_certs.length ? await missingCerts(db, viewer.id, id) : [],
-      policies: pol ? {
+      policies: pol && !j.is_platform ? {
         noticePeriodDays: pol.notice_period_days, buyoutAllowed: pol.buyout_allowed, workMode: pol.work_mode, probationMonths: pol.probation_months,
         relocationSupport: pol.relocation_support,
       } : null,
@@ -333,9 +358,10 @@ export default async function jobRoutes(app: FastifyInstance) {
       ${q.hiringForeigners ? db`AND j.hiring_foreigners = ${q.hiringForeigners === "true"}` : db``}
       ${q.postedWithinDays ? db`AND j.published_at >= now() - ${q.postedWithinDays + " days"}::interval` : db``}
       ${q.companyId ? db`AND j.company_id = ${q.companyId}` : db``}
-      ${q.q ? db`AND (j.search @@ websearch_to_tsquery('english', ${q.q}) OR j.title ILIKE ${"%" + q.q + "%"} OR c.name ILIKE ${"%" + q.q + "%"})` : db``}`;
+      ${q.listedBy === "platform" ? db`AND c.is_platform` : q.listedBy === "companies" ? db`AND NOT c.is_platform` : db``}
+      ${q.q ? db`AND (j.search @@ websearch_to_tsquery('english', ${q.q}) OR j.title ILIKE ${"%" + q.q + "%"} OR c.name ILIKE ${"%" + q.q + "%"} OR j.employer_name ILIKE ${"%" + q.q + "%"})` : db``}`;
     const rows = await db`
-      SELECT j.*, c.name AS company_name, c.type AS company_type, c.verification_status AS company_verification, c.logo_url, r.name AS role_name,
+      SELECT j.*, c.is_platform, c.name AS company_name, c.type AS company_type, c.verification_status AS company_verification, c.logo_url, r.name AS role_name,
              count(*) OVER()::int AS total
       FROM jobs j JOIN companies c ON c.id = j.company_id JOIN roles r ON r.id = j.role_id
       WHERE ${where}
@@ -362,7 +388,7 @@ export default async function jobRoutes(app: FastifyInstance) {
     const role = req.user ? await memberRole(db, id, req.user.id) : null;
     const isStaff = !!role && role !== "content_editor";
     const rows = await db`
-      SELECT j.*, c.name AS company_name, c.type AS company_type, c.verification_status AS company_verification, c.logo_url, r.name AS role_name,
+      SELECT j.*, c.is_platform, c.name AS company_name, c.type AS company_type, c.verification_status AS company_verification, c.logo_url, r.name AS role_name,
         (SELECT count(*)::int FROM applications a WHERE a.job_id = j.id AND a.status = ANY(${ACTIVE})) AS active_applications,
         (SELECT count(*)::int FROM applications a WHERE a.job_id = j.id AND a.status = 'applied') AS new_applications
       FROM jobs j JOIN companies c ON c.id = j.company_id JOIN roles r ON r.id = j.role_id
@@ -370,5 +396,22 @@ export default async function jobRoutes(app: FastifyInstance) {
       ORDER BY j.created_at DESC`;
     await withLists(db, rows);
     return rows.map((j) => jobView(j, isStaff ? { activeApplications: j.active_applications, newApplications: j.new_applications } : {}));
+  });
+
+  app.post("/jobs/:id/apply-click", { schema: doc({ tags, summary: "Go to the employer's site to apply for a job listed by the platform; records the visit" }) }, async (req) => {
+    const u = requireUser(req);
+    const id = params(req.params);
+    const j = await loadJob(db, id);
+    if (!j || !j.is_platform || j.status !== "open" || !j.apply_url) throw badRequest("This job is not open for applications");
+    // Must-have certifications apply to listed jobs too (Ritwick, 20 Dec).
+    const missing = await missingCerts(db, u.id, id);
+    if (missing.length) {
+      throw unprocessable(`This job needs ${missing.map((c) => c.name).join(" and ")} on your profile`,
+        missing.map((c) => ({ field: "certifications", message: `Add ${c.name} (${c.issuer}) to your profile` })));
+    }
+    await db`
+      INSERT INTO job_apply_clicks (job_id, user_id, expires_at) VALUES (${id}, ${u.id}, now() + ${CLICK_DAYS}::interval)
+      ON CONFLICT (job_id, user_id) DO UPDATE SET clicks = job_apply_clicks.clicks + 1, last_clicked_at = now(), expires_at = now() + ${CLICK_DAYS}::interval`;
+    return { applyUrl: j.apply_url };
   });
 }

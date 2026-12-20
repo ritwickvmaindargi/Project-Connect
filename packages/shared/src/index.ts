@@ -389,6 +389,19 @@ export const JobDraftSchema = jobBase.refine((v) => v.expMax >= v.expMin, { mess
 export const JobUpdateSchema = z.object(
   Object.fromEntries(Object.entries(jobBase.shape).map(([k, v]) => [k, (v instanceof z.ZodDefault ? (v.unwrap() as z.ZodType) : v).optional()])),
 ) as unknown as ReturnType<typeof jobBase.partial>;
+/**
+ * Jobs listed by the platform (20 Dec): a platform admin lists another employer's job, named by text, and people apply on
+ * the employer's own site. Salary and visa fields are optional for these jobs; agency fields do not apply.
+ */
+const platformJobExtra = {
+  employerName: z.string().trim().min(2).max(160),
+  applyUrl: z.string().trim().max(1000).refine((u) => u.startsWith("https://") && z.string().url().safeParse(u).success, { message: "Use the employer's https:// job or careers page link" }),
+};
+const platformJobBase = jobBase.omit({ hiringType: true, clientName: true, clientCompanyId: true }).extend(platformJobExtra);
+export const PlatformJobSchema = platformJobBase.refine((v) => v.expMax >= v.expMin, { message: "Maximum experience is below minimum", path: ["expMax"] });
+export const PlatformJobUpdateSchema = z.object(
+  Object.fromEntries(Object.entries(platformJobBase.shape).map(([k, v]) => [k, (v instanceof z.ZodDefault ? (v.unwrap() as z.ZodType) : v).optional()])),
+) as unknown as ReturnType<typeof platformJobBase.partial>;
 export const JobFinalizeSchema = z.object({ hiredCount: z.number().int().min(0).max(1000).nullable().optional() });
 
 export interface JobPublishFields {
@@ -403,11 +416,14 @@ export interface JobPublishFields {
   expMax?: number | null;
 }
 /** JOB-02 / COM-07: returns human-readable problems that block publishing. */
-export function publishProblems(j: JobPublishFields, opts: { isAgency: boolean; salaryMaxRatio?: number }): { field: string; message: string }[] {
+export function publishProblems(j: JobPublishFields, opts: { isAgency: boolean; salaryMaxRatio?: number; payOptional?: boolean }): { field: string; message: string }[] {
   const ratio = opts.salaryMaxRatio ?? LIMITS.salaryMaxRatio;
   const p: { field: string; message: string }[] = [];
-  if (j.salaryMin == null) p.push({ field: "salaryMin", message: "Minimum salary is required" });
-  if (j.salaryMax == null) p.push({ field: "salaryMax", message: "Maximum salary is required" });
+  // Jobs listed by the platform may leave pay and visa blank (Ritwick, 20 Dec); a range given must still be valid.
+  const req = !opts.payOptional;
+  if (req && j.salaryMin == null) p.push({ field: "salaryMin", message: "Minimum salary is required" });
+  if (req && j.salaryMax == null) p.push({ field: "salaryMax", message: "Maximum salary is required" });
+  if (!req && (j.salaryMin == null) !== (j.salaryMax == null)) p.push({ field: j.salaryMin == null ? "salaryMin" : "salaryMax", message: "Give both ends of the salary range, or leave both blank" });
   if (!j.currency) p.push({ field: "currency", message: "Currency is required" });
   if (!j.payPeriod) p.push({ field: "payPeriod", message: "Pay period is required" });
   if (j.salaryMin != null && j.salaryMax != null) {
@@ -415,8 +431,8 @@ export function publishProblems(j: JobPublishFields, opts: { isAgency: boolean; 
     else if (j.salaryMax > j.salaryMin * ratio)
       p.push({ field: "salaryMax", message: `Maximum salary must not exceed ${ratio} times the minimum` });
   }
-  if (j.visaSponsorship == null) p.push({ field: "visaSponsorship", message: "State whether visa sponsorship is offered" });
-  if (j.hiringForeigners == null) p.push({ field: "hiringForeigners", message: "State whether foreign nationals can be hired" });
+  if (req && j.visaSponsorship == null) p.push({ field: "visaSponsorship", message: "State whether visa sponsorship is offered" });
+  if (req && j.hiringForeigners == null) p.push({ field: "hiringForeigners", message: "State whether foreign nationals can be hired" });
   if (opts.isAgency && !j.hiringType) p.push({ field: "hiringType", message: "Agencies must mark the job Direct or On behalf of a client" });
   if (j.expMin != null && j.expMax != null && j.expMax < j.expMin) p.push({ field: "expMax", message: "Maximum experience is below minimum" });
   return p;
@@ -437,6 +453,8 @@ export const JobSearchSchema = z.object({
   hiringForeigners: z.enum(["true", "false"]).optional(),
   postedWithinDays: z.coerce.number().int().min(1).max(365).optional(),
   companyId: z.string().uuid().optional(),
+  // "platform" = only jobs listed by the platform itself; "companies" = only jobs posted by companies.
+  listedBy: z.enum(["platform", "companies"]).optional(),
   q: z.string().trim().max(100).optional(),
   sort: z.enum(["newest", "salary"]).default("newest"),
   page: z.coerce.number().int().min(1).default(1),

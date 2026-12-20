@@ -5,6 +5,7 @@
 import { fileURLToPath } from "node:url";
 import { hashPassword } from "../lib/crypto.js";
 import { sharedCompanies } from "../modules/recommendations.js";
+import { platformCompanyId } from "../modules/platform-jobs.js";
 import { INDUSTRIES } from "@connect/shared";
 import { createDb, type Sql } from "./index.js";
 import { CERTIFICATIONS, LOCATIONS, ROLES, SKILLS, TOPICS } from "./taxonomy.js";
@@ -153,6 +154,39 @@ export async function seedPhase3Demo(sql: Sql) {
 }
 
 /**
+ * Listed jobs demo (20 Dec): three jobs the platform lists for other (made-up) employers, one without pay details.
+ * Runs once (when the platform has listed nothing), so it also fills older demo databases.
+ */
+export async function seedListedJobsDemo(sql: Sql) {
+  const [admin] = await sql`SELECT id FROM users WHERE email = 'admin@connect.local'`;
+  if (!admin) return false;
+  const companyId = await platformCompanyId(sql);
+  if ((await sql`SELECT 1 FROM jobs WHERE company_id = ${companyId} LIMIT 1`).length) return false;
+  const role = async (name: string) => (await sql`SELECT id FROM roles WHERE name = ${name}`)[0]?.id;
+  const loc = async (name: string) => (await sql`SELECT id FROM locations WHERE name = ${name}`)[0]?.id;
+  const jobs = [
+    { title: "Data Engineer", role: "Data Engineer", employer: "Northwind Analytics", loc: "Bengaluru", mode: "hybrid", exp: [3, 6], pay: [2200000, 3600000], visa: false, slug: "data-engineer",
+      desc: "Northwind Analytics is growing its data platform team. You will build batch and streaming pipelines on Spark and Kafka, own data quality checks, and work with analysts on the models they rely on every day. Python and SQL are a must; experience with Airflow or dbt is a plus." },
+    { title: "Performance Marketing Manager", role: "Performance Marketing Manager", employer: "Bluepeak Digital", loc: "Mumbai", mode: "onsite", exp: [4, 8], pay: [1800000, 3000000], visa: false, slug: "performance-marketing",
+      desc: "Bluepeak Digital runs paid campaigns for consumer brands across India. Lead a team of four, plan budgets across search and social, and report results to clients every week. You know Google Ads and Meta Ads inside out and enjoy testing creative and landing pages." },
+    { title: "Frontend Engineer", role: "Frontend Engineer", employer: "Lumen Health Tech", loc: "Pune", mode: "remote", exp: [2, 5], pay: null, visa: null, slug: "frontend",
+      desc: "Lumen Health Tech builds appointment and records software for clinics. Join the web team to build fast, accessible screens in React and TypeScript, working closely with designers and doctors who use the product." },
+  ];
+  for (const j of jobs) {
+    const [r, l] = [await role(j.role), await loc(j.loc)];
+    if (!r || !l) continue;
+    const [row] = await sql`
+      INSERT INTO jobs (company_id, created_by, title, role_id, description, work_mode, employment_type, exp_min, exp_max, salary_min, salary_max,
+        visa_sponsorship, hiring_foreigners, hiring_type, employer_name, apply_url, status, published_at, expires_at)
+      VALUES (${companyId}, ${admin.id}, ${j.title}, ${r}, ${j.desc}, ${j.mode}, 'full_time', ${j.exp[0]}, ${j.exp[1]}, ${j.pay?.[0] ?? null}, ${j.pay?.[1] ?? null},
+        ${j.visa}, ${j.visa}, 'direct', ${j.employer}, ${`https://example.com/careers/${j.slug}`}, 'open', now() - interval '2 hours', now() + interval '60 days')
+      RETURNING id`;
+    await sql`INSERT INTO job_locations (job_id, location_id) VALUES (${row.id}, ${l})`;
+  }
+  return true;
+}
+
+/**
  * Courses demo (17 Dec): two sample courses so the Courses tab is not empty. Real content comes from Ritwick;
  * retire or delete these from Admin > Courses. The free one counts as the CKA certification, which an Acme job requires.
  */
@@ -287,6 +321,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--demo") && (await seedRecommendationsDemo(sql))) console.log("seeded sample recommendations");
     if (process.argv.includes("--demo") && (await seedMessagesDemo(sql))) console.log("seeded a sample chat");
     if (process.argv.includes("--demo") && (await seedTalentDemo(sql))) console.log("seeded open-to-work candidates");
+    if (process.argv.includes("--demo") && (await seedListedJobsDemo(sql))) console.log("seeded jobs listed by the platform");
   } finally {
     await sql.end();
   }

@@ -6,6 +6,7 @@ import { api, qs } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
 import { AdminCourses } from "./courses/AdminCourses";
+import { ListedJobs } from "./ListedJobs";
 import { Alert, Badge, Button, Card, Empty, ErrorText, Loading, PageHeader, Select, Tabs, TextInput } from "@/components/ui";
 
 function Reports() {
@@ -208,7 +209,7 @@ function Overview({ open, isAdmin }: { open: (tab: string) => void; isAdmin: boo
           <Tile label="Companies" value={s.companies.total} sub={<>{n(s.companies.verified)} verified · {pl(s.companies.agencies, "agency", "agencies")}<br />{n(s.companies.new7d)} new this week{s.companies.suspended ? ` · ${n(s.companies.suspended)} suspended` : ""}</>} onOpen={() => open("companies")} />
           <Tile label="Posts" value={s.posts.total} sub={<>{n(s.posts.today)} today · {n(s.posts.new7d)} this week<br />{pl(t.diary, "diary", "diaries")} · {pl(t.blog, "blog")} · {pl(t.achievement, "achievement")} · {pl(t.team_photo, "team photo")} · {pl(t.reshare, "reshare")}{s.posts.removed ? <><br />{n(s.posts.removed)} removed by moderators</> : null}</>} />
           <Tile label="Courses" value={s.courses.published} sub={<>published · {pl(s.courses.draft, "draft")}<br />{pl(s.courses.enrolments, "enrolment")} · {pl(s.courses.badges, "valid badge")}</>} onOpen={isAdmin ? () => open("courses") : undefined} />
-          <Tile label="Open jobs" value={s.jobs.open} sub={<>{n(s.jobs.new7d)} published this week<br />{pl(s.jobs.draft, "draft")} · {n(s.jobs.closed)} closed</>} />
+          <Tile label="Open jobs" value={s.jobs.open} sub={<>{n(s.jobs.new7d)} published this week<br />{pl(s.jobs.draft, "draft")} · {n(s.jobs.closed)} closed<br />{n(s.jobs.listed_open)} listed by us · {n(s.jobs.listed_apply_clicks)} went to apply</>} onOpen={isAdmin ? () => open("jobs") : undefined} />
           <Tile label="Applications" value={s.applications.total} sub={<>{n(s.applications.active)} in progress · {n(s.applications.hired)} hired<br />{n(s.applications.new7d)} this week</>} />
           <Tile label="Verified work history" value={s.employment.verified} sub={`${pl(s.employment.pending, "entry", "entries")} waiting for their company`} />
           <Tile label="Engagement" value={s.comments.total} sub={<>comments ({n(s.comments.new7d)} this week)<br />{pl(s.likes, "like")} · {pl(s.follows, "follow")}</>} />
@@ -237,7 +238,7 @@ export default function Admin() {
   const pill = (x?: number) => (x ? <span className="ml-1 rounded-full bg-accent-100 px-1.5 text-xs font-semibold text-accent-700">{x}</span> : null);
   const tabs = [{ id: "overview", label: "Overview" }, { id: "reports", label: <>Reports{pill(m?.openReports)}</> }, { id: "offtopic", label: <>Off-topic{pill(m?.offTopic)}</> },
     { id: "users", label: "Users" }, { id: "companies", label: "Companies" },
-    ...(isAdmin ? [{ id: "courses", label: "Courses" }, { id: "lists", label: "Lists" }, { id: "audit", label: "Audit log" }] : [])];
+    ...(isAdmin ? [{ id: "jobs", label: "Jobs" }, { id: "courses", label: "Courses" }, { id: "lists", label: "Lists" }, { id: "audit", label: "Audit log" }] : [])];
   const current = tabs.some((t) => t.id === tab) ? tab : "overview";
   return (
     <div>
@@ -248,6 +249,7 @@ export default function Admin() {
       {current === "offtopic" && <OffTopic />}
       {current === "users" && <Accounts kind="users" />}
       {current === "companies" && <Accounts kind="companies" />}
+      {current === "jobs" && isAdmin && <ListedJobs />}
       {current === "courses" && isAdmin && <AdminCourses />}
       {current === "lists" && isAdmin && <Taxonomy />}
       {current === "audit" && isAdmin && <Audit />}

@@ -12,6 +12,8 @@ export interface JobFormValue {
   visaSponsorship: boolean | null; hiringForeigners: boolean | null; relocationSupport: boolean | null; hiringType: string | null; clientName: string;
   clientCompany: { id: string; name: string } | null; // A3: the client's company page, when it is on the platform
   requiredCertIds: number[];
+  // Jobs listed by the platform: the employer named by text and the link to apply on their site.
+  employerName?: string; applyUrl?: string;
 }
 
 export function jobFromApi(j: any): JobFormValue {
@@ -20,7 +22,14 @@ export function jobFromApi(j: any): JobFormValue {
     expMin: j.experience.min, expMax: j.experience.max, skillIds: j.skills.map((s: any) => s.id), openings: j.openings, salaryMin: j.salary.min ?? "", salaryMax: j.salary.max ?? "",
     currency: j.salary.currency, payPeriod: j.salary.period, visaSponsorship: j.visaSponsorship, hiringForeigners: j.hiringForeigners, relocationSupport: j.relocationSupport,
     hiringType: j.hiringType, clientName: j.clientName ?? "", clientCompany: j.clientCompany ? { id: j.clientCompany.id, name: j.clientCompany.name } : null, requiredCertIds: (j.requiredCertifications ?? []).map((c: any) => c.id),
+    employerName: j.employerName ?? "", applyUrl: j.applyUrl ?? "",
   };
+}
+
+/** Body for the admin console's listed-job endpoints: no agency fields. */
+export function listedJobBody(v: JobFormValue) {
+  const { hiringType, clientName, clientCompanyId, ...rest } = jobBody(v) as any;
+  return { ...rest, employerName: v.employerName ?? "", applyUrl: v.applyUrl ?? "" };
 }
 
 export function jobBody(v: JobFormValue) {
@@ -66,22 +75,33 @@ function ClientCompanyPicker({ value, onChange, excludeId }: { value: { id: stri
   );
 }
 
-export function JobForm({ initial, policy, isAgency, companyId, onSubmit, submitLabel, busy, error }: {
+export function JobForm({ initial, policy, isAgency, companyId, onSubmit, submitLabel, busy, error, listed = false }: {
   initial?: JobFormValue; policy?: any; isAgency: boolean; companyId?: string; onSubmit: (v: JobFormValue) => void; submitLabel: string; busy: boolean; error: ApiError | null;
+  /** A job the platform lists for another employer (admin console): employer + apply link, pay and visa optional. */
+  listed?: boolean;
 }) {
   const tax = useTaxonomy();
   const [v, setV] = useState<JobFormValue>(initial ?? {
     title: "", roleId: "", description: "", locationIds: [], workMode: policy?.workMode ?? "hybrid", employmentType: "full_time", expMin: 0, expMax: 3, skillIds: [], openings: 1,
     salaryMin: "", salaryMax: "", currency: "INR", payPeriod: "year", visaSponsorship: policy?.defaultVisaSponsorship ?? null, hiringForeigners: policy?.defaultHiringForeigners ?? null,
     relocationSupport: policy?.relocationSupport ?? null, hiringType: isAgency ? null : "direct", clientName: "", clientCompany: null, requiredCertIds: [],
+    employerName: "", applyUrl: "",
   });
   if (!tax) return <Loading />;
   const fe = error?.fields ?? {};
   const set = (k: keyof JobFormValue, num = false) => (e: any) => setV({ ...v, [k]: num ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value });
   // Live check of the publish rules (JOB-02) so recruiters see problems before saving.
-  const problems = publishProblems({ ...jobBody(v), hiringType: v.hiringType }, { isAgency });
+  const problems = publishProblems({ ...jobBody(v), hiringType: v.hiringType }, { isAgency, payOptional: listed });
+  if (listed && !v.employerName?.trim()) problems.push({ field: "employerName", message: "Name the employer" });
+  if (listed && !v.applyUrl?.trim()) problems.push({ field: "applyUrl", message: "Add the link to apply on the employer's site" });
   return (
     <div className="space-y-4">
+      {listed && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextInput label="Employer" value={v.employerName ?? ""} onChange={set("employerName")} error={fe.employerName} placeholder="e.g. Infosys" hint="Shown on the job, next to the Listed by badge" />
+          <TextInput label="Apply link (employer's site)" value={v.applyUrl ?? ""} onChange={set("applyUrl")} error={fe.applyUrl} placeholder="https://careers.example.com/jobs/123" hint="Signed-in members go here when they press Apply" />
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextInput label="Job title" value={v.title} onChange={set("title")} error={fe.title} />
         <Select label="Role" value={v.roleId} onChange={set("roleId", true)} placeholder="Choose…" options={tax.roles.map((r) => ({ value: r.id, label: `${r.name} (${industryLabel(r.industry)})` }))} error={fe.roleId} />
@@ -95,10 +115,10 @@ export function JobForm({ initial, policy, isAgency, companyId, onSubmit, submit
       <MultiPick label="Skills" items={tax.skills} value={v.skillIds} onChange={(skillIds) => setV({ ...v, skillIds })} max={30} />
       <MultiPick label="Must-have certifications" items={tax.certifications.map((c) => ({ id: c.id, name: `${c.name} · ${c.issuer}` }))} value={v.requiredCertIds}
         onChange={(requiredCertIds) => setV({ ...v, requiredCertIds })} max={LIMITS.requiredCertsMax}
-        hint="Optional. People without these on their profile cannot apply. Changes apply to new applications only" />
+        hint={listed ? "Optional. People without these on their profile do not get the apply link" : "Optional. People without these on their profile cannot apply. Changes apply to new applications only"} />
       <TextArea label="Description" value={v.description} onChange={set("description")} error={fe.description} rows={8} />
       <fieldset className="rounded-md border border-line p-4">
-        <legend className="px-1 text-sm font-semibold">Pay and visa (required to publish)</legend>
+        <legend className="px-1 text-sm font-semibold">{listed ? "Pay and visa (optional)" : "Pay and visa (required to publish)"}</legend>
         <div className="grid gap-4 sm:grid-cols-4">
           <TextInput label="Minimum" type="number" value={v.salaryMin} onChange={set("salaryMin", true)} error={fe.salaryMin} />
           <TextInput label="Maximum" type="number" value={v.salaryMax} onChange={set("salaryMax", true)} error={fe.salaryMax} hint="At most 2× the minimum" />
@@ -109,7 +129,7 @@ export function JobForm({ initial, policy, isAgency, companyId, onSubmit, submit
           <YesNo label="Relocation support" value={v.relocationSupport} onChange={(x) => setV({ ...v, relocationSupport: x })} />
         </div>
       </fieldset>
-      {isAgency && (
+      {isAgency && !listed && (
         <div className="grid gap-4 sm:grid-cols-2">
           <Select label="Hiring type" value={v.hiringType ?? ""} onChange={(e) => setV({ ...v, hiringType: e.target.value || null })} placeholder="Choose…" options={[{ value: "direct", label: "Direct" }, { value: "on_behalf_of_client", label: "On behalf of a client" }]} />
           {v.hiringType === "on_behalf_of_client" && <ClientCompanyPicker value={v.clientCompany} excludeId={companyId} onChange={(clientCompany) => setV({ ...v, clientCompany })} />}

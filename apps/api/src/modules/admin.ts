@@ -231,7 +231,7 @@ export default async function adminRoutes(app: FastifyInstance) {
         count(*) FILTER (WHERE verification_status IN ('unverified','under_review'))::int AS unverified,
         count(*) FILTER (WHERE type = 'agency')::int AS agencies, count(*) FILTER (WHERE status = 'suspended')::int AS suspended,
         count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS new7d
-      FROM companies`;
+      FROM companies WHERE NOT is_platform`;
     const [employment] = await db`SELECT count(*) FILTER (WHERE status = 'verified')::int AS verified, count(*) FILTER (WHERE status = 'pending')::int AS pending FROM employment_entries`;
     const [posts] = await db`
       SELECT count(*)::int AS total,
@@ -248,7 +248,9 @@ export default async function adminRoutes(app: FastifyInstance) {
     const [jobs] = await db`
       SELECT count(*) FILTER (WHERE status = 'open')::int AS open, count(*) FILTER (WHERE status = 'draft')::int AS draft,
         count(*) FILTER (WHERE status IN ('finalized','auto_closed'))::int AS closed,
-        count(*) FILTER (WHERE status <> 'deleted' AND published_at > now() - interval '7 days')::int AS new7d
+        count(*) FILTER (WHERE status <> 'deleted' AND published_at > now() - interval '7 days')::int AS new7d,
+        count(*) FILTER (WHERE status = 'open' AND company_id IN (SELECT id FROM companies WHERE is_platform))::int AS listed_open,
+        (SELECT count(*)::int FROM job_apply_clicks) AS listed_apply_clicks
       FROM jobs`;
     const [applications] = await db`
       SELECT count(*)::int AS total, count(*) FILTER (WHERE status IN ('applied','viewed','shortlisted','interview'))::int AS active,

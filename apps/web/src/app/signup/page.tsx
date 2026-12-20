@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CAREER_STAGES, CAREER_STAGE_LABELS } from "@connect/shared";
-import { api } from "@/lib/api";
+import { api, safeNext } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
 import { Button, Card, Checkbox, ErrorText, Field, TextInput } from "@/components/ui";
@@ -14,12 +14,15 @@ export default function Signup() {
   const { busy, error, run } = useAction();
   const [f, setF] = useState({ name: "", email: "", password: "", careerStage: "working", confirmAge16: false, acceptTerms: false });
   const fe = error?.fields ?? {};
+  // Keep ?next= (e.g. back to a job) when switching to the log-in page.
+  const [loginHref, setLoginHref] = useState("/login");
+  useEffect(() => { const n = safeNext(); if (n) setLoginHref(`/login?next=${encodeURIComponent(n)}`); }, []);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(async () => {
       await api("/auth/signup", { body: f });
       await refresh();
-      router.push("/me?welcome=1");
+      router.push(safeNext() ?? "/me?welcome=1");
     });
   };
   return (
@@ -47,7 +50,7 @@ export default function Signup() {
           <ErrorText error={error} />
           <Button type="submit" busy={busy} className="w-full">Create account</Button>
         </form>
-        <p className="mt-4 text-center text-sm text-muted">Already a member? <Link href="/login" className="text-brand-700 underline">Log in</Link></p>
+        <p className="mt-4 text-center text-sm text-muted">Already a member? <Link href={loginHref} className="text-brand-700 underline">Log in</Link></p>
         <p className="mt-2 text-center text-xs text-muted">Freelancer and individual recruiter accounts are not supported. Recruiters join as members of a verified company or agency.</p>
       </Card>
     </div>

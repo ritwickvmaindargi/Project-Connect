@@ -25,10 +25,11 @@ export default async function discoveryRoutes(app: FastifyInstance) {
   app.get("/me/saved-jobs", { schema: doc({ tags: ["jobs"], summary: "My saved jobs, newest saved first. Closed jobs stay, marked by status." }) }, async (req) => {
     const u = requireUser(req);
     const rows = await db`
-      SELECT j.*, c.name AS company_name, c.type AS company_type, c.verification_status AS company_verification, c.logo_url, r.name AS role_name,
+      SELECT j.*, c.is_platform, c.name AS company_name, c.type AS company_type, c.verification_status AS company_verification, c.logo_url, r.name AS role_name,
         s.created_at AS saved_at,
         (SELECT array_agg(l.name ORDER BY l.name) FROM job_locations jl JOIN locations l ON l.id = jl.location_id WHERE jl.job_id = j.id) AS location_names,
-        EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id AND a.user_id = ${u.id}) AS applied
+        (EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id AND a.user_id = ${u.id})
+          OR EXISTS (SELECT 1 FROM job_apply_clicks k WHERE k.job_id = j.id AND k.user_id = ${u.id} AND k.expires_at > now())) AS applied
       FROM saved_jobs s JOIN jobs j ON j.id = s.job_id JOIN companies c ON c.id = j.company_id JOIN roles r ON r.id = j.role_id
       WHERE s.user_id = ${u.id} AND j.status <> 'deleted' AND j.status <> 'draft' AND c.status = 'active'
       ORDER BY s.created_at DESC LIMIT 200`;
@@ -66,7 +67,7 @@ export default async function discoveryRoutes(app: FastifyInstance) {
         (SELECT count(*)::int FROM employment_entries e JOIN follows f ON f.target_type = 'user' AND f.target_id = e.user_id
           WHERE f.follower_user_id = ${u.id} AND e.company_id = c.id AND e.is_current AND e.status = 'verified') AS followed_staff
       FROM companies c
-      WHERE c.status = 'active' AND c.verification_status = 'verified'
+      WHERE c.status = 'active' AND c.verification_status = 'verified' AND NOT c.is_platform
         AND NOT EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = ${u.id} AND f.target_type = 'company' AND f.target_id = c.id)
         AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = ${u.id} AND b.blocked_type = 'company' AND b.blocked_id = c.id)
       ORDER BY (CASE WHEN EXISTS (SELECT 1 FROM employment_entries e WHERE e.user_id = ${u.id} AND e.company_id = c.id AND e.status <> 'rejected') THEN 3 ELSE 0 END)

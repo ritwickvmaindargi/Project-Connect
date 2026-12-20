@@ -46,3 +46,10 @@ export function fmtMoney(n: number | null, currency = "INR") {
 }
 export const salaryText = (s: { min: number | null; max: number | null; currency: string; period: string }) =>
   s.min == null ? "Salary not set" : `${fmtMoney(s.min, s.currency)} – ${fmtMoney(s.max, s.currency)} per ${s.period}`;
+
+/** A same-site path from a ?next= parameter, or null (never an absolute or protocol-relative URL). */
+export function safeNext(): string | null {
+  if (typeof window === "undefined") return null;
+  const n = new URLSearchParams(window.location.search).get("next");
+  return n && n.startsWith("/") && !n.startsWith("//") && !n.startsWith("/\\") ? n : null;
+}
