@@ -9,6 +9,7 @@ import { isStaff, useSession } from "@/lib/session";
 import { Alert, Avatar, Button, ButtonLink, Card, ErrorText, Loading, Tabs } from "@/components/ui";
 import { FollowButton } from "@/components/ReportButton";
 import { AppStatus } from "@/components/status";
+import { CourseSuggestions } from "@/components/courses";
 
 function Landing() {
   return (
@@ -147,6 +148,7 @@ function Dashboard() {
             ) : <p className="text-sm text-muted">No active applications. <Link href="/jobs" className="underline">Find jobs</Link></p>}
           </Card>
           <Suggestions />
+          <CourseSuggestions />
           <Card title="Your companies">
             {me.memberships.length ? (
               <ul className="space-y-2 text-sm">

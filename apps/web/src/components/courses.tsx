@@ -3,7 +3,8 @@ import Link from "next/link";
 import { LABELS } from "@connect/shared";
 import { fmtDate, fmtMoney } from "@/lib/api";
 import { industryLabel } from "@/lib/taxonomy";
-import { Badge } from "./ui";
+import { useApi } from "@/lib/hooks";
+import { Badge, Card } from "./ui";
 
 export const priceText = (c: { priceInr: number }) => (c.priceInr === 0 ? "Free" : fmtMoney(c.priceInr));
 
@@ -41,5 +42,30 @@ export function CourseCard({ c }: { c: any }) {
         <EnrolmentBadge c={c} />
       </div>
     </Link>
+  );
+}
+
+/** Sidebar card: courses suggested for the member's role (or industry), below the follow suggestions.
+ *  Courses already passed are left out; nothing shows when there is nothing to suggest. */
+export function CourseSuggestions({ limit = 3 }: { limit?: number }) {
+  const { data } = useApi<any>("/courses?view=suggested");
+  const items = (data?.items ?? []).filter((c: any) => c.badge?.status !== "active").slice(0, limit);
+  if (!items.length) return null;
+  return (
+    <Card title="Courses for you" actions={<Link href="/courses" className="text-sm text-brand-700 underline">All</Link>}>
+      <ul className="divide-y divide-line">
+        {items.map((c: any) => (
+          <li key={c.id} className="py-2">
+            <Link href={`/courses/${c.id}`} className="block text-sm font-medium hover:underline">{c.title}</Link>
+            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+              <Badge tone={c.free ? "good" : "info"}>{priceText(c)}</Badge>
+              {c.certification && <Badge tone="warn">Earns {c.certification.name}</Badge>}
+              {c.enrolment?.status === "in_progress" && <Badge tone="info">In progress · {c.enrolment.chaptersDone}/{c.chapterCount}</Badge>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted">{data.fellBackToIndustry ? "Picked for your industry." : "Picked for your role."} Pass the exam to add a verified badge to your profile.</p>
+    </Card>
   );
 }

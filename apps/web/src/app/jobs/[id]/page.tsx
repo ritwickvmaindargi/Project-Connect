@@ -10,6 +10,7 @@ import { Alert, Badge, Button, ButtonLink, Card, ErrorText, ListedByBadge, Loadi
 import { AppStatus, label } from "@/components/status";
 import { ReportButton } from "@/components/ReportButton";
 import { SaveJobButton } from "@/components/SaveJobButton";
+import { CourseSuggestions } from "@/components/courses";
 
 const yn = (v: boolean | null) => (v == null ? "Not stated" : v ? "Yes" : "No");
 const ACTIVE = ["applied", "viewed", "shortlisted", "interview"];
@@ -160,6 +161,7 @@ export default function JobDetail() {
         ))}
         {me && !j.canManage && <SaveJobButton jobId={j.id} saved={j.viewerSaved} />}
         <ReportButton targetType="job" targetId={j.id} />
+        {me && !isStaff(me) && !j.canManage && <CourseSuggestions />}
       </aside>
     </div>
   );
