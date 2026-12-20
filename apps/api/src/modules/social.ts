@@ -90,7 +90,7 @@ export default async function socialRoutes(app: FastifyInstance) {
     if (q.type === "companies") {
       const rows = await db`
         SELECT c.id, c.name, c.type, c.industry, c.size_band, c.verification_status, c.logo_url, count(*) OVER()::int AS total
-        FROM companies c WHERE c.status = 'active' ${q.q ? db`AND (c.name ILIKE ${like} OR c.domain ILIKE ${like})` : db``}
+        FROM companies c WHERE c.status = 'active' AND NOT c.is_platform ${q.q ? db`AND (c.name ILIKE ${like} OR c.domain ILIKE ${like})` : db``}
         ${viewer ? db`AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = ${viewer} AND b.blocked_type = 'company' AND b.blocked_id = c.id AND b.kind = 'block')` : db``}
         ORDER BY (c.verification_status = 'verified') DESC, similarity(c.name, ${q.q}) DESC, c.name LIMIT ${q.pageSize} OFFSET ${offset}`;
       return { total: rows[0]?.total ?? 0, page: q.page, items: rows.map((c) => ({ id: c.id, name: c.name, type: c.type, industry: c.industry, sizeBand: c.size_band, verified: c.verification_status === "verified", logoUrl: c.logo_url })) };

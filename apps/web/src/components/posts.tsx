@@ -7,7 +7,7 @@ import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { isStaff, useSession } from "@/lib/session";
 import { industryOptions, topicGroups, useTaxonomy, type Item } from "@/lib/taxonomy";
-import { Avatar, Badge, Button, Card, ErrorText, Select, TextArea, VerifiedBadge, cx } from "./ui";
+import { Avatar, Badge, Button, Card, ErrorText, Select, TextArea, VerifiedBadge, ListedByBadge, cx } from "./ui";
 import { label } from "./status";
 import { ReportButton } from "./ReportButton";
 
@@ -347,8 +347,9 @@ export function JobFeedCard({ job }: { job: any }) {
   return (
     <article className="rounded-lg border border-line border-l-4 border-l-brand-600 bg-white p-5">
       <div className="flex items-center gap-2 text-sm">
+        {job.listedByPlatform ? <><span className="font-medium">{job.employerName}</span> <ListedByBadge name={job.company.name} /></> : <>
         <Link href={`/companies/${job.company.id}`} className="font-medium hover:underline">{job.company.name}</Link>
-        <VerifiedBadge verified={job.company.verified} />
+        <VerifiedBadge verified={job.company.verified} /></>}
         <span className="text-muted">· is hiring · {timeAgo(job.publishedAt)}</span>
         <span className="ml-auto"><Badge tone="info">Job</Badge></span>
       </div>
@@ -356,7 +357,7 @@ export function JobFeedCard({ job }: { job: any }) {
       <p className="text-sm text-muted">
         {[job.locations.join(", "), label("workMode", job.workMode), label("employmentType", job.employmentType)].filter(Boolean).join(" · ")}
       </p>
-      <p className="mt-1 text-sm">{salaryText(job.salary)} · Visa sponsorship: {job.visaSponsorship ? "Yes" : "No"}</p>
+      <p className="mt-1 text-sm">{job.salary.min == null ? "Salary not disclosed" : salaryText(job.salary)}{job.visaSponsorship != null && <> · Visa sponsorship: {job.visaSponsorship ? "Yes" : "No"}</>}</p>
     </article>
   );
 }

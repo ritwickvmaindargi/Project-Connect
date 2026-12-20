@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, safeNext } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
 import { Button, Card, ErrorText, TextInput } from "@/components/ui";
@@ -16,7 +16,7 @@ export default function Login() {
     <div className="mx-auto max-w-md">
       <Card>
         <h1 className="mb-4 text-xl font-semibold text-brand-800">Log in</h1>
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await api("/auth/login", { body: f }); await refresh(); router.push("/"); }); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await api("/auth/login", { body: f }); await refresh(); router.push(safeNext() ?? "/"); }); }}>
           <TextInput label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="email" />
           <TextInput label="Password" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" />
           <ErrorText error={error} />

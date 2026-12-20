@@ -350,7 +350,7 @@ export default async function postRoutes(app: FastifyInstance) {
     const jobIds = merged.filter((m) => m.kind === "job").map((m) => m.id_);
     const jobRows = jobIds.length ? await db`
       SELECT j.id, j.title, j.work_mode, j.employment_type, j.salary_min, j.salary_max, j.currency, j.pay_period, j.visa_sponsorship, j.published_at,
-        c.id AS company_id, c.name AS company_name, c.verification_status,
+        c.id AS company_id, c.name AS company_name, c.verification_status, c.is_platform, j.employer_name,
         (SELECT array_agg(l.name ORDER BY l.name) FROM job_locations jl JOIN locations l ON l.id = jl.location_id WHERE jl.job_id = j.id) AS locations
       FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = ANY(${jobIds}::uuid[])` : [];
     const jobsById = new Map(jobRows.map((j) => [j.id, {
@@ -358,6 +358,7 @@ export default async function postRoutes(app: FastifyInstance) {
       salary: { min: j.salary_min == null ? null : Number(j.salary_min), max: j.salary_max == null ? null : Number(j.salary_max), currency: j.currency, period: j.pay_period },
       visaSponsorship: j.visa_sponsorship, publishedAt: j.published_at,
       company: { id: j.company_id, name: j.company_name, verified: j.verification_status === "verified" },
+      listedByPlatform: !!j.is_platform, employerName: j.is_platform ? j.employer_name : null,
     }]));
     const items = merged.map((m) => (m.kind === "post" ? { kind: "post", post: shaped.get(m.id_) } : { kind: "job", job: jobsById.get(m.id_) })).filter((i) => i.post || i.job);
     const last = merged[merged.length - 1];

@@ -68,6 +68,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
     const b = parse(ApplySchema, req.body);
     const job = await loadJob(db, jobId);
     if (!job || job.status !== "open" || job.company_status !== "active") throw badRequest("This job is not open for applications");
+    if (job.is_platform) throw badRequest("Apply for this job on the employer's site");
     if (await memberRole(db, job.company_id, u.id)) throw forbidden("Members of the hiring company cannot apply to its jobs");
     const gaps = await profileGaps(db, u.id);
     if (gaps.length) throw unprocessable("Complete your profile before applying", gaps.map((message) => ({ field: "profile", message })));
