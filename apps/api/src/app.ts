@@ -18,6 +18,7 @@ import applicationRoutes from "./modules/applications.js";
 import socialRoutes from "./modules/social.js";
 import notificationRoutes from "./modules/notifications.js";
 import adminRoutes from "./modules/admin.js";
+import platformJobRoutes from "./modules/platform-jobs.js";
 import postRoutes from "./modules/posts.js";
 import mediaRoutes from "./modules/media.js";
 import discoveryRoutes from "./modules/discovery.js";
@@ -106,7 +107,7 @@ export async function buildApp(opts: AppOptions) {
     return { ok: true };
   });
 
-  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes]) {
+  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes, platformJobRoutes]) {
     await app.register(r);
   }
   return app;

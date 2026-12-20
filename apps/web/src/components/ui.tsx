@@ -128,6 +128,10 @@ export function Badge({ children, tone = "neutral" }: { children: React.ReactNod
   const t = { neutral: "bg-canvas text-muted ring-1 ring-inset ring-line", good: "bg-green-50 text-green-800", warn: "bg-amber-50 text-amber-800", bad: "bg-red-50 text-red-800", info: "bg-brand-50 text-brand-700" }[tone];
   return <span className={cx("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", t)}>{children}</span>;
 }
+/** Jobs the platform lists for another employer (20 Dec). */
+export const ListedByBadge = ({ name }: { name: string }) => (
+  <span className="inline-flex items-center gap-1 rounded-full bg-accent-100 px-2 py-0.5 text-xs font-semibold text-accent-700 ring-1 ring-inset ring-accent-600/30">★ Listed by {name}</span>
+);
 export const VerifiedBadge = ({ verified }: { verified: boolean }) => (verified ? <Badge tone="good">✓ Verified</Badge> : <Badge>Unverified</Badge>);
 
 export function Alert({ children, tone = "info" }: { children: React.ReactNode; tone?: "info" | "bad" | "warn" | "good" }) {
