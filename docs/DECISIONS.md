@@ -233,3 +233,15 @@ Ritwick: Platform Admins can list jobs that show "Listed by Connect", to bring p
 - **LJ6 Counts.** The console shows, per job, how many members went to apply (one per member) and how many saved it; the Overview's Open jobs tile adds "listed by us" and total "went to apply".
 - **LJ7 Jobs page.** Before a search, the Jobs page lists every open job newest first (company and listed jobs together, listed ones tagged "★ Listed by Connect"). Searching still needs a location and a role. The API also accepts `listedBy=platform|companies` (not shown in the UI).
 - **LJ8 No limit** on how many jobs admins list (guess).
+
+## Invite a friend (21 Dec, Ritwick)
+
+Ritwick asked for an invite-a-friend feature. The demo has no email sending, so members share a link themselves. Answers below are the recommended ones posted in the project thread; change any on request.
+
+- **IF1 One personal link.** Each person member has one live link, `/signup?invite=<code>` (10 random URL-safe characters), made the first time they open `/invite`. It can be used any number of times (no cap, guess).
+- **IF2 Sharing.** Copy button, plus WhatsApp, LinkedIn, X and Email (opens the member's own mail app) and the phone's share sheet where available. Connect never sends invite emails itself.
+- **IF3 Who.** Person members only (professionals, freshers, students). Admin and moderator accounts get 403; companies have no account of their own.
+- **IF4 When a friend joins.** The sign-up page shows "<name> invited you to Connect". On sign-up (email or Google), the new member follows the inviter automatically (one way), `users.invited_by` / `invite_code` are stored, and the inviter gets an `invite_joined` notification with the "A friend joined!" celebration, linking to the new member's profile to follow back. A dead or unknown code is ignored: the sign-up still works, uncredited. A signed-in member who opens a link goes to the home page.
+- **IF5 New link.** "Make a new link" turns the old link off (`revoked_at`); people who already joined stay counted.
+- **IF6 Rewards.** None for now. `/invite` lists "People who joined (N)" with Follow buttons; the admin Overview's Members tile adds "N joined from invites · N this week".
+- **IF7 Where.** Page `/invite`; an "Invite a friend" card on the home sidebar under Courses for you. Migration 014_invite_friends.sql.
