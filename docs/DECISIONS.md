@@ -244,4 +244,4 @@ Ritwick asked for an invite-a-friend feature. The demo has no email sending, so 
 - **IF4 When a friend joins.** The sign-up page shows "<name> invited you to Connect". On sign-up (email or Google), the new member follows the inviter automatically (one way), `users.invited_by` / `invite_code` are stored, and the inviter gets an `invite_joined` notification with the "A friend joined!" celebration, linking to the new member's profile to follow back. A dead or unknown code is ignored: the sign-up still works, uncredited. A signed-in member who opens a link goes to the home page.
 - **IF5 New link.** "Make a new link" turns the old link off (`revoked_at`); people who already joined stay counted.
 - **IF6 Rewards.** None for now. `/invite` lists "People who joined (N)" with Follow buttons; the admin Overview's Members tile adds "N joined from invites · N this week".
-- **IF7 Where.** Page `/invite`; an "Invite a friend" card on the home sidebar under Courses for you. Migration 014_invite_friends.sql.
+- **IF7 Where.** Page `/invite`; an "Invite a friend" card on the home sidebar under Courses for you. Migration 015_invite_friends.sql.
