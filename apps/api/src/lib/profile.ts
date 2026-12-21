@@ -63,6 +63,30 @@ function entryView(e: any, includePrivate: boolean) {
   };
 }
 
+/**
+ * Work history at companies not on Cohort (21 Dec). For the person themself, each job also says whether a company
+ * with that name has since joined, so they can send it there for approval.
+ */
+export async function loadOutsideEntries(db: Db, userId: string, self: boolean) {
+  const rows = await db`
+    SELECT o.*, ${self ? db`(SELECT json_build_object('id', c.id, 'name', c.name, 'verified', c.verification_status = 'verified')
+                FROM companies c WHERE c.status = 'active' AND lower(c.name) = lower(o.company_name) LIMIT 1)` : db`NULL`} AS company_on_cohort
+    FROM outside_employment o WHERE o.user_id = ${userId}
+    ORDER BY o.is_current DESC, o.start_date DESC`;
+  return rows.map((o) => ({
+    id: o.id,
+    companyName: o.company_name,
+    title: o.title,
+    employmentType: o.employment_type,
+    location: o.location,
+    startDate: o.start_date,
+    endDate: o.end_date,
+    isCurrent: o.is_current,
+    status: "pending_verification" as const,
+    ...(self ? { source: o.source, companyOnCohort: o.company_on_cohort ?? null } : {}),
+  }));
+}
+
 export async function loadEntries(db: Db, userId: string, includeRejected: boolean) {
   return db`
     SELECT e.*, c.name AS company_name, c.verification_status AS company_verification, c.logo_url
@@ -87,6 +111,7 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
   const self = !!opts.self;
   const skills = await db`SELECT s.id, s.name FROM profile_skills ps JOIN skills s ON s.id = ps.skill_id WHERE ps.user_id = ${userId} ORDER BY s.name`;
   const entries = await loadEntries(db, userId, self);
+  const outside = await loadOutsideEntries(db, userId, self);
   const education = await db`SELECT id, institution, degree, field, start_year, end_year FROM education WHERE user_id = ${userId} ORDER BY start_year DESC`;
   const certs = await db`SELECT ce.id, ce.catalog_id, ce.name, ce.issuer, ce.issued_on, ce.expires_on, ce.credential_ref, (ce.expires_on IS NOT NULL AND ce.expires_on < current_date) AS expired,
       cb.id AS badge_id, cb.course_id, cb.verify_code, cb.score
@@ -133,7 +158,10 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
     isStudent: p.career_stage === "student",
     currentJob,
     experience: entries.map((e: any) => entryView(e, self)),
-    verifiedWorkHistory: { verified: verifiedCount, total: entries.filter((e: any) => e.status !== "rejected").length },
+    // 21 Dec (Ritwick): jobs at companies not on Cohort yet, shown as "Pending verification".
+    outsideExperience: outside,
+    // Jobs at companies not on Cohort count in the total: they are not verified (21 Dec).
+    verifiedWorkHistory: { verified: verifiedCount, total: entries.filter((e: any) => e.status !== "rejected").length + outside.length },
     education: education.map((e) => ({ id: e.id, institution: e.institution, degree: e.degree, field: e.field, startYear: e.start_year, endYear: e.end_year, selfDeclared: true })),
     certifications: certs.map((c) => ({ id: c.id, catalogId: c.catalog_id, expired: c.expired, name: c.name, issuer: c.issuer, issuedOn: c.issued_on, expiresOn: c.expires_on, credentialRef: c.credential_ref,
       // Courses: a passed course is verified by the platform, not self-declared.
@@ -170,7 +198,8 @@ export async function profileGaps(db: Db, userId: string): Promise<string[]> {
   if (!p?.headline) gaps.push("Add a headline");
   if (!p?.primary_role_id && !p?.custom_role) gaps.push("Choose your primary role");
   if (canHaveExperience(p?.career_stage)) {
-    const [e] = await db`SELECT 1 FROM employment_entries WHERE user_id = ${userId} AND status <> 'rejected' LIMIT 1`;
+    const [e] = await db`SELECT 1 FROM employment_entries WHERE user_id = ${userId} AND status <> 'rejected'
+                         UNION ALL SELECT 1 FROM outside_employment WHERE user_id = ${userId} LIMIT 1`;
     if (!e) gaps.push("Add at least one work experience entry, or mark yourself as a Fresher or Student");
   }
   return gaps;
