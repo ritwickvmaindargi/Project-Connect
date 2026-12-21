@@ -144,7 +144,7 @@ export const LIMITS = {
   teamPhotoTagsMax: 20, // POST-03
   diaryTagsMax: 10, // 17 Dec: people tagged in one diary
   requiredCertsMax: 2, // Phase 3: must-have certifications per job
-  courseFinishMonths: 12, // Courses Q14 (guess): chapters must be finished within 12 months of enrolling
+  courseFinishMonths: 3, // Courses Q14 (Ritwick 21 Dec): chapters must be finished within 3 months of enrolling
   courseExamWindowMonths: 3, // Courses (Ritwick 17 Dec): exam within 3 months of finishing the chapters; content open until then
   courseAttemptsIncluded: 3, // Courses Q5
   courseRetakeWaitHours: 24, // Courses Q5
@@ -153,7 +153,7 @@ export const LIMITS = {
   courseBadgeYears: 2, // Courses Q6: every badge expires 2 years after it is earned
   messageMax: 2000, // Direct messages (17 Dec): text only
   messagesPerHour: 60, // Direct messages: per sender, to slow down spam
-  courseRenewalPercent: 25, // Courses Q13 (guess): renewal costs 25% of the course price
+  courseRenewalPercent: 25, // Courses Q13 (Ritwick 21 Dec): renewal costs 25% of the course price
   courseExamGraceSeconds: 60, // late submissions within this grace are still scored
   courseChaptersMax: 50,
   courseQuestionOptionsMax: 6,

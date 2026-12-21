@@ -94,6 +94,11 @@ describe("learning and the exam (COU-15 to COU-22)", () => {
     expect((await ctx.app.inject({ method: "GET", url: `/courses/${id}/chapters/1` })).statusCode).toBe(200);
     expect((await u.req("GET", `/courses/${id}/chapters/2`)).status).toBe(403);
     expect((await u.req("POST", `/courses/${id}/enrol`)).status).toBe(201);
+    // Chapters must be finished within 3 months of starting (Q14, Ritwick 21 Dec).
+    const enr = (await u.req("GET", `/courses/${id}`)).body.enrolment;
+    const months = (new Date(enr.accessUntil).getTime() - new Date(enr.enrolledAt).getTime()) / (30.44 * 86400000);
+    expect(months).toBeGreaterThan(2.8);
+    expect(months).toBeLessThan(3.2);
     expect((await u.req("GET", `/courses/${id}/chapters/2`)).status).toBe(403); // previous not done
     expect((await u.req("POST", `/courses/${id}/exam/start`)).body.error.code).toBe("chapters_not_done");
     await readAll(u, id);

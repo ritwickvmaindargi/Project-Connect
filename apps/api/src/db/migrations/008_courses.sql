@@ -56,7 +56,7 @@ CREATE TABLE course_enrolments (
   course_id uuid NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
   source text NOT NULL CHECK (source IN ('free','purchase','admin_grant','renewal')),
   enrolled_at timestamptz NOT NULL DEFAULT now(),
-  finish_by timestamptz NOT NULL,          -- Q14 (guess): chapters must be finished within 12 months
+  finish_by timestamptz NOT NULL,          -- Q14: chapters must be finished within 3 months (was 12; changed in 014)
   chapters_done_at timestamptz,            -- set when the last chapter is done; opens the exam
   exam_closes_at timestamptz,              -- chapters_done_at + 3 months: content and exam close then
   attempts_allowed int NOT NULL DEFAULT 3, -- Q5: 3 included, +3 per retake pack
