@@ -26,7 +26,7 @@ describe("sending email", () => {
     config.resendApiKey = "re_bad";
     vi.stubGlobal("fetch", vi.fn(async () => new Response("domain not verified", { status: 403 })));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const r = await ctx.app.inject({ method: "POST", url: "/auth/signup", payload: { email: "refused@example.com", password: "correct horse battery", name: "R", careerStage: "working", confirmAge16: true, acceptTerms: true } });
+    const r = await ctx.app.inject({ method: "POST", url: "/auth/signup", payload: { email: "refused@example.com", password: "correct horse battery", name: "R", careerStage: "working", confirmAge18: true, acceptTerms: true } });
     expect(r.statusCode).toBe(201);
     expect((await lastEmail(ctx.sql, "refused@example.com"))?.subject).toBe("Verify your email");
   });

@@ -6,7 +6,8 @@ import { useSession } from "@/lib/session";
 import { Button, Checkbox, ErrorText } from "@/components/ui";
 
 /**
- * Ritwick, 21 Dec: people can join at 16, but applying for jobs (and Open to work, interview invitations) needs 18
+ * Ritwick, 21 Dec: Cohort is 18+ only and sign-up confirms it. This box remains for accounts that joined when sign-up
+ * was 16+: applying for jobs (and Open to work, interview invitations) needs 18
  * or over. Asked once; after that the session shows `adultConfirmed` and this box is no longer shown.
  */
 export function AgeConfirm({ why = "You must be 18 or over to apply for jobs." }: { why?: string }) {

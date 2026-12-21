@@ -191,18 +191,18 @@ export const SignupSchema = z.object({
   password,
   name: z.string().trim().min(1).max(100),
   careerStage: z.enum(CAREER_STAGES),
-  confirmAge16: z.literal(true, { error: "You must be 16 or over" }),
+  confirmAge18: z.literal(true, { error: "You must be 18 or over to join" }),
   acceptTerms: z.literal(true, { error: "You must accept the terms and privacy policy" }),
   /** Code from a friend's invite link (/signup?invite=...). An unknown or turned-off code is ignored, not an error. */
   inviteCode: InviteCode.optional(),
 });
-/** Ritwick, 21 Dec: sign-up is 16+, but applying for jobs (and Open to work, interview invitations) needs 18+. */
+/** Ritwick, 21 Dec: sign-up is now 18+ only. This one-time tick remains only for accounts that joined when sign-up was 16+. */
 export const ConfirmAge18Schema = z.object({ confirmAge18: z.literal(true, { error: "Confirm that you are 18 or over" }) });
 export const LoginSchema = z.object({ email, password: z.string().min(1).max(200) });
 export const GoogleLoginSchema = z.object({
   idToken: z.string().min(10),
   careerStage: z.enum(CAREER_STAGES).optional(),
-  confirmAge16: z.boolean().optional(),
+  confirmAge18: z.boolean().optional(),
   acceptTerms: z.boolean().optional(),
   inviteCode: InviteCode.optional(),
 });

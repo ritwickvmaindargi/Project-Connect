@@ -30,7 +30,7 @@ async function sendVerifyEmail(db: Db, userId: string, email: string) {
 }
 
 async function recordConsents(db: Db, userId: string) {
-  for (const kind of ["terms", "privacy", "age16"]) {
+  for (const kind of ["terms", "privacy", "age18"]) {
     await db`INSERT INTO consents (user_id, kind, version) VALUES (${userId}, ${kind}, ${config.termsVersion})`;
   }
 }
@@ -45,7 +45,7 @@ export default async function authRoutes(app: FastifyInstance) {
     const pw = await hashPassword(b.password);
     const userId = await db.begin(async (tx) => {
       const [u] = await tx<{ id: string }[]>`
-        INSERT INTO users (email, password_hash, terms_accepted_at, age_confirmed_at) VALUES (${b.email}, ${pw}, now(), now()) RETURNING id`;
+        INSERT INTO users (email, password_hash, terms_accepted_at, age_confirmed_at, adult_confirmed_at) VALUES (${b.email}, ${pw}, now(), now(), now()) RETURNING id`;
       await tx`INSERT INTO employee_profiles (user_id, name, career_stage) VALUES (${u.id}, ${b.name}, ${b.careerStage})`;
       await recordConsents(tx, u.id);
       await sendVerifyEmail(tx, u.id, b.email);
@@ -90,12 +90,12 @@ export default async function authRoutes(app: FastifyInstance) {
     let [u] = await db<{ id: string; status: string; google_sub: string | null }[]>`SELECT id, status, google_sub FROM users WHERE google_sub = ${p.sub} OR email = ${email} ORDER BY (google_sub = ${p.sub}) DESC LIMIT 1`;
     if (!u) {
       // New account: the client must collect career stage, age and terms first (ACC-01/02).
-      if (!b.careerStage || b.confirmAge16 !== true || b.acceptTerms !== true)
-        throw new HttpError(428, "signup_details_required", "Choose Working professional, Fresher or Student, confirm you are 16 or over, and accept the terms");
+      if (!b.careerStage || b.confirmAge18 !== true || b.acceptTerms !== true)
+        throw new HttpError(428, "signup_details_required", "Choose Working professional, Fresher or Student, confirm you are 18 or over, and accept the terms");
       u = await db.begin(async (tx) => {
         const [n] = await tx<{ id: string; status: string; google_sub: string }[]>`
-          INSERT INTO users (email, google_sub, email_verified_at, terms_accepted_at, age_confirmed_at)
-          VALUES (${email}, ${p.sub}, now(), now(), now()) RETURNING id, status, google_sub`;
+          INSERT INTO users (email, google_sub, email_verified_at, terms_accepted_at, age_confirmed_at, adult_confirmed_at)
+          VALUES (${email}, ${p.sub}, now(), now(), now(), now()) RETURNING id, status, google_sub`;
         await tx`INSERT INTO employee_profiles (user_id, name, career_stage) VALUES (${n.id}, ${p.name ?? email.split("@")[0]}, ${b.careerStage!})`;
         await recordConsents(tx, n.id);
         await acceptInvite(tx, n.id, b.inviteCode);

@@ -6,9 +6,9 @@ let T: Awaited<ReturnType<typeof ids>>;
 beforeAll(async () => { ctx = await setup(); T = await ids(ctx.sql); });
 afterAll(async () => { await ctx.app.close(); await ctx.sql.end(); });
 
-// Ritwick, 21 Dec 2026: sign-up is 16 or over, but applying for jobs needs 18 or over.
+// Ritwick, 21 Dec 2026: Cohort is 18+ only. Accounts that joined while sign-up was 16+ (`under18`) confirm 18 once before job actions.
 describe("18 or over to apply for jobs (21 Dec)", () => {
-  it("lets a 16-year-old sign up, but not apply until they confirm they are 18 or over", async () => {
+  it("stops an account from the 16+ sign-up days applying until they confirm they are 18 or over", async () => {
     const { owner, companyId } = await verifiedCompany(ctx.app, ctx.sql, "agecheck.test");
     const j = await owner.req("POST", `/companies/${companyId}/jobs`, validJob(T.role, T.loc));
     expect((await owner.req("POST", `/jobs/${j.body.id}/publish`)).status).toBe(200);
