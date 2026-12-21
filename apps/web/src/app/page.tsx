@@ -16,12 +16,14 @@ import { InviteCard } from "@/components/invite";
 const DIFFERENT: [string, string, string][] = [
   ["✓", "Work history companies confirm", "Each role on your profile is approved by the company, when you join and when you leave. Every change is recorded."],
   ["❝", "Recommendations from real colleagues", "Only people who share verified work history with you can recommend you, so every word comes from someone who saw your work."],
-  ["☕", "A feed worth reading", "Everyone posts at most twice a day, so the feed stays thoughtful instead of noisy. No ads, no paid boosts."],
+  ["◎", "Recruiters find you", "Turn on Open to work and recruiters from verified companies can find you by role, region, certifications and experience, then invite you to interview."],
+  ["⊘", "Ad-free", "No ads, no sponsored posts and no paid boosts, anywhere on Cohort."],
+  ["☕", "A feed worth reading", "Everyone posts at most twice a day, so the feed stays thoughtful instead of noisy."],
   ["#", "Posts stay on topic", "Every post sits in an industry and a topic. Members flag posts that drift off topic, and abuse and spam are blocked before they go up."],
   ["✉", "No cold messages", "You can message someone only when you both follow each other. Strangers can't slide into your inbox."],
   ["★", "Learn it, then prove it", "Pass a course's timed exam to earn a badge and a certificate anyone can check. Badges show on your profile and count as certifications."],
   ["₹", "Pay on every job", "Jobs from companies show their salary range and visa terms up front, before you apply."],
-  ["⏱", "No applications lost in silence", "You see each step of your application with its date, and none sits unanswered for more than 30 days."],
+  ["↗", "Grow with your colleagues", "Get recommendations from verified colleagues, earn course badges, and message people who follow you back."],
 ];
 
 function Landing() {
@@ -41,10 +43,10 @@ function Landing() {
         {[
           ["Verified work history", "Your employer confirms your role when you join and when you leave, so your profile is something people can trust."],
           ["Share and learn", "Post work diaries and blogs, follow people in your industry, and catch up in a calm feed with no ads."],
-          ["Grow with your colleagues", "Get recommendations from verified colleagues, earn course badges, and message people who follow you back."],
+          ["No applications lost in silence", "You see each step of your application with its date, and none sits unanswered for more than 30 days."],
         ].map(([t, d], i) => (
           <Card key={t} className="border-t-4 border-t-brand-600">
-            <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-lg text-brand-700">{["✓", "✎", "★"][i]}</span>
+            <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-lg text-brand-700">{["✓", "✎", "⏱"][i]}</span>
             <h2 className="font-semibold text-brand-800">{t}</h2><p className="mt-1 text-sm text-muted">{d}</p>
           </Card>
         ))}
