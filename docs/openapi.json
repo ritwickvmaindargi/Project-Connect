@@ -68,6 +68,10 @@
                     "enum": [
                       true
                     ]
+                  },
+                  "inviteCode": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{6,40}$"
                   }
                 },
                 "required": [
@@ -159,6 +163,10 @@
                   },
                   "acceptTerms": {
                     "type": "boolean"
+                  },
+                  "inviteCode": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{6,40}$"
                   }
                 },
                 "required": [
@@ -3994,7 +4002,8 @@
                             "recommendation_requested",
                             "recommendation_received",
                             "interview_invite",
-                            "interview_invite_answered"
+                            "interview_invite_answered",
+                            "invite_joined"
                           ]
                         },
                         "inApp": {
@@ -9021,6 +9030,71 @@
             },
             "in": "path",
             "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/me/invite-link": {
+      "get": {
+        "summary": "My personal invite link and the people who joined from it",
+        "tags": [
+          "invite-friends"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/me/invite-link/reset": {
+      "post": {
+        "summary": "Turn off my current invite link and make a new one",
+        "tags": [
+          "invite-friends"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/invite-links/{code}": {
+      "get": {
+        "summary": "Who a live invite link belongs to (for the sign-up page)",
+        "tags": [
+          "invite-friends"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "code",
             "required": true
           }
         ],

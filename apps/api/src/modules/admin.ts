@@ -223,7 +223,9 @@ export default async function adminRoutes(app: FastifyInstance) {
         count(*) FILTER (WHERE u.status <> 'deleted' AND p.career_stage = 'fresher')::int AS fresher,
         count(*) FILTER (WHERE u.status <> 'deleted' AND p.career_stage = 'student')::int AS student,
         count(*) FILTER (WHERE u.status <> 'deleted' AND u.email_verified_at IS NULL)::int AS unverified_email,
-        count(*) FILTER (WHERE u.status <> 'deleted' AND p.open_to_work)::int AS open_to_work
+        count(*) FILTER (WHERE u.status <> 'deleted' AND p.open_to_work)::int AS open_to_work,
+        count(*) FILTER (WHERE u.status <> 'deleted' AND u.invited_by IS NOT NULL)::int AS invited,
+        count(*) FILTER (WHERE u.status <> 'deleted' AND u.invited_by IS NOT NULL AND u.created_at > now() - interval '7 days')::int AS invited7d
       FROM users u JOIN employee_profiles p ON p.user_id = u.id WHERE u.platform_role = 'user'`;
     const [staff] = await db`SELECT count(*) FILTER (WHERE platform_role = 'admin')::int AS admins, count(*) FILTER (WHERE platform_role = 'moderator')::int AS moderators FROM users WHERE platform_role <> 'user' AND status <> 'deleted'`;
     const [companies] = await db`
@@ -273,7 +275,8 @@ export default async function adminRoutes(app: FastifyInstance) {
       FROM generate_series(0, 13) AS g(i), LATERAL (SELECT ${IST} - 13 + g.i AS d) x ORDER BY d`;
     return {
       people: { total: people.total, active: people.active, suspended: people.suspended, new7d: people.new7d, today: people.today,
-        working: people.working, fresher: people.fresher, student: people.student, unverifiedEmail: people.unverified_email, openToWork: people.open_to_work },
+        working: people.working, fresher: people.fresher, student: people.student, unverifiedEmail: people.unverified_email, openToWork: people.open_to_work,
+        invited: people.invited, invited7d: people.invited7d },
       staff, companies, employment,
       posts: { total: posts.total, today: posts.today, new7d: posts.new7d, removed: removedPosts.n,
         byType: { diary: posts.diary, achievement: posts.achievement, blog: posts.blog, team_photo: posts.team_photo, reshare: posts.reshare } },

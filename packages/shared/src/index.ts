@@ -93,6 +93,7 @@ export const NOTIFICATION_TYPES = [
   "recommendation_received",
   "interview_invite",
   "interview_invite_answered",
+  "invite_joined",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -100,7 +101,7 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
  * Celebratory notifications (17 Dec 2026): good-news milestones get a highlighted card in Notifications
  * and a one-time "Congratulations" pop-up the next time the person opens the app.
  */
-export const CELEBRATION_KINDS = ["course_passed", "certification", "shortlisted", "interview", "hired", "role_verified"] as const;
+export const CELEBRATION_KINDS = ["course_passed", "certification", "shortlisted", "interview", "hired", "role_verified", "friend_joined"] as const;
 export type CelebrationKind = (typeof CELEBRATION_KINDS)[number];
 export const CELEBRATIONS: Record<CelebrationKind, { emoji: string; title: string }> = {
   course_passed: { emoji: "🎓", title: "Course passed!" },
@@ -109,6 +110,7 @@ export const CELEBRATIONS: Record<CelebrationKind, { emoji: string; title: strin
   interview: { emoji: "🤝", title: "Interview invitation!" },
   hired: { emoji: "🎉", title: "You're hired!" },
   role_verified: { emoji: "✅", title: "Role verified!" },
+  friend_joined: { emoji: "🙌", title: "A friend joined!" },
 };
 /** Pop-ups are shown only for celebrations from the last 30 days. */
 export const CELEBRATION_POPUP_DAYS = 30;
@@ -183,6 +185,7 @@ const password = z.string().min(10, "Use at least 10 characters").max(200);
 const id = z.string().uuid();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 
+export const InviteCode = z.string().trim().regex(/^[A-Za-z0-9_-]{6,40}$/, "Invalid invite code");
 export const SignupSchema = z.object({
   email,
   password,
@@ -190,6 +193,8 @@ export const SignupSchema = z.object({
   careerStage: z.enum(CAREER_STAGES),
   confirmAge16: z.literal(true, { error: "You must be 16 or over" }),
   acceptTerms: z.literal(true, { error: "You must accept the terms and privacy policy" }),
+  /** Code from a friend's invite link (/signup?invite=...). An unknown or turned-off code is ignored, not an error. */
+  inviteCode: InviteCode.optional(),
 });
 export const LoginSchema = z.object({ email, password: z.string().min(1).max(200) });
 export const GoogleLoginSchema = z.object({
@@ -197,6 +202,7 @@ export const GoogleLoginSchema = z.object({
   careerStage: z.enum(CAREER_STAGES).optional(),
   confirmAge16: z.boolean().optional(),
   acceptTerms: z.boolean().optional(),
+  inviteCode: InviteCode.optional(),
 });
 export const TokenSchema = z.object({ token: z.string().min(10).max(200) });
 export const ForgotPasswordSchema = z.object({ email });

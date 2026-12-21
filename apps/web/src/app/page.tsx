@@ -10,6 +10,7 @@ import { Alert, Avatar, Button, ButtonLink, Card, ErrorText, Loading, Tabs } fro
 import { FollowButton } from "@/components/ReportButton";
 import { AppStatus } from "@/components/status";
 import { CourseSuggestions } from "@/components/courses";
+import { InviteCard } from "@/components/invite";
 
 function Landing() {
   return (
@@ -149,6 +150,7 @@ function Dashboard() {
           </Card>
           <Suggestions />
           <CourseSuggestions />
+          <InviteCard />
           <Card title="Your companies">
             {me.memberships.length ? (
               <ul className="space-y-2 text-sm">
