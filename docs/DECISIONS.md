@@ -270,3 +270,10 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 - PV1. `/privacy` is a draft written for India's DPDP Act 2023 and DPDP Rules 2025, based on what the app actually stores. Not reviewed by a lawyer yet.
 - PV2. Grievance Officer "Ritwick, Founder" (the job title is a guess) and contact thatriwick@gmail.com until an official address exists (Ritwick). Business legal name and registered address are still blanks, shown highlighted on the page (constants at the top of `app/privacy/page.tsx`).
 - PV3. To match the policy, Download my data also includes sent messages, courses, exam attempts, badges and invite links; Delete my account also removes the messages you sent and turns off your invite link.
+
+## More roles and skills (21 Dec, Ritwick)
+Ritwick could not find Functional Project Manager, Technical Project Manager or Scrum Master under IT and asked to add those "and others wherever missed".
+- RS1. Added about 200 roles (155 to 356) and 220 skills (191 to 415) across all 12 industries (`apps/api/src/db/taxonomy.ts`). IT now has Project, Technical Project, Functional Project and Program Managers, Scrum Master, Agile Coach, Product Owner, Delivery and Release Managers, architects, SAP/Salesforce/ServiceNow roles and more. New certifications: CAPM, PMI-ACP, PRINCE2, CSPO, PSPO I, SAFe Agilist, ITIL 4. The live site picks them up on deploy (seed adds missing names on every API start).
+- RS2. Guess: a role name may appear in more than one industry when the job really exists there (Project Manager in IT, Operations and Core engineering; Program Manager in IT and Operations). Pickers that list every industry show "Project Manager (IT)" for those.
+- RS3. Skill names are unique, so skills that several industries use (Project Management, Agile, Scrum, Jira, Excel, Stakeholder Management, Data Analysis, Power BI and similar, 24 in all) now have no industry and show for everyone. Migration 018 moved the ones that used to sit under one industry, keeping their ids, so profiles and jobs keep them.
+- RS4. Guess: courses suggest by role, so the new roles have no course until an admin ticks them in the course editor.

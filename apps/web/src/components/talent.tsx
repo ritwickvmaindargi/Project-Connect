@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { EXPERIENCE_LEVELS, EXPERIENCE_LEVEL_INFO, LIMITS } from "@connect/shared";
 import { api, fmtDate, qs } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
-import { locationLabel, locationOptions, useTaxonomy } from "@/lib/taxonomy";
+import { locationLabel, locationOptions, roleOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Avatar, Badge, Button, Card, Empty, ErrorText, Loading, MultiPick, Select, TextArea, TextInput } from "./ui";
 
 const countryNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
@@ -49,7 +49,7 @@ export function FindCandidates({ company, onSent }: { company: any; onSent?: () 
         <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <Select label="Country *" value={f.country} onChange={set("country")} placeholder="Choose…" options={countries.map((c) => ({ value: c, label: countryName(c) }))} />
           <Select label="City or region" value={f.locationId} onChange={set("locationId")} placeholder="Anywhere in the country" options={cities.map((l) => ({ value: l.id, label: l.name }))} />
-          <Select label="Position" value={f.roleId} onChange={set("roleId")} placeholder="Any position" options={tax.roles.map((r) => ({ value: r.id, label: r.name }))} />
+          <Select label="Position" value={f.roleId} onChange={set("roleId")} placeholder="Any position" options={roleOptions(tax.roles).map((r) => ({ value: r.id, label: r.name }))} />
           <Select label="Experience level" value={f.level} onChange={set("level")} placeholder="Any level" options={EXPERIENCE_LEVELS.map((l) => ({ value: l, label: EXPERIENCE_LEVEL_INFO[l].label }))} />
           <MultiPick label="Must have certifications" items={tax.certifications.filter((c) => c.active !== false)} value={f.certIds} onChange={(v) => setF({ ...f, certIds: v })} max={LIMITS.candidateCertFiltersMax} hint="Only people with all of these, still valid" />
           <TextInput label="Keywords" value={f.q} onChange={set("q")} placeholder="Name, headline or skill" />
