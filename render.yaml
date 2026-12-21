@@ -8,7 +8,8 @@ services:
     buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false
     # Applies migrations and loads taxonomy lists on every start (no demo data), then serves the API.
     startCommand: pnpm --filter @connect/api start:demo
-    healthCheckPath: /health
+    # /ping skips the database: Render checks health every few seconds, and /health would keep Neon awake all month.
+    healthCheckPath: /ping
     envVars:
       - key: NODE_VERSION
         value: "22"
