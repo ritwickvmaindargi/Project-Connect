@@ -17,7 +17,7 @@ export default function Courses() {
   const { data, error } = useApi<any>(loading ? null : `/courses?${qs({ view, ...(view === "all" ? f : {}) })}`);
   return (
     <div>
-      <PageHeader title="Courses" subtitle="Courses from Connect. Pass the final exam to earn a verified badge and certificate on your profile." />
+      <PageHeader title="Courses" subtitle="Courses from Cohort. Pass the final exam to earn a verified badge and certificate on your profile." />
       <Tabs tabs={[...(me ? [{ id: "suggested", label: "Suggested for you" }] : []), { id: "all", label: "All courses" }, ...(me ? [{ id: "mine", label: "My learning" }] : [])]} value={view} onChange={setTab} />
       {view === "all" && (
         <div className="mb-4 grid gap-3 sm:grid-cols-4">

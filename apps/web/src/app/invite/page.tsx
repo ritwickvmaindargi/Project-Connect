@@ -31,13 +31,13 @@ export default function InvitePage() {
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
-  const share = async () => { try { await navigator.share({ title: "Join me on Connect", text: msg }); } catch { /* cancelled */ } };
+  const share = async () => { try { await navigator.share({ title: "Join me on Cohort", text: msg }); } catch { /* cancelled */ } };
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
   const shareLinks = [
     { label: "WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(msg)}` },
     { label: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}` },
     { label: "X", href: `https://x.com/intent/post?text=${encodeURIComponent(msg)}` },
-    { label: "Email", href: `mailto:?subject=${encodeURIComponent("Join me on Connect")}&body=${encodeURIComponent(msg)}` },
+    { label: "Email", href: `mailto:?subject=${encodeURIComponent("Join me on Cohort")}&body=${encodeURIComponent(msg)}` },
   ];
   return (
     <div className="space-y-4">
@@ -56,7 +56,7 @@ export default function InvitePage() {
               ))}
               {canShare && <Button variant="secondary" size="sm" onClick={share}>More…</Button>}
             </div>
-            <p className="mt-4 text-xs text-muted">Connect does not send invite emails for you. The Email button opens your own mail app with the message filled in.</p>
+            <p className="mt-4 text-xs text-muted">Cohort does not send invite emails for you. The Email button opens your own mail app with the message filled in.</p>
           </Card>
           <Card title={`People who joined (${data.joined})`}>
             {data.people.length ? (

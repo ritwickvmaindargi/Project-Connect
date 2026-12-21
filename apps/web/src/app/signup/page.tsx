@@ -43,14 +43,14 @@ export default function Signup() {
         <div className="mb-4 flex items-center gap-3 rounded-xl bg-brand-50 px-4 py-3 ring-1 ring-brand-100" role="status">
           <Avatar src={invite.inviter.avatarUrl} name={invite.inviter.name} size={44} />
           <div className="min-w-0 text-sm">
-            <p className="font-semibold text-brand-800">{invite.inviter.name} invited you to Connect</p>
+            <p className="font-semibold text-brand-800">{invite.inviter.name} invited you to Cohort</p>
             {invite.inviter.headline && <p className="truncate text-muted">{invite.inviter.headline}</p>}
             <p className="text-xs text-muted">You&apos;ll follow {invite.inviter.name.split(" ")[0]} when you join.</p>
           </div>
         </div>
       )}
       <Card>
-        <h1 className="mb-1 text-xl font-semibold text-brand-800">Join Connect</h1>
+        <h1 className="mb-1 text-xl font-semibold text-brand-800">Join Cohort</h1>
         <p className="mb-4 text-sm text-muted">For professionals in IT, marketing, HR, finance, sales and more. Companies join through their employees.</p>
         <form onSubmit={submit} className="space-y-4" noValidate>
           <TextInput label="Full name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} error={fe.name} autoComplete="name" required />

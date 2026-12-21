@@ -25,7 +25,7 @@ export async function certificatePdf(o: { name: string; course: string; band: st
     while (font.widthOfTextAtSize(t, sz) > width - 120 && sz > 8) sz -= 1;
     page.drawText(t, { x: (width - font.widthOfTextAtSize(t, sz)) / 2, y, size: sz, font, color });
   };
-  center("CONNECT", height - 95, 14, bold, teal);
+  center("COHORT", height - 95, 14, bold, teal);
   center("Certificate of completion", height - 150, 34, bold, teal);
   center("This certifies that", height - 200, 14, regular, muted);
   center(o.name, height - 245, 30, bold);
