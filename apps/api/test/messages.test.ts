@@ -135,3 +135,19 @@ describe("Direct messages (17 Dec): only between people who follow each other", 
     expect((await admin.req("GET", "/me")).body.unreadMessages).toBe(0);
   });
 });
+
+describe("Privacy policy (21 Dec): deleting an account removes the messages it sent", () => {
+  it("exports sent messages, then hides them from the other person after deletion", async () => {
+    const { a, b } = await mutual("Leela", "Manu");
+    await a.req("POST", `/messages/with/${b.id}`, { body: "Personal note from Leela." });
+    await b.req("POST", `/messages/with/${a.id}`, { body: "Reply from Manu." });
+    const exp = (await a.req("GET", "/me/export")).body;
+    expect(exp.messagesSent.map((m: any) => m.body)).toEqual(["Personal note from Leela."]);
+    expect(exp.messagesSent[0].to_user_id).toBe(b.id);
+    expect(exp).toHaveProperty("courses");
+    expect(exp).toHaveProperty("inviteLinks");
+    expect((await a.req("DELETE", "/me")).status).toBe(200);
+    const chat = (await b.req("GET", `/messages/with/${a.id}`)).body;
+    expect(chat.messages.map((m: any) => m.body)).toEqual(["Reply from Manu."]);
+  });
+});

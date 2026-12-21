@@ -68,7 +68,7 @@ function Data() {
   const { busy, error, run } = useAction();
   return (
     <Card title="Your data">
-      <p className="mb-3 text-sm text-muted">Download everything we hold about you, or delete your account. Deleting removes your profile, follows and company roles, withdraws active applications, and keeps only anonymised records the hiring companies need.</p>
+      <p className="mb-3 text-sm text-muted">Download everything we hold about you, or delete your account. Deleting removes your profile, follows, company roles and the messages you sent, withdraws active applications, and keeps only anonymised records the hiring companies need.</p>
       <div className="flex gap-2">
         <a href="/api/me/export" className="inline-flex items-center rounded-md border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-canvas">Download my data</a>
         <Button variant="danger" busy={busy} onClick={() => confirm("Delete your account permanently?") && run(async () => { await api("/me", { method: "DELETE" }); await refresh(); router.push("/"); })}>Delete account</Button>

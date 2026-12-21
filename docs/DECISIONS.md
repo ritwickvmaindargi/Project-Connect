@@ -255,6 +255,7 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 - **AG3 Find candidates (guess).** Recruiters only see, and can only invite, people who confirmed 18 or over.
 - **AG4 Existing accounts.** People who signed up before 17 Dec (when the sign-up checkbox said 18) count as confirmed (migration 016). The demo people (`seed --demo`) are marked as confirmed.
 - **AG5 Sign-up.** The checkbox now reads "I am 16 or over (applying for jobs needs 18 or over)".
+- **AG6 18+ only (Ritwick, 21 Dec: "Make it 18+ only").** Supersedes the 16+ sign-up in AG2 and AG5. The sign-up checkbox reads "I am 18 or over" (`confirmAge18`), sets `adult_confirmed_at` at sign-up and records an `age18` consent, so new members never see the separate tick. The one-time tick and its checks stay only for accounts that joined while sign-up was 16+.
 
 ## Name: Cohort (21 Dec, Ritwick)
 - NM1. The platform is called **Cohort**; the domain is procohort.com (bought in Vercel, attached to the web project, www redirects to it). Every name shown to people changed: header, page title, footer, sign-up, invite texts, emails, "Listed by Cohort", course certificates (PDF heading and issuer "Cohort courses"), API docs title.
@@ -263,6 +264,12 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 - NM5. Logo: "Circle of people" (Ritwick, 21 Dec): a C made from a ring of dots, the leading dot amber (`components/Logo.tsx`). Browser tab icon `app/icon.svg` uses 7 bigger dots so it reads at 16px; `app/apple-icon.png` is the phone home-screen icon.
 - NM6. Logged-out welcome page reworded as a professional network, not a job portal (Ritwick, 21 Dec): verified work history kept; sharing, learning and colleagues lead; jobs not pitched in the hero. Below it, "What makes Cohort different": 10 short points (verified history, colleague recommendations, recruiters find you, ad-free, 2 posts a day, on-topic posts, messages only between mutual followers, course badges, celebrate together (replaced "pay on every job" at Ritwick's ask), grow with colleagues); "no unanswered applications" is the third top card (Ritwick swapped it), never naming another platform.
 - NM4. Guess: emails come from `Cohort <no-reply@procohort.com>` once email sending is set up.
+
+## Privacy policy (21 Dec, Ritwick)
+
+- PV1. `/privacy` is a draft written for India's DPDP Act 2023 and DPDP Rules 2025, based on what the app actually stores. Not reviewed by a lawyer yet.
+- PV2. Grievance Officer "Ritwick, Founder" (the job title is a guess) and contact thatriwick@gmail.com until an official address exists (Ritwick). Business legal name and registered address are still blanks, shown highlighted on the page (constants at the top of `app/privacy/page.tsx`).
+- PV3. To match the policy, Download my data also includes sent messages, courses, exam attempts, badges and invite links; Delete my account also removes the messages you sent and turns off your invite link.
 
 ## More roles and skills (21 Dec, Ritwick)
 Ritwick could not find Functional Project Manager, Technical Project Manager or Scrum Master under IT and asked to add those "and others wherever missed".

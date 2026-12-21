@@ -9,7 +9,7 @@ export interface AuthUser {
   email: string;
   platformRole: "user" | "moderator" | "admin";
   emailVerified: boolean;
-  /** Confirmed "I am 18 or over" (needed to apply for jobs; sign-up only needs 16). */
+  /** Confirmed "I am 18 or over". Set at sign-up since 21 Dec (18+ only); older accounts that joined at 16 confirm it once before job actions. */
   adultConfirmed: boolean;
   sessionId: string;
 }
@@ -63,7 +63,7 @@ export function requireVerified(req: FastifyRequest): AuthUser {
   if (!u.emailVerified) throw forbidden("Please verify your email address first");
   return u;
 }
-/** Ritwick, 21 Dec: members may join at 16, but job applications need 18 or over (self-declared once). */
+/** Ritwick, 21 Dec: Cohort is 18+ only. Accounts from when sign-up was 16+ must confirm 18 once before job actions. */
 export function requireAdult(u: AuthUser): AuthUser {
   if (!u.adultConfirmed) throw new HttpError(403, "age_18_required", "You must be 18 or over to apply for jobs. Confirm your age to continue.");
   return u;
