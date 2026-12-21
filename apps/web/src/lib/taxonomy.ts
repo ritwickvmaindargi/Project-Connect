@@ -1,0 +1,45 @@
+"use client";
+import { useEffect, useState } from "react";
+import { INDUSTRIES, LABELS } from "@connect/shared";
+import { api } from "./api";
+
+export interface Item { id: number; name: string; industry?: string | null; state?: string | null; country?: string; issuer?: string; active?: boolean }
+export interface Taxonomy { roles: Item[]; skills: Item[]; topics: Item[]; locations: Item[]; certifications: Item[] }
+
+let cache: Promise<Taxonomy> | null = null;
+export function useTaxonomy() {
+  const [t, setT] = useState<Taxonomy | null>(null);
+  useEffect(() => {
+    cache ??= api<Taxonomy>("/taxonomy");
+    cache.then(setT).catch(() => (cache = null));
+  }, []);
+  return t;
+}
+
+/** Industry names and choices (17 Dec: more than IT and Marketing). */
+export const INDUSTRY_LABEL: Record<string, string> = LABELS.industry;
+export const industryLabel = (i?: string | null) => (i ? INDUSTRY_LABEL[i] ?? i : null);
+export const industryOptions = INDUSTRIES.map((i) => ({ value: i, label: INDUSTRY_LABEL[i] }));
+
+/** Posting topics are industry topics only (17 Dec). Groups them by industry, the reader's own industry first. */
+export function topicGroups(topics: Item[], first?: string | null, industry?: string | null) {
+  const order = first ? [first, ...INDUSTRIES.filter((i) => i !== first)] : [...INDUSTRIES];
+  return order
+    .filter((ind) => !industry || ind === industry)
+    .map((ind) => ({ industry: ind, label: INDUSTRY_LABEL[ind] ?? ind, topics: topics.filter((t) => t.industry === ind) }))
+    .filter((g) => g.topics.length);
+}
+export const topicLabel = (t: Item) => (t.industry ? `${t.name} (${INDUSTRY_LABEL[t.industry] ?? t.industry})` : t.name);
+
+/** Locations now go beyond India (17 Dec), so lists show the country: "Dubai, United Arab Emirates". */
+const countryNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+export function locationLabel(l: Item) {
+  if (!l.country || l.country === "ZZ" || l.name.startsWith("Remote")) return l.name;
+  const country = countryNames?.of(l.country) ?? l.country;
+  return country === l.name ? l.name : `${l.name}, ${country}`;
+}
+/** Locations sorted by country (India first), then name, with labels that name the country. */
+export function locationOptions(locations: Item[]) {
+  const rank = (l: Item) => (l.country === "IN" ? "0" : l.country === "ZZ" ? "2" : "1" + (countryNames?.of(l.country ?? "") ?? ""));
+  return [...locations].sort((a, b) => rank(a).localeCompare(rank(b)) || a.name.localeCompare(b.name)).map((l) => ({ ...l, name: locationLabel(l) }));
+}

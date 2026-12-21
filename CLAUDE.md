@@ -1,0 +1,37 @@
+# Connect (working title): professional network and hiring platform
+
+Requirements: `docs/BRD.md` (source of truth). Decisions and guesses: `docs/DECISIONS.md`. API contract: `docs/openapi.json`.
+Current scope: Phase 0 (foundation), Phase 1 (trust and hiring), Phase 2 (content: diaries, achievements, blogs, comments, likes, feed, post search) and Phase 3 (pictures and team photos, off-topic flags, certification list and must-have certifications, saved jobs, follow suggestions), plus Courses (platform courses: chapters, timed exam, badges, certificates; no payments yet) and direct messages between people who follow each other (DECISIONS DM1-DM8; overrides the BRD's "no DMs"). Do not build items the BRD marks out of scope.
+
+## Layout
+- `packages/shared` – enums, limits, zod request schemas, `publishProblems` (job publish rules), display labels. Single file on purpose.
+- `apps/api` – Fastify API. `src/modules/*` = routes per area (`posts.ts` = content, feed, team photos, off-topic flags; `media.ts` = image uploads; `discovery.ts` = saved jobs and follow suggestions; `courses.ts` = Courses tab, chapters, exam, certificates; `courses-admin.ts` = course editor; `messages.ts` = direct messages between mutual followers; `talent.ts` = Find candidates (Open to work search) and interview invitations, DECISIONS TS1-TS8; `platform-jobs.ts` = jobs listed by the platform itself, "Listed by Connect", DECISIONS LJ1-LJ8); `src/lib/*` = auth, notify, profile privacy, company roles, audit, `posts.ts` (posting roles, daily limits, feed visibility, post shaping); `src/sweeps.ts` = time-based transitions; `src/db/migrations/*.sql` = schema.
+- `apps/web` – Next.js App Router, client components calling `/api/*` (rewritten to the API). UI kit in `src/components/ui.tsx`.
+
+## Commands
+```
+docker compose up -d            # Postgres + Redis (or use local services)
+cp apps/api/.env.example apps/api/.env
+pnpm install
+pnpm db:migrate && pnpm db:seed -- --demo   # --demo also adds sample posts once
+pnpm dev:api    # http://localhost:4000, docs at /docs
+pnpm dev:worker # sweeps: expiry, reminders, auto-close
+pnpm dev:web    # http://localhost:3000
+pnpm --filter @connect/api test   # needs a connect_test database (TEST_DATABASE_URL)
+pnpm typecheck
+pnpm openapi    # regenerate docs/openapi.json after API changes
+```
+
+## Conventions
+- Validate every request with a schema from `packages/shared` via `parse()`; pass the same schema to `doc()` for OpenAPI.
+- Authorise in the handler: `requireUser` / `requireVerified` / `requirePlatform`, and `requireCompanyRole(db, user, companyId, min)` for company actions. `requireVerifiedCompany` for approve/publish (COM-03).
+- Admin and moderator accounts are console-only (DECISIONS S1-S4): `staffMayCall()` in `lib/auth.ts` lists what they may call outside `/admin`; a new member action needs nothing, a new staff action outside `/admin` must be added there. People queries exclude `platform_role <> 'user'`. In the web app use `isStaff(me)` to hide member actions.
+- Any change to an employment entry goes through `updateEntry()` so it lands in the audit log (VER-07). Admin actions call `audit()`.
+- Notify through `notify()` (respects per-event preferences); never insert notifications directly.
+- Time-based rules live in `sweeps.ts` and take `now` so tests can move the clock.
+- Writes that touch several tables run in `db.begin()`.
+- Posts: check daily limits inside `db.begin()` after the advisory lock (`assertDiaryQuota` / `assertCompanyQuota`). Feed and list queries use `postFrom()` + `visibleTo()` so blocks, mutes and suspensions apply everywhere; shape output with `shapePosts()`.
+- Tests hit a real Postgres (`apps/api/test`). Each BRD acceptance criterion has a test; keep it that way.
+- SQL `date` columns are returned as `YYYY-MM-DD` strings.
+- Courses: exam scoring happens only on the server; never send `correct` to learners. Course times use the database clock (`now()`), so tests move time by editing rows.
+- Images go through `storeImage()` (lib/media.ts): never store an upload without re-encoding it. Uploads are raw request bodies with an image Content-Type.

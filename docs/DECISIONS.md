@@ -1,0 +1,235 @@
+# Decisions and assumptions
+
+Status of the open items in docs/BRD.md section 13, plus choices made while building Phases 0, 1 and 2.
+Items marked **Guess** were not in the BRD and need the product owner's confirmation.
+
+## Stack (BRD s.10)
+
+| Area | Choice | Notes |
+|---|---|---|
+| Monorepo | pnpm workspaces: `apps/api`, `apps/web`, `packages/shared` | Expo app will be `apps/mobile`, sharing `packages/shared`. |
+| API | Node 22, TypeScript, Fastify 5 | Zod schemas in `packages/shared` validate requests and generate the OpenAPI contract (`docs/openapi.json`, live at `/docs`). |
+| Database | PostgreSQL 16, plain SQL migrations, `postgres` (postgres.js) client | No ORM: queries are explicit SQL; full-text and trigram search for MVP (SRCH). |
+| Queues, rate limits | Redis: BullMQ for scheduled sweeps, `@fastify/rate-limit` store | Both fall back to in-process when `REDIS_URL` is empty. |
+| Auth | Email + password (argon2id), Google ID token; opaque server-side sessions | Cookie `sid` (httpOnly, SameSite=Lax) for web plus CSRF header; `Authorization: Bearer` for mobile. |
+| Email | Nodemailer over SMTP; without `SMTP_URL` emails go to the `dev_outbox` table | Pick a transactional provider before launch. |
+| Web | Next.js 16 (App Router), React 19, Tailwind 4 | Browser calls the API via `/api/*` rewrite so cookies stay first-party. |
+| Mobile | Deferred until after Phase 1 web | Same API; push notifications arrive with it. |
+
+## BRD open items (s.13)
+
+| # | Item | Status in the build |
+|---|---|---|
+| A1 | Jobs auto-close after 60 days unless renewed | **Confirmed** by Ritwick (17 Dec). Built as written (`jobs.expires_at`, Renew button, nightly sweep). |
+| A2 | Shortlisted / Interview restart the 30-day timer | **Confirmed** (17 Dec). Built as written. |
+| A3 | Agencies label jobs Direct / On behalf of client; ~~agencies manually reviewed~~ | **Changed** (17 Dec): no manual review. Agencies are verified by the work-email code like any company; any agency that was Under review was verified by migration 006. An agency job On behalf of a client can tag the client's company page (see V1). |
+| A4 | Max salary ≤ 2 × min | **Confirmed** (17 Dec). Built, configurable via `SALARY_MAX_RATIO`. |
+| A5 | Posting limits | **Changed** (17 Dec): 2 diaries a day per person (R4) and 2 feed posts a day per company (blogs and team photos; was 3). Day and counting rules in P3. |
+| A6 | Minimum age 16 | **Changed** (17 Dec, was 18). Sign-up checkbox "I am 16 or over"; new consent records use kind `age16` (older ones keep `age18`). |
+| A7 | Recruiters see the applicant's latest profile | **Changed** (17 Dec, was a snapshot at apply time). The applicant page and applicant list read the live profile. The snapshot is still stored as a record of what was sent, but is not shown. Contact sharing is unchanged (D8). |
+| A8 | Product name, topics, roles, skills | **Confirmed** as is (17 Dec). **Placeholder**: "Connect"; starter lists in `apps/api/src/db/taxonomy.ts`, editable in the admin console. |
+| A9 | Who staffs moderation | Open. Platform roles exist (Moderator, Admin); seed creates `admin@connect.local` in dev only. |
+
+## Guesses made during the build
+
+- **D1 Founding Owner.** The person who creates a company enters their own title and start date. When they confirm the work-email code on the company domain, the company is verified and their own entry is verified "via work email" (no other approver exists yet).
+- **D2 Company roles need two proofs.** A verified current employment entry and a confirmed work email on the company domain. "Join a company" (COM-04) = add an employment entry there; Admins then grant roles.
+- **D3 Leaving a company ends company roles**, except the last Owner, who stays until ownership is transferred (logged in the audit trail).
+- **D4 Self-approval is blocked**: an Admin cannot decide on their own entry (except D1).
+- **D5 Declined corrections**: if an employee declines a company's proposed correction, the entry stays pending and returns to the company's queue; the 14-day clock keeps running.
+- **D6 Disputed exits**: the company either keeps the exit (Approve) or withdraws it (Reject, entry becomes current again). No platform arbitration yet.
+- **D7 Unverified companies**: employees can still add entries; they time out to Not verified by company after 14 days if the company never verifies.
+- **D8 Contact sharing on apply**: applying shares the applicant's email and phone with the hiring company's Recruiters and above, on the application page (A7: from the latest profile). Elsewhere contact details stay private (EMP-08).
+- **D9 Members cannot apply to their own company's jobs.** Applying to your current employer through another company's (agency) job is allowed.
+- **D10 Open to work visibility**: visible to Recruiter/Admin/Owner members of any *verified* company, except anyone who is a member of, or currently employed at, one of the person's current employers.
+- **D11 Auto-closed jobs** move active applications to Position finalized.
+- **D12 Notifications**: in-app for every event; email on by default for workflow events, off for new followers. Push is stored as a preference only until mobile ships. Email digest (APP-07 option) is not built yet: emails are per event.
+- **D13 Account deletion** anonymises the user, withdraws active applications, strips contact details from application snapshots (and recruiters no longer see them on the live profile), and is blocked while the user is a company's only Owner.
+
+## Not in this build (Phase 1 gaps to schedule)
+
+- Avatar and logo upload (needs S3-compatible storage; fields exist).
+- Two-factor authentication (ACC-05, Should).
+- Invite a company that is not on the platform (COM-08, Should).
+- Email digest for application notifications (APP-07 option).
+- Automated text filters / spam detection beyond rate limits (MOD-02/04).
+- Metrics dashboard (ADM-04, Should).
+- Mobile apps and push (planned right after Phase 1 web).
+
+## Phase 2 (content) guesses
+
+- **P1 Blog format and images.** Blog bodies are Markdown (headings, lists, links, bold, inline images), rendered without raw HTML; links and images must be http(s), images https. There is no image upload yet (no S3-compatible storage), so the cover image and inline images are https links. The cover is optional for now. Upload arrives with team photos in Phase 3.
+- **P2 Who posts for a company.** Owners, Admins and Content Editors can write, publish, edit and delete blogs and comment as the company. Recruiters cannot. The company must be verified to publish (COM-03); unverified companies can keep drafts.
+- **P3 "Per day".** A calendar day in India time (Asia/Kolkata). Deleted posts still count, so post-delete-repost cannot get around the limit. Achievement posts do not count toward the diary limit. Only published blogs count toward the company limit (drafts do not); job postings never count (POST-05).
+- **P4 Edit window for blogs.** The 15-minute window (POST-06) applies to published blogs too. Drafts can be edited any time with no Edited marker.
+- **P5 No links in diaries.** Rejected when the text contains `http(s)://`, `www.`, or a bare domain with a common ending (`.com`, `.in`, `.io`, ...). `Node.js`-style words are allowed.
+- **P6 Two-level comments.** Replying to a reply attaches to the same top-level comment. A deleted comment stays as "This comment was deleted" only while it has replies.
+- **P7 Likes are personal.** People like as themselves, never as a company. Likes on comments do not notify.
+- **P8 Notifications.** New events: `post_commented`, `comment_replied`, `post_liked`. In-app on, email off by default. The person who wrote a company blog is the one notified.
+- **P9 Visibility.** Single posts and post search are public by link; feeds need sign-in. A person who blocked you: you cannot see, like or comment on their posts. Muted accounts and muted topics are hidden from feeds (still reachable by link and search).
+- **P10 Account deletion.** Personal diaries, achievements and comments are deleted, likes removed. Blogs written for a company stay with the company.
+- **P11 Job cards.** The Following feed shows a card when a followed company publishes a job, while the job is open. Explore shows posts only.
+- **P12 Achievement topic.** Achievement posts have no topic, so they show under Explore only when no topic filter is set.
+
+## Not in Phase 2 (to schedule)
+
+- Image upload for blogs (with team photos, Phase 3).
+- Automated text filters on posts and comments (MOD-02) beyond the link rule and rate limits.
+- Mobile apps for Phase 2 screens (same API).
+
+## Phase 3 guesses
+
+- **Q1 Image storage.** Uploaded images (profile pictures, logos, team photos, blog images) are stored in Postgres (`media` table) so the free demo needs no extra storage account. Each image is checked, rotated, resized and re-encoded to WebP on upload (pictures 400×400, photos up to 1600 px), which strips EXIF and GPS data. Served at `/api/media/<id>` with a one-year cache. The browser shrinks photos before upload. Unused uploads are deleted after a day. Move to S3-compatible storage when traffic grows. Automated image moderation (MOD-02) is not built: it needs an outside service.
+- **Q2 Team photos.** Owners, Admins and Content Editors post them for a verified company; they count toward the company's 2 posts a day. They have no topic. The caption can be edited for 15 minutes; photos cannot be changed after posting.
+- **Q3 Who can be tagged.** Verified current employees (verified, current employment entry with no finished exit). Removing your own tag hides it for everyone; the company cannot re-add it to the same post.
+- **Q4 Off-topic flags.** Any signed-in, verified reader can flag a post that has a topic (diaries and blogs) as not about that topic, once, and can take the flag back. Authors cannot flag their own posts. At 20 flags (was 3; changed by Ritwick 17 Dec) for the current topic the post leaves that topic (Explore topic filter and post search by topic) but stays in the general feed and by link, with a label; the author is notified. Moderators see an Off-topic queue and either keep the post in its topic (later flags no longer move it) or confirm it. Changing the topic clears the flags' effect.
+- **Q5 Certifications auto-post.** Every new certification is posted to the feed as an Achievement straight away, with an optional note. Education keeps the optional Share to feed. The author can delete the post. Unverified emails cannot post, so the certification is saved without a post.
+- **Q6 Certification list.** A starter list of 30 common IT and Marketing certifications, editable by admins (Lists > Certifications). People pick from it, or type another; typed names that exactly match a list entry are linked automatically.
+- **Q7 Must-have certifications.** A job can name up to 2 from the list. Applicants need a matching, unexpired certification on their profile; otherwise Apply is blocked with a message naming what is missing. Changing them on an open job applies to new applications only. Certifications are self-declared, so this is a filter, not a proof.
+- **Q8 Saved jobs.** Private to the person. Closed jobs stay in the list, marked, until removed.
+- **Q9 Follow suggestions.** People: 3 points per shared company (current or past, not rejected), 2 for the same primary role, 1 for the same industry; top 8, excluding people already followed or blocked either way. Companies: verified companies you worked at, then same industry, then where people you follow work.
+- **Q10 Partial job edits.** Fixed: editing one field of a job no longer resets skills, openings, currency and pay period to their defaults.
+
+## Not in Phase 3 (to schedule)
+
+- Metrics dashboard (ADM-04) and preparation for more industries (BRD Phase 3 items not in Ritwick's list).
+- Automated image moderation; moving images to S3-compatible storage.
+
+## Post filters and daily limit (16 Dec 2026)
+
+Ritwick asked for automated filters for bad language and spam in posts, and a limit of two user posts a day. Guesses are marked.
+
+- **R1 Text filters (MOD-02).** Every diary, comment, achievement note, team-photo caption and company blog (title and body) is checked when written or edited. Two checks: bad language (English swear words and slurs, common Hindi/Hinglish abuse in Latin letters; catches capitals, leetspeak, stretched, spaced and masked spellings, while words like class, Scunthorpe or assessment pass) and spam (phone numbers anywhere; email addresses outside company blogs; all capitals; walls of one character or word; money-making, fake-job, lottery and "follow me / DM me" lures, which add up so a single phrase such as "registration fee" in a scam warning still goes through). *Guess:* a hit **blocks** the post with a message saying what to change, rather than holding it for review; each block is written to the audit log (rule, kind, first 200 characters). Word lists live in `apps/api/src/lib/textfilter.ts`. *Not covered:* caste slurs (many are also surnames, so they are left to reports), Indian languages in their own scripts, profile and job text, images.
+- **R2 Duplicate diaries.** The same text (ignoring case and punctuation) as one of your own diaries from the last 7 days is blocked, deleted ones included.
+- **R3 Copy-paste comments (MOD-04).** A comment of 25+ characters that you already left on the same post, or on 3 other posts in the last 24 hours, is blocked. Short ones like "Congratulations!" can repeat.
+- **R4 Two diaries a day.** People can publish 2 diaries a day (India calendar day), down from 3. Deleted diaries still count; achievement posts (certifications, education) do not. The company limit (blogs and team photos) is also 2 a day since 17 Dec (A5).
+
+## Industry-only posting topics (17 Dec 2026)
+
+Ritwick: "Posting topics need to be related to industry only." Guesses are marked.
+
+- **T1 Topic list.** Every topic now belongs to an industry. IT: Engineering, Product, Design, Data, Cloud and DevOps, Security, AI and machine learning, Testing and QA, Mobile development, IT services and support. Marketing: Digital marketing, Brand and content, Growth, SEO and search ads, Social media, Performance marketing, Marketing analytics, PR and communications, Email and CRM. *Guess:* the general career topics (Career growth, Interviews, Workplace, Learning, Leadership, Remote work, Freshers) are retired, not renamed. Migration `004_industry_topics.sql`; the database refuses an active topic with no industry, and admins must pick IT or Marketing when adding one.
+- **T2 Old posts.** Posts already on a retired topic keep their label and stay in feeds and search, but the retired topics leave every topic picker and filter. Editing such a diary or blog asks for an industry topic.
+- **T3 Any industry, chosen first.** Ritwick confirmed (17 Dec): people can post under any industry's topics, but must choose the industry first. The diary composer, diary editor and company blog editor show an Industry picker (empty for a new post) and then only that industry's topics.
+
+## Regions, industries, own roles and company videos (17 Dec 2026)
+
+Ritwick asked for more regions, more industries (HR and recruiting among them, where interviews can be discussed), a "my role is not mentioned" option with a text box, and YouTube links for companies but not for other users. Guesses are marked.
+
+- **U1 Regions.** The location list grows from 27 to about 100 places: more Indian cities, plus the Gulf, South and Southeast Asia, East Asia, Australia and New Zealand, the UK and Europe, the US and Canada, Africa and Latin America, and regional remote options. Lists show the country ("Dubai, United Arab Emirates"), India first. Admins can add a location with its two-letter country code. *Not changed:* salary currency stays a free three-letter code (default INR) and "per day" limits still use India time.
+- **U2 Industries.** Twelve industries: IT, Marketing, HR and recruiting, Finance and accounting, Sales and business development, Operations and supply chain, Consulting, Healthcare and life sciences, Education and training, Manufacturing and engineering, Media and creative, Legal and compliance. *Guess:* this list. Each has starter roles, skills and posting topics; some have certifications. HR and recruiting's topics include "Hiring and interviews". The list is fixed in code (`INDUSTRIES`); adding one needs a migration (005 widens the database checks).
+- **U3 My role is not listed.** The last choice in the profile's role list opens a text box (2–80 characters). The typed role shows on the profile, in people search and suggestions, and counts as a role for applying. Choosing a listed role clears it. *Guess:* only for people's profiles; jobs still pick a role from the list.
+- **U4 YouTube.** Companies can put YouTube links in blogs (an "Add video" box in the editor; the link plays inside the blog and the first video shows on the feed card), in team-photo captions, and in comments made as the company. People cannot: personal comments, achievement notes and diaries refuse YouTube links ("Only companies can share YouTube videos"). Videos play from youtube-nocookie.com.
+
+## BRD answers (17 Dec 2026)
+
+Ritwick answered the open items A1-A9: A1, A2, A4 and A8 confirmed as built; A3, A5, A6 and A7 changed (see the table above); A9 still open.
+
+- **V1 Tagging the client.** When an agency marks a job On behalf of a client, it can pick the client from companies on the platform (agencies are not offered). The job shows "On behalf of <client>" linked to the client's page, and the client's Admins and Owners get an in-app notification (`agency_job_tagged`) when the job is published, or when an open job is newly tagged. **Confirmed by Ritwick (17 Dec):** the client does not approve or remove the tag; it can report the job if the tag is wrong. A client not on the platform can still be named in free text. Switching the job to Direct clears the client.
+- **Build guesses reviewed.** Ritwick confirmed D1, D2, D8, D9, D10, D13, P2, P3, P5, Q5, Q7, Q9, R1 (instant blocking, and caste slurs left to user reports) and R2 as built. Q4 changed: a post leaves its topic after 20 off-topic flags, not 3 (`LIMITS.offTopicFlagThreshold`).
+- **V2 Agency review removed.** The admin console's Agency review tab and its endpoints are gone. Agencies are still labelled "Staffing agency" on their page and must label every job (COM-07).
+
+
+## Tagging in your own posts, and Students (17 Dec 2026)
+
+Ritwick: "users can tag their company and their verified colleagues and their followers" and "fresher cannot add experience and student cannot add experience in the profession". Guesses are marked.
+
+- **W1 Who you can tag.** In a diary you can tag your company (one where your current job is **verified**), your verified colleagues (people with a verified current job at that company) and anyone who follows you. Not yourself, and nobody who blocked you or whom you blocked. *Guess:* up to 10 people and one company per diary; tags are chosen when posting (editing a diary does not change them); colleagues means **current** colleagues, not past ones; a pending job is not enough to tag the company (**confirmed by Ritwick, 17 Dec**). A "Tag" button in the composer opens the picker (`GET /me/taggable`).
+- **W2 Consent.** Tagged people are notified ("post_tagged") and can remove their tag. The company's Owners and Admins are notified and can remove the company tag. The post shows "With … at …".
+- **W3 Students.** Career stage now has three choices: Working professional, Fresher, Student (sign-up and profile). Students get a Student badge and, like Freshers, can apply for jobs without work experience.
+- **W4 No experience for Freshers and Students.** They cannot add work experience entries, and cannot create a company profile (creating one adds your job there). **Confirmed by Ritwick (17 Dec):** switching to Fresher or Student is refused while you still have work experience entries; remove them first. Internships are not handled separately: a student who wants to list one stays a Working professional.
+
+## Reshares (17 Dec 2026)
+
+Ritwick: "Among the two posts you can post on a day you can also reshare others post to your profile and feed." This replaces the BRD's "no reposts". Guesses are marked.
+
+- **X1 Daily limit.** A reshare is one of a person's 2 posts a day, shared with diaries ("1 of 2 posts left today"). A deleted reshare still counts, like a deleted diary. Achievement cards from the profile still do not count.
+- **X2 What can be reshared.** Anyone with a verified email can reshare someone else's published diary, achievement, company blog or team photo, with an optional note (plain text, 500 characters, no links, same text filters as diaries; editable for 15 minutes). Not your own post, not a draft, and a post only once while that reshare is up. Resharing a reshare shares the original. Companies cannot reshare. **Confirmed by Ritwick (17 Dec).**
+- **X3 Where it shows.** On the resharer's profile and in their followers' Following feed, as "Name reshared" with the note and the original inside. **Changed by Ritwick (17 Dec):** reshares also show in Explore and post search. In Explore's topic filter and in search, a reshare matches the original's topic, and search matches its note or the original's text. Blocks, mutes and removals of the original apply to the reshare too; when the original is deleted or removed, the reshare disappears from lists (confirmed).
+- **X4 Counts and alerts.** Posts show a reshare count. The author of a personal post gets a "reshared your post" notification. Likes and comments on a reshare belong to the reshare.
+
+## Courses tab (17 Dec 2026)
+
+Spec: the "Courses tab requirements" doc (draft v0.1, answers from Ritwick on 17 Dec). Platform-owned courses: each chapter is one page written like a blog post, then a timed final exam. Guesses are marked.
+
+- **C1 Authoring.** Platform Admins build courses in Admin > Courses: details, price (or Free), cover, suggested roles, chapters (Markdown with uploaded images and YouTube links, reorderable), and an exam question bank (2–6 options; more than one correct = "choose all that apply"; optionally linked to a chapter so failed learners are told what to review). Publishing needs at least one chapter, no empty chapters, and at least as many questions as each exam draws. *Guess:* Admins only (no separate Course Editor role yet); no versioning, so edits to a published course apply to everyone at once.
+- **C2 Price (Q1).** Set by hand per course, 0 = free. **Payments are not built (Q2 deferred):** paid courses show a disabled Buy button ("Checkout is coming soon"); the API answers 402 `payments_not_ready`. An admin can give a person access from the Learners tab (for testing).
+- **C3 Suggestions (COU-02).** Suggested for you = courses tagged with my primary role; if none, courses for my industry. Plus All courses (filters) and My learning.
+- **C4 Access.** Chapter 1 is a free preview, even signed out. Chapters open in order; Next chapter marks one done. After the last chapter the exam opens for **3 months** (Ritwick) and the chapters stay open until then. *Guess (Q14):* chapters must be finished within 12 months of starting. When the window closes, the content and exam close; a free course can be started again, a paid one must be bought again.
+- **C5 Exam.** Questions drawn at random from the bank (default 20), options shuffled, timer (default 30 min) enforced on the server, never past the 3-month window; the page submits itself at zero. Answers arriving more than 60 seconds late are not counted, and an attempt left open past its timer counts as a failed attempt. Pass mark default 70%. Results show score and chapters to review, never the correct answers. Scores are never public.
+- **C6 Attempts (Q5).** 3 included, 24 hours apart. Then a retake pack of 3 for 25% of the price (free for free courses; paid packs wait for checkout).
+- **C7 Badge and certificate.** Passing issues a badge (score band: Pass, Merit 85%+, Distinction 95%+, *guess*), a downloadable PDF certificate and a public verification page `/certificates/<ID>`. The badge also appears in the profile's Certifications as "Verified course" (not self-declared, cannot be edited; it can be removed from the profile).
+- **C8 Expiry (Q6) and renewal (Q13, guess).** Every badge expires 2 years after it is earned. From 60 days before expiry the learner can renew: the exam reopens for 3 months with 3 attempts. *Guess:* renewal costs 25% of the price (free for free courses; paid renewals wait for checkout).
+- **C9 Share to feed (Q8).** After passing, "Post this achievement to my feed" is ticked by default; the learner can untick it before continuing. The post is an Achievement card marked "Verified course" and does not count toward the 2 posts a day.
+- **C10 Must-have certifications (Q12).** A course can be linked to one entry of the certification list. Passing adds that certification (expiring with the badge), so jobs requiring it accept the learner. A job page that blocks someone for a missing certification links to the matching course.
+- **C11 Who can take courses (Q7).** Any person with a verified email, freshers and students included. Companies cannot buy.
+- **C12 Revocation.** Admins can revoke a badge with a reason (audit-logged). It leaves the profile, the certificate shows Revoked, and the person cannot re-enrol in that course.
+- **Not built yet:** checkout and invoices, refunds, badge-expiry reminder emails, course versioning, question import from a spreadsheet, knowledge checks inside chapters.
+- **Sample content.** `seed --demo` adds two sample courses (one free, linked to CKA; one paid at ₹999) when no courses exist. Retire or delete them once real courses are in.
+
+## Admin console accounts (17 Dec, Ritwick's admin feedback)
+
+Ritwick: admin should not post, should not see follow suggestions or applications, does not need its own profile; on login the console should show overall stats (users, posts, courses and so on), and every admin section should be reachable from it.
+
+- **S1 Console-only accounts.** Admin accounts cannot post, comment, like, reshare, flag, report, follow, block, save jobs, apply, enrol in courses, create or join companies, or edit a profile. The API refuses these (403 `staff_account`, one check in `app.ts`); the screens hide the buttons. They can still sign in, change their password, read notifications, browse jobs, courses, posts and profiles (to moderate), and use the console.
+- **S2 No profile.** An admin account has no public profile: `/users/:id` returns 404 for it, and it never appears in people search, follow suggestions or as a follow target. Signing in, `/`, `/me`, `/applications`, saved jobs and company pages send it to `/admin`. Its name still shows in the audit log.
+- **S3 Moderators too (guess).** The same applies to Moderator accounts. Promoting a member to Moderator or Admin in the Users section turns that account console-only; demote them to give their profile back (nothing is deleted).
+- **S4 Overview.** The console opens on Overview (`GET /admin/stats`): items needing attention (open reports with how many are over 48 hours, posts flagged off-topic, companies not yet verified), platform totals (members by stage, companies, posts by type, courses and enrolments, open jobs, applications, verified work history, comments/likes/follows) and new members and posts per day for 14 days (India days). Members exclude admin and moderator accounts. Tiles open the matching section; the open section is kept in the address (`/admin?tab=…`).
+
+## Celebratory notifications (17 Dec, Ritwick: "course completion, certification and hired, job interview etc")
+
+- **M1 Which events celebrate.** Passing a course exam, adding a certification, being shortlisted, being invited to interview, being hired, and a company verifying your role (the "etc", guess). Failing an exam, rejections and other status changes stay plain.
+- **M2 What the person sees.** A highlighted amber card with an emoji label in Notifications, plus a one-time "Congratulations" pop-up with confetti the next time they open any page. Each pop-up shows once (Close or Take a look); reading the notification also stops it. Pop-ups only for celebrations from the last 30 days; oldest first if several are waiting. Reduced-motion users get no confetti.
+- **M3 Only the person themselves (guess).** Followers are not told about hires or interviews, since a job change can be private. Certifications and course badges already reach followers through the feed post.
+- **M4 Certification added** is a new notification type (in-app only by default; can be switched off in Settings).
+
+## Direct messages (17 Dec, Ritwick: "add DM facility between users who follow each other")
+
+This overrides the BRD's "no DMs" rule at Ritwick's request.
+
+- **DM1 Who can message.** Two people can message each other only while both follow the other and neither has blocked the other. A Message button shows on their profile and in "New message" on the Messages page. People only; companies and admin/moderator accounts cannot message or be messaged. Sending needs a verified email.
+- **DM2 After an unfollow (guess).** Earlier messages stay readable to both, but nobody can send new ones until they follow each other again.
+- **DM3 After a block (guess).** The chat disappears for both people, history included (it comes back if they unblock and follow each other again).
+- **DM4 Text only (guess).** Up to 2,000 characters, line breaks kept. No photos, files, voice or group chats. No editing or deleting a sent message.
+- **DM5 Filters (guess).** The bad-language filter applies. Phone numbers, email addresses and links are allowed, because a chat is private. Up to 60 messages an hour per person, to slow spam.
+- **DM6 Alerts (guess).** No notification or email per message. The top bar has a chat icon with the number of chats that have unread messages; an open chat checks for new messages every 5 seconds. No "seen" receipts.
+- **DM7 Reporting (guess).** The person who received a message can report it (hover the message, then Report). Moderators see the reporter, sender and text in the reports queue and can remove the message; the sender is told. Moderators cannot read chats otherwise.
+- **DM8 Sample chat.** `seed --demo` adds a short chat between Asha and Kabir (they follow each other) when no chats exist, so the live demo shows the feature.
+
+## Recommendations between colleagues (17 Dec, Ritwick)
+
+Ritwick: recommendations only between users who share work history; a user can ask colleagues from their work history or recommend them; the receiver chooses whether to highlight each one on their profile, at most 4; a recommendations count next to followers and following.
+
+- **RC1 "Share work history" (guess).** Both people have a *verified* job at the same company and the dates overlap (a current job counts up to today). Pending or unverified jobs, and people who left before the other joined, do not count. Blocked people (either way) cannot exchange recommendations.
+- **RC2 Shown without approval (guess).** A recommendation appears on the receiver's profile (in the Recommendations tab) as soon as it is written; the receiver can hide any of them, or highlight up to 4 at the top of the profile. Hidden ones are left out of the count.
+- **RC3 One per pair.** One recommendation from A to B; the writer can edit or delete it at any time. It stays if either person later leaves the company.
+- **RC4 Requests.** One open request per pair at a time, with an optional note. Writing the recommendation answers it. Declining is quiet (the asker sees "Declined" on their own page, not a notification).
+- **RC5 What a recommendation holds.** Where you worked together, how you know the person (managed them, reported to them, same team, different team, worked on a project together) and 50 to 3000 characters of text. Bad-language and spam filters apply, as for comments.
+- **RC6 Notifications.** "Asked you for a recommendation" and "wrote you a recommendation", in-app by default (email can be switched on in Settings). Not posted to the feed.
+- **RC7 Where.** Profile: tabs "N followers · N following · N recommendations" that open the list; a Recommendations card with the highlighted ones; on a colleague's profile, "Recommend" and "Ask for a recommendation" buttons. Page `/recommendations`: Received (highlight/hide), Requests to me, Given (edit/delete), Ask a colleague.
+
+## Find candidates and interview invitations (19 Dec, Ritwick)
+
+Ritwick: company Recruiters, Admins and Owners can search people in a region who marked themselves Open to work, with filters for position, certification and experience level, and approach them with an "Invite for interview" button.
+
+- **TS1 Who can search.** Owners, Admins and Recruiters of a *verified*, active company (content editors cannot). It uses the existing Open to work switch and the D10 privacy rule: people who currently work at any company the recruiter belongs to or works at never appear. People who blocked the recruiter or the company, and accounts that are suspended, deleted or staff, are left out.
+- **TS2 Region (guess).** A country is required; a city is optional. A person matches when the city or country is among their preferred Open to work locations *or* is where they live.
+- **TS3 Position (guess).** Matches a person's preferred Open to work roles or their main role.
+- **TS4 Certification.** Up to 2 from the certification list; the person must hold all of them, not expired (self-declared or from a course, the same rule as must-have certifications on jobs).
+- **TS5 Experience levels (guess).** Student, Fresher, Entry (under 2 years), Mid (2 to 5), Senior (5 to 10), Lead (10+). Years are added up from the person's work history (pending and verified jobs, overlapping jobs counted once; rejected entries ignored). Cards also show "Verified jobs: X of Y" so recruiters can weigh it.
+- **TS6 The invitation.** A note (20 to 1000 characters, bad-language filter applies), optionally tied to one of the company's open jobs. The person gets an in-app notification with the "Interview invitation!" celebration and an email. They answer on `/invites` (button on the Jobs page): **Accept** shares their email and phone with the company (shown on the company's Invitations tab) and notifies the recruiter; **No thanks** notifies the recruiter too. An accepted invitation does not create a job application; the person can still apply.
+- **TS7 Limits.** One open invitation per company and person; 5 invitations per recruiter per India calendar day (Ritwick, 19 Dec; was 20); an invitation lapses after 14 days without an answer; after "No thanks" the same company can invite again after 30 days. A recruiter can withdraw an unanswered invitation (it disappears for the person).
+- **TS8 Where.** Company management page: new tabs **Find candidates** and **Invitations** (all hiring roles). `seed --demo` turns on Open to work for Asha and Kabir and adds Arjun Nair (DevOps, 11 years, CKA) and Meera Iyer (marketing, Google Ads cert) once.
+
+## Jobs listed by Connect (20 Dec, Ritwick)
+
+Ritwick: Platform Admins can list jobs that show "Listed by Connect", to bring people to the platform. Answers: people see the basics before signing up; once signed up they see everything and Apply links out to the employer's own site; the job names the real employer; an employer joining later does not take the job over (not now); only Platform Admins (not moderators) list jobs; salary and visa fields are optional; 60-day auto-close, must-have certifications and the 30-day expiry still apply; all jobs show on the Jobs page below the filters until someone searches, listed ones with a small tag.
+
+- **LJ1 One platform company.** Listed jobs belong to one hidden company row (`companies.is_platform`, created on first use, named by `PLATFORM_NAME`, default "Connect"). It is verified, left out of company search, follow suggestions and the Overview company counts. Its page exists so the badge has somewhere to link. No member belongs to it; admins manage its jobs only from the console (Jobs tab, `/admin/platform-jobs`), and every change is in the audit log (`platform_job.*`).
+- **LJ2 Employer by text (guess).** The employer is a free-text name and is not linked to a company page, even if that company is on the platform.
+- **LJ3 What visitors see (guess).** Title, employer, location, work mode, type, experience, salary (if given), visa answers and the first 280 characters of the description, then "Sign up to apply". After sign-up or log-in they return to the job (`?next=`).
+- **LJ4 Applying.** No on-platform application. Signed-in members get "Apply on <employer>'s site", which opens the link in a new tab and records the visit (`job_apply_clicks`). Must-have certifications hide the link and block the record, as for company jobs. The visit shows on the job ("You went to apply on …") and as "Went to apply" on Saved jobs for 30 days (the application expiry), then drops off.
+- **LJ5 Pay optional.** Salary range and visa answers may be blank; a range must still have both ends and stay within 2× (A4). Blank shows "Salary not disclosed".
+- **LJ6 Counts.** The console shows, per job, how many members went to apply (one per member) and how many saved it; the Overview's Open jobs tile adds "listed by us" and total "went to apply".
+- **LJ7 Jobs page.** Before a search, the Jobs page lists every open job newest first (company and listed jobs together, listed ones tagged "★ Listed by Connect"). Searching still needs a location and a role. The API also accepts `listedBy=platform|companies` (not shown in the UI).
+- **LJ8 No limit** on how many jobs admins list (guess).
