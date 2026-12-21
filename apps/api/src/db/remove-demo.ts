@@ -30,6 +30,8 @@ export const DEMO_REMOVED_MARK = "demo-data-removed";
 export async function ensurePlatformAdmin(sql: Sql, email = config.platformAdminEmail): Promise<"none" | "exists" | "promoted" | "created"> {
   email = email.trim().toLowerCase();
   if (!email) return "none";
+  // The first admin address (thatriwick+admin@) was never used: Resend suppressed its email. Drop it while it has no password.
+  await sql`DELETE FROM users WHERE email = 'thatriwick+admin@gmail.com' AND email <> ${email} AND password_hash IS NULL`;
   const [u] = await sql<{ id: string; platform_role: string }[]>`SELECT id, platform_role FROM users WHERE email = ${email}`;
   if (u) {
     if (u.platform_role === "admin") return "exists";
