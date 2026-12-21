@@ -9,9 +9,14 @@ export const config = {
   cookieSecure: env.COOKIE_SECURE === "true",
   googleClientId: env.GOOGLE_CLIENT_ID ?? "",
   smtpUrl: env.SMTP_URL ?? "",
+  // Resend (https://resend.com) API key. Preferred over SMTP_URL; needed on Render's free plan, which blocks SMTP.
+  resendApiKey: env.RESEND_API_KEY ?? "",
   mailFrom: env.MAIL_FROM ?? "Cohort <no-reply@procohort.com>",
   // Name shown on jobs the platform lists itself ("Listed by Cohort").
   platformName: env.PLATFORM_NAME ?? "Cohort",
+  // The live site's first Platform Admin (console-only account), created on API start if missing (DECISIONS LV5).
+  // Gmail delivers +admin mail to the owner's inbox. Empty = create none.
+  platformAdminEmail: env.PLATFORM_ADMIN_EMAIL ?? "thatriwick+admin@gmail.com",
   salaryMaxRatio: Number(env.SALARY_MAX_RATIO ?? 2),
   sessionDays: 30,
   lockout: { maxFailures: 5, minutes: 15 },

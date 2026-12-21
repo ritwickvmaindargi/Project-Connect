@@ -8,7 +8,7 @@ afterAll(async () => { await ctx.app.close(); await ctx.sql.end(); });
 async function joinWith(invite: string | undefined, name: string) {
   const r = await ctx.app.inject({
     method: "POST", url: "/auth/signup",
-    payload: { email: `${name.toLowerCase().replace(/\W/g, "")}_${Date.now()}@example.com`, password: "correct horse battery", name, careerStage: "student", confirmAge16: true, acceptTerms: true, ...(invite ? { inviteCode: invite } : {}) },
+    payload: { email: `${name.toLowerCase().replace(/\W/g, "")}_${Date.now()}@example.com`, password: "correct horse battery", name, careerStage: "student", confirmAge18: true, acceptTerms: true, ...(invite ? { inviteCode: invite } : {}) },
   });
   expect(r.statusCode).toBe(201);
   const { userId, token } = JSON.parse(r.body);

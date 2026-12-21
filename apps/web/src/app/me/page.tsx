@@ -7,7 +7,7 @@ import { CAREER_STAGES, CAREER_STAGE_LABELS, EMPLOYMENT_TYPES, LIMITS } from "@c
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { isStaff, useSession } from "@/lib/session";
-import { industryOptions, locationOptions, useTaxonomy } from "@/lib/taxonomy";
+import { industryOptions, locationOptions, roleOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Avatar, Button, ButtonLink, Card, Checkbox, ErrorText, ImagePickButton, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
 import { CompanyPicker } from "@/components/CompanyPicker";
@@ -111,7 +111,7 @@ function OpenToWork() {
           : <Checkbox label="I am open to new roles" checked={f.openToWork} onChange={(e) => setF({ ...f, openToWork: e.target.checked })} />}
         {f.openToWork && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <MultiPick label="Preferred roles" items={tax.roles} value={f.roleIds} onChange={(roleIds) => setF({ ...f, roleIds })} max={10} />
+            <MultiPick label="Preferred roles" items={roleOptions(tax.roles)} value={f.roleIds} onChange={(roleIds) => setF({ ...f, roleIds })} max={10} />
             <MultiPick label="Preferred locations" items={locationOptions(tax.locations)} value={f.locationIds} onChange={(locationIds) => setF({ ...f, locationIds })} max={10} />
           </div>
         )}

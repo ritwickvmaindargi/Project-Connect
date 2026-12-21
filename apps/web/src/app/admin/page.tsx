@@ -119,7 +119,7 @@ function Taxonomy() {
         <TextInput label="New item" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         {kind === "locations" && <TextInput label="Country code" value={f.country} maxLength={2} onChange={(e) => setF({ ...f, country: e.target.value.toUpperCase() })} hint="e.g. IN, AE, GB" />}
         {kind === "certifications" && <TextInput label="Issuer" value={f.issuer} onChange={(e) => setF({ ...f, issuer: e.target.value })} />}
-        {kind !== "locations" && <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} options={[...industryOptions, ...(kind !== "roles" && kind !== "topics" ? [{ value: "", label: "Both" }] : [])]} />}
+        {kind !== "locations" && <Select label="Industry" value={f.industry} onChange={(e) => setF({ ...f, industry: e.target.value })} options={[...industryOptions, ...(kind !== "roles" && kind !== "topics" ? [{ value: "", label: "All industries" }] : [])]} />}
         <Button busy={busy} onClick={() => run(async () => { await api(`/admin/taxonomy/${kind}`, { body: { name: f.name, ...(kind !== "locations" ? { industry: f.industry || null } : { country: f.country }), ...(kind === "certifications" ? { issuer: f.issuer } : {}) } }); setF({ ...f, name: "", issuer: "" }); reload(); })}>Add</Button>
       </div>
       <ErrorText error={error} />

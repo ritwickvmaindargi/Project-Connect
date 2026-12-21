@@ -4,8 +4,8 @@ import type { Sql } from "../src/db/index.js";
 import {
   seedCoursesDemo, seedDemo, seedDemoContent, seedListedJobsDemo, seedMessagesDemo, seedPhase3Demo, seedRecommendationsDemo, seedTalentDemo,
 } from "../src/db/seed.js";
-import { DEMO_EMAILS, removeDemoData } from "../src/db/remove-demo.js";
-import { setup, signup } from "./helpers.js";
+import { DEMO_EMAILS, ensurePlatformAdmin, removeDemoData } from "../src/db/remove-demo.js";
+import { lastEmail, setup, signup } from "./helpers.js";
 
 let app: FastifyInstance;
 let sql: Sql;
@@ -47,8 +47,19 @@ describe("removing the sample data from the live site (21 Dec)", () => {
     expect(before.ran).toBe(false);
     expect((await sql`SELECT 1 FROM users WHERE email = 'admin@connect.local'`).length).toBe(1);
 
-    const admin = await signup(app, sql, { name: "Ritwick Admin" });
-    await sql`UPDATE users SET platform_role = 'admin' WHERE id = ${admin.id}`;
+    // The real admin is created without a password and emailed a link; nothing is deleted until the password is set.
+    const email = "owner+admin@gmail.example";
+    expect(await ensurePlatformAdmin(sql, email)).toBe("created");
+    expect(await ensurePlatformAdmin(sql, email)).toBe("exists");
+    expect((await removeDemoData(sql)).ran).toBe(false);
+    const mail = await lastEmail(sql, email);
+    const token = mail!.body.match(/token=([\w-]+)/)![1];
+    expect((await app.inject({ method: "POST", url: "/auth/reset-password", payload: { token, password: "a real strong password" } })).statusCode).toBe(200);
+    const login = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password: "a real strong password" } });
+    expect(login.statusCode).toBe(200);
+    const admin = { id: (await sql`SELECT id FROM users WHERE email = ${email}`)[0].id as string, email };
+    expect((await sql`SELECT platform_role FROM users WHERE id = ${admin.id}`)[0].platform_role).toBe("admin");
+
     const r = await removeDemoData(sql);
     expect(r.ran).toBe(true);
     if (!r.ran) return;
@@ -78,5 +89,9 @@ describe("removing the sample data from the live site (21 Dec)", () => {
     expect((await real.req("GET", "/jobs")).status).toBe(200);
 
     expect(await removeDemoData(sql)).toEqual({ ran: false, reason: "already removed" });
+    // An existing member account with the configured email is promoted instead.
+    const member = await signup(app, sql, { name: "Promote Me" });
+    expect(await ensurePlatformAdmin(sql, member.email)).toBe("promoted");
+    expect(await ensurePlatformAdmin(sql, "")).toBe("none");
   });
 });

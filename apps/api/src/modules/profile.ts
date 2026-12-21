@@ -236,6 +236,14 @@ export default async function profileRoutes(app: FastifyInstance) {
       interviewInvites: await db`SELECT company_id, job_id, message, status, reply, created_at, answered_at FROM interview_invites WHERE candidate_id = ${u.id}`,
       recommendationRequests: await db`SELECT requester_id, recommender_id, company_id, message, status, created_at FROM recommendation_requests WHERE requester_id = ${u.id} OR recommender_id = ${u.id}`,
       reportsFiled: await db`SELECT target_type, target_id, reason, details, status, created_at FROM reports WHERE reporter_id = ${u.id}`,
+      messagesSent: await db`SELECT m.conversation_id, CASE WHEN c.user_a = ${u.id} THEN c.user_b ELSE c.user_a END AS to_user_id, m.body, m.status, m.created_at
+                             FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.sender_id = ${u.id} ORDER BY m.created_at`,
+      courses: await db`SELECT e.course_id, co.title, e.source, e.enrolled_at, e.finish_by, e.chapters_done_at, e.exam_closes_at
+                        FROM course_enrolments e JOIN courses co ON co.id = e.course_id WHERE e.user_id = ${u.id}`,
+      examAttempts: await db`SELECT e.course_id, a.started_at, a.submitted_at, a.score, a.passed
+                             FROM course_exam_attempts a JOIN course_enrolments e ON e.id = a.enrolment_id WHERE e.user_id = ${u.id} ORDER BY a.started_at`,
+      courseBadges: await db`SELECT course_id, issued_at, expires_at, score, verify_code, revoked_at FROM course_badges WHERE user_id = ${u.id}`,
+      inviteLinks: await db`SELECT code, created_at, revoked_at FROM invite_links WHERE user_id = ${u.id}`,
     };
     reply.header("content-disposition", `attachment; filename="connect-export.json"`);
     return data;
@@ -266,6 +274,9 @@ export default async function profileRoutes(app: FastifyInstance) {
       await tx`DELETE FROM post_flags WHERE user_id = ${u.id}`;
       await tx`DELETE FROM saved_jobs WHERE user_id = ${u.id}`;
       await tx`DELETE FROM media WHERE owner_user_id = ${u.id} AND purpose = 'avatar'`;
+      // Privacy policy: direct messages you sent are removed from the other person's inbox, and your invite link stops working.
+      await tx`UPDATE messages SET status = 'removed' WHERE sender_id = ${u.id}`;
+      await tx`UPDATE invite_links SET revoked_at = now() WHERE user_id = ${u.id} AND revoked_at IS NULL`;
       await tx`UPDATE employee_profiles SET name = 'Deleted user', avatar_url = NULL, headline = NULL, summary = NULL, phone = NULL,
                  open_to_work = false, otw_role_ids = '{}', otw_location_ids = '{}' WHERE user_id = ${u.id}`;
       // Application snapshots are kept for the hiring company's records but stripped of contact details.

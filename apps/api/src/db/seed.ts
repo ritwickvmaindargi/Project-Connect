@@ -8,8 +8,8 @@ import { sharedCompanies } from "../modules/recommendations.js";
 import { platformCompanyId } from "../modules/platform-jobs.js";
 import { INDUSTRIES } from "@connect/shared";
 import { createDb, type Sql } from "./index.js";
-import { removeDemoData } from "./remove-demo.js";
-import { CERTIFICATIONS, LOCATIONS, ROLES, SKILLS, TOPICS } from "./taxonomy.js";
+import { ensurePlatformAdmin, removeDemoData } from "./remove-demo.js";
+import { CERTIFICATIONS, LOCATIONS, ROLES, SHARED_SKILLS, SKILLS, TOPICS } from "./taxonomy.js";
 
 export async function seedTaxonomy(sql: Sql) {
   for (const industry of INDUSTRIES) {
@@ -17,6 +17,7 @@ export async function seedTaxonomy(sql: Sql) {
     for (const name of SKILLS[industry]) await sql`INSERT INTO skills (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
     for (const name of TOPICS[industry]) await sql`INSERT INTO topics (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
   }
+  for (const name of SHARED_SKILLS) await sql`INSERT INTO skills (name, industry) VALUES (${name}, NULL) ON CONFLICT DO NOTHING`;
   for (const [name, issuer, industry] of CERTIFICATIONS) await sql`INSERT INTO cert_catalog (name, issuer, industry) VALUES (${name}, ${issuer}, ${industry}) ON CONFLICT DO NOTHING`;
   for (const [name, state, country] of LOCATIONS) await sql`INSERT INTO locations (name, state, country) VALUES (${name}, ${state}, ${country}) ON CONFLICT DO NOTHING`;
 }
@@ -337,6 +338,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--demo") && (await seedAdultsDemo(sql))) console.log("marked demo people as 18 or over");
     if (!process.argv.includes("--demo")) {
       // The live site (21 Dec): take the sample data off, once, as soon as a real platform admin exists.
+      const a = await ensurePlatformAdmin(sql);
+      if (a === "created" || a === "promoted") console.log(`platform admin ${a}`);
       const r = await removeDemoData(sql);
       console.log(r.ran ? `removed demo data (real admin: ${r.admin}) ${JSON.stringify(r.counts)}` : `demo data not removed: ${r.reason}`);
     }

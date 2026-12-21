@@ -7,9 +7,16 @@ afterAll(async () => { await ctx.app.close(); await ctx.sql.end(); });
 
 describe("accounts (ACC-01..04)", () => {
   it("requires age and terms at sign-up", async () => {
-    const r = await ctx.app.inject({ method: "POST", url: "/auth/signup", payload: { email: "x@example.com", password: "long enough pw", name: "X", careerStage: "working", confirmAge16: false, acceptTerms: true } });
+    const r = await ctx.app.inject({ method: "POST", url: "/auth/signup", payload: { email: "x@example.com", password: "long enough pw", name: "X", careerStage: "working", confirmAge18: false, acceptTerms: true } });
     expect(r.statusCode).toBe(400);
-    expect(JSON.parse(r.body).error.message).toMatch(/16/);
+    expect(JSON.parse(r.body).error.message).toMatch(/18/);
+  });
+
+  it("is 18+ only: sign-up confirms 18 or over, so new members never see the separate tick (21 Dec)", async () => {
+    const u = await signup(ctx.app, ctx.sql);
+    expect((await u.req("GET", "/me")).body.account.adultConfirmed).toBe(true);
+    const kinds = (await ctx.sql`SELECT kind FROM consents WHERE user_id = ${u.id} ORDER BY kind`).map((r) => r.kind);
+    expect(kinds).toEqual(["age18", "privacy", "terms"]);
   });
 
   it("blocks following until the email is verified, then verifies via the emailed link", async () => {

@@ -255,6 +255,7 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 - **AG3 Find candidates (guess).** Recruiters only see, and can only invite, people who confirmed 18 or over.
 - **AG4 Existing accounts.** People who signed up before 17 Dec (when the sign-up checkbox said 18) count as confirmed (migration 016). The demo people (`seed --demo`) are marked as confirmed.
 - **AG5 Sign-up.** The checkbox now reads "I am 16 or over (applying for jobs needs 18 or over)".
+- **AG6 18+ only (Ritwick, 21 Dec: "Make it 18+ only").** Supersedes the 16+ sign-up in AG2 and AG5. The sign-up checkbox reads "I am 18 or over" (`confirmAge18`), sets `adult_confirmed_at` at sign-up and records an `age18` consent, so new members never see the separate tick. The one-time tick and its checks stay only for accounts that joined while sign-up was 16+.
 
 ## Name: Cohort (21 Dec, Ritwick)
 - NM1. The platform is called **Cohort**; the domain is procohort.com (bought in Vercel, attached to the web project, www redirects to it). Every name shown to people changed: header, page title, footer, sign-up, invite texts, emails, "Listed by Cohort", course certificates (PDF heading and issuer "Cohort courses"), API docs title.
@@ -264,10 +265,24 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 - NM6. Logged-out welcome page reworded as a professional network, not a job portal (Ritwick, 21 Dec): verified work history kept; sharing, learning and colleagues lead; jobs not pitched in the hero. Below it, "What makes Cohort different": 10 short points (verified history, colleague recommendations, recruiters find you, ad-free, 2 posts a day, on-topic posts, messages only between mutual followers, course badges, celebrate together (replaced "pay on every job" at Ritwick's ask), grow with colleagues); "no unanswered applications" is the third top card (Ritwick swapped it), never naming another platform.
 - NM4. Guess: emails come from `Cohort <no-reply@procohort.com>` once email sending is set up.
 
+## Privacy policy (21 Dec, Ritwick)
+
+- PV1. `/privacy` is a draft written for India's DPDP Act 2023 and DPDP Rules 2025, based on what the app actually stores. Not reviewed by a lawyer yet.
+- PV2. Grievance Officer "Ritwick, Founder" (the job title is a guess) and contact thatriwick@gmail.com until an official address exists (Ritwick). Business legal name and registered address are still blanks, shown highlighted on the page (constants at the top of `app/privacy/page.tsx`).
+- PV3. To match the policy, Download my data also includes sent messages, courses, exam attempts, badges and invite links; Delete my account also removes the messages you sent and turns off your invite link.
+
+## More roles and skills (21 Dec, Ritwick)
+Ritwick could not find Functional Project Manager, Technical Project Manager or Scrum Master under IT and asked to add those "and others wherever missed".
+- RS1. Added about 200 roles (155 to 356) and 220 skills (191 to 415) across all 12 industries (`apps/api/src/db/taxonomy.ts`). IT now has Project, Technical Project, Functional Project and Program Managers, Scrum Master, Agile Coach, Product Owner, Delivery and Release Managers, architects, SAP/Salesforce/ServiceNow roles and more. New certifications: CAPM, PMI-ACP, PRINCE2, CSPO, PSPO I, SAFe Agilist, ITIL 4. The live site picks them up on deploy (seed adds missing names on every API start).
+- RS2. Guess: a role name may appear in more than one industry when the job really exists there (Project Manager in IT, Operations and Core engineering; Program Manager in IT and Operations). Pickers that list every industry show "Project Manager (IT)" for those.
+- RS3. Skill names are unique, so skills that several industries use (Project Management, Agile, Scrum, Jira, Excel, Stakeholder Management, Data Analysis, Power BI and similar, 24 in all) now have no industry and show for everyone. Migration 018 moved the ones that used to sit under one industry, keeping their ids, so profiles and jobs keep them.
+- RS4. Guess: courses suggest by role, so the new roles have no course until an admin ticks them in the course editor.
+
 ## Live site without sample data (21 Dec, Ritwick)
 Ritwick: "Remove dummy course and users from live site."
 
 - LV1. The live API start (`start:demo`, kept by name so Render needs no change) now runs `seed` without `--demo`: taxonomy lists only. Local development still uses `db:seed -- --demo`.
 - LV2. What goes: the 7 demo logins (`admin@connect.local`, `owner@acme.test`, `recruiter@acme.test`, `asha@example.com`, `fresher@example.com`, `arjun@example.com`, `meera@example.com`) and everything they made (profiles, posts, comments, likes, follows, chats, recommendations, certifications), the companies Acme Software and Globex Marketing with their jobs, the 3 sample jobs "Listed by Cohort" (apply links on example.com), and the 2 "(sample)" courses. Real members' links to those (follows, likes, applications, saved jobs, notifications, a work entry at Acme) go too. Real accounts, their posts, the Cohort company, certification and taxonomy lists stay.
-- LV3. It runs once, on the first API start after a real platform admin exists (any active admin whose email is not a demo login), so the site is never left without an admin. Until then the start log says "demo data not removed". Done is recorded as `demo-data-removed` in `schema_migrations` (`src/db/remove-demo.ts`).
+- LV3. It runs once, on the first API start after a real platform admin has set a password (any active admin whose email is not a demo login), so the site is never left without an admin. Until then the start log says "demo data not removed". Done is recorded as `demo-data-removed` in `schema_migrations` (`src/db/remove-demo.ts`).
 - LV4. Anything real that a demo account created (a company, a listed job) is handed to that real admin instead of being deleted.
+- LV5. Ritwick's admin console login is `thatriwick+admin@gmail.com` (Gmail delivers +admin mail to his inbox; set by `PLATFORM_ADMIN_EMAIL`, this is the default). The API creates it on start with no password and emails a link to set one (7 days; "Forgot password" sends a fresh one). An existing account with that email is made Platform Admin. Demo data is removed on the first API start after that password is set (Render's free API restarts whenever it wakes from sleep).
