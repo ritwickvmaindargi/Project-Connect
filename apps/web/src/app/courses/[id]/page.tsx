@@ -68,6 +68,7 @@ export default function CoursePage() {
           <li>📖 {c.chapterCount} chapters, one page each</li>
           <li>⏱ Final exam: {c.questionsDrawn} questions in {c.timeLimitMin} minutes, pass mark {c.passMark}%</li>
           <li>🔁 {LIMITS.courseAttemptsIncluded} attempts included, {LIMITS.courseRetakeWaitHours} hours apart</li>
+          <li>📅 Finish the chapters within {LIMITS.courseFinishMonths} months of starting</li>
           <li>🗓 Take the exam within {LIMITS.courseExamWindowMonths} months of finishing the chapters</li>
           <li>🏅 Badge and certificate valid for {LIMITS.courseBadgeYears} years</li>
           {c.certification && <li>✅ Counts as <b>{c.certification.name}</b> for jobs that require it</li>}
