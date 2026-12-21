@@ -19,24 +19,25 @@ function Landing() {
        <div aria-hidden className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand-100/70" />
        <div aria-hidden className="absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-accent-100/70" />
        <div className="relative max-w-2xl space-y-4">
-        <p className="inline-flex rounded-full bg-accent-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-accent-700">Verified careers · Transparent hiring</p>
-        <h1 className="text-4xl font-semibold leading-tight text-brand-800">Work history your next employer can trust.</h1>
-        <p className="text-lg text-muted">Employment is confirmed by the companies themselves. Every job shows its salary range and visa terms. Every application shows where it stands, and never sits unanswered for more than 30 days.</p>
-        <div className="flex gap-2"><ButtonLink href="/signup">Join free</ButtonLink><ButtonLink href="/jobs" variant="secondary">Browse jobs</ButtonLink></div>
+        <p className="inline-flex rounded-full bg-accent-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-accent-700">The verified professional network</p>
+        <h1 className="text-4xl font-semibold leading-tight text-brand-800">Grow alongside the people you work with.</h1>
+        <p className="text-lg text-muted">Cohort is a calm professional network where your work history is confirmed by the companies you worked for. Share what you are working on, learn from people in your field, and build a reputation that is real.</p>
+        <div className="flex gap-2"><ButtonLink href="/signup">Join free</ButtonLink><ButtonLink href="/login" variant="secondary">Log in</ButtonLink></div>
        </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          ["Verified by companies", "Your employer approves your role when you join and when you leave."],
-          ["Pay stated up front", "Salary range and visa sponsorship are required on every job."],
-          ["Know where you stand", "Applied, Viewed, Shortlisted, Interview: you see each step with its date."],
+          ["Verified work history", "Your employer confirms your role when you join and when you leave, so your profile is something people can trust."],
+          ["Share and learn", "Post work diaries and blogs, follow people in your industry, and catch up in a calm feed with no ads."],
+          ["Grow with your colleagues", "Get recommendations from verified colleagues, earn course badges, and message people who follow you back."],
         ].map(([t, d], i) => (
           <Card key={t} className="border-t-4 border-t-brand-600">
-            <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-lg text-brand-700">{["✓", "₹", "→"][i]}</span>
+            <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-lg text-brand-700">{["✓", "✎", "★"][i]}</span>
             <h2 className="font-semibold text-brand-800">{t}</h2><p className="mt-1 text-sm text-muted">{d}</p>
           </Card>
         ))}
       </div>
+      <p className="text-center text-sm text-muted">Open to a new role? Every job on Cohort shows its pay range. <Link href="/jobs" className="underline">Browse jobs</Link></p>
     </div>
   );
 }

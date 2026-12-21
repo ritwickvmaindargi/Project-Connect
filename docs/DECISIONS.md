@@ -261,4 +261,5 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 - NM2. Guess: internal names stay (`@connect/*` packages, database names, the `connect-api` Render service, demo login `admin@connect.local`). People never see them, and renaming the demo login would break the live demo database.
 - NM3. Migration 017 renames the issuer on course certifications already issued and the platform company row.
 - NM5. Logo: "Circle of people" (Ritwick, 21 Dec): a C made from a ring of dots, the leading dot amber (`components/Logo.tsx`). Browser tab icon `app/icon.svg` uses 7 bigger dots so it reads at 16px; `app/apple-icon.png` is the phone home-screen icon.
+- NM6. Logged-out welcome page reworded as a professional network, not a job portal (Ritwick, 21 Dec): verified work history kept; sharing, learning and colleagues lead; jobs only a one-line link at the bottom.
 - NM4. Guess: emails come from `Cohort <no-reply@procohort.com>` once email sending is set up.
