@@ -22,7 +22,7 @@ const DIFFERENT: [string, string, string][] = [
   ["#", "Posts stay on topic", "Every post sits in an industry and a topic. Members flag posts that drift off topic, and abuse and spam are blocked before they go up."],
   ["✉", "No cold messages", "You can message someone only when you both follow each other. Strangers can't slide into your inbox."],
   ["★", "Learn it, then prove it", "Pass a course's timed exam to earn a badge and a certificate anyone can check. Badges show on your profile and count as certifications."],
-  ["₹", "Pay on every job", "Jobs from companies show their salary range and visa terms up front, before you apply."],
+  ["✦", "Celebrate together", "Tag verified colleagues in your posts, show up in your company's team photos, and get cheered on for milestones like a new role or certification."],
   ["↗", "Grow with your colleagues", "Get recommendations from verified colleagues, earn course badges, and message people who follow you back."],
 ];
 
