@@ -4,8 +4,8 @@ export const metadata: Metadata = { title: "Privacy policy · Cohort" };
 
 // Details only the business owner can supply. Until each one is filled in it shows as a highlighted blank.
 const OWNER = {
-  legalName: "", // e.g. "Cohort Technologies Private Limited" or the sole proprietor's name
-  address: "", // registered postal address in India
+  legalName: "Mediahoop", // e.g. "Cohort Technologies Private Limited" or the sole proprietor's name
+  address: "Siddh Amara, Bavdhan, Pune 411021, Maharashtra, India", // registered postal address in India
   grievanceOfficer: "Ritwick, Founder", // name and designation of the Grievance Officer
   privacyEmail: "thatriwick@gmail.com", // until an official address such as privacy@procohort.com exists
 };
