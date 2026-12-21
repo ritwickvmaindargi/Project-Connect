@@ -37,7 +37,7 @@ export async function acceptInvite(db: Db, newUserId: string, code: string | und
   await db`INSERT INTO follows (follower_user_id, target_type, target_id) VALUES (${newUserId}, 'user', ${inviter.id}) ON CONFLICT DO NOTHING`;
   const [me] = await db<{ name: string }[]>`SELECT name FROM employee_profiles WHERE user_id = ${newUserId}`;
   await notify(db, [inviter.id], "invite_joined", {
-    text: `${me.name} joined Connect from your invite and now follows you. Follow them back?`,
+    text: `${me.name} joined Cohort from your invite and now follows you. Follow them back?`,
     link: `/people/${newUserId}`,
     celebrate: "friend_joined",
   });

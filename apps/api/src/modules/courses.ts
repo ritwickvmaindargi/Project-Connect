@@ -168,7 +168,7 @@ async function issueBadge(db: Db, userId: string, course: any, score: number) {
     ON CONFLICT (user_id, course_id) DO UPDATE SET issued_at = now(), expires_at = EXCLUDED.expires_at, score = EXCLUDED.score
     RETURNING *`;
   const name = course.cert_catalog_id ? course.cert_name : course.title;
-  const issuer = course.cert_catalog_id ? course.cert_issuer : "Connect courses";
+  const issuer = course.cert_catalog_id ? course.cert_issuer : "Cohort courses";
   await db`
     INSERT INTO certifications (user_id, catalog_id, name, issuer, issued_on, expires_on, credential_ref, course_badge_id)
     VALUES (${userId}, ${course.cert_catalog_id}, ${name}, ${issuer}, ${badge.issued_at}::date, ${badge.expires_at}::date, ${`/certificates/${badge.verify_code}`}, ${badge.id})

@@ -13,8 +13,8 @@ Emails are not sent (no `SMTP_URL`); they are stored in the `dev_outbox` table. 
 
 ## Steps
 1. **Neon**: create a project, copy its connection string.
-2. **Render**: New > Blueprint, pick this repo. When asked, set `DATABASE_URL` to the Neon string and `WEB_ORIGIN` to the Vercel address (any value first, fix it after step 3). On every start the API runs migrations and loads demo data once (`pnpm --filter @connect/api start:demo`).
+2. **Render**: New > Blueprint, pick this repo. When asked, set `DATABASE_URL` to the Neon string and `WEB_ORIGIN` to the web address (now https://procohort.com) (any value first, fix it after step 3). On every start the API runs migrations and loads demo data once (`pnpm --filter @connect/api start:demo`).
 3. **Vercel**: import this repo, Root Directory `apps/web`, add env var `API_URL` = the Render address (e.g. `https://connect-api.onrender.com`). Set the production branch to `phase-1` under Settings > Environments, then redeploy.
-4. Back in Render, set `WEB_ORIGIN` to the Vercel address.
+4. Back in Render, set `WEB_ORIGIN` to the web address (now https://procohort.com).
 
 Demo logins (password `password1234`): `asha@example.com` (job seeker), `recruiter@acme.test`, `owner@acme.test` (company owner), `admin@connect.local` (platform admin), `fresher@example.com`.

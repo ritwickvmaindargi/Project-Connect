@@ -1,4 +1,4 @@
-# Connect (working title)
+# Cohort: professional network and hiring platform
 
 A professional network and hiring platform where work history is verified by companies, every job states salary and visa terms, and applicants always see where their application stands. See `docs/BRD.md`.
 

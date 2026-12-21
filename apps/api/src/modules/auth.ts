@@ -26,7 +26,7 @@ async function sendVerifyEmail(db: Db, userId: string, email: string) {
   await db`UPDATE one_time_codes SET used_at = now() WHERE user_id = ${userId} AND purpose = 'verify_email' AND used_at IS NULL`;
   await db`INSERT INTO one_time_codes (user_id, purpose, code_hash, email, expires_at)
            VALUES (${userId}, 'verify_email', ${sha256(token)}, ${email}, now() + interval '48 hours')`;
-  await sendEmail(db, email, "Verify your email", `Confirm your email address to start using Connect:\n${config.webOrigin}/verify-email?token=${token}\n\nThis link expires in 48 hours.`);
+  await sendEmail(db, email, "Verify your email", `Confirm your email address to start using Cohort:\n${config.webOrigin}/verify-email?token=${token}\n\nThis link expires in 48 hours.`);
 }
 
 async function recordConsents(db: Db, userId: string) {

@@ -10,13 +10,13 @@ export function useInviteUrl(code: string | null | undefined) {
 }
 
 export const inviteMessage = (url: string) =>
-  `I'm on Connect, a professional network where work history is verified by companies and every job shows its salary. Join me: ${url}`;
+  `I'm on Cohort, a professional network where work history is verified by companies and every job shows its salary. Join me: ${url}`;
 
 /** Small prompt on the home sidebar. */
 export function InviteCard() {
   return (
     <Card title="Invite a friend">
-      <p className="text-sm text-muted">Bring colleagues and classmates to Connect. They follow you when they join, and you&apos;ll get a notification.</p>
+      <p className="text-sm text-muted">Bring colleagues and classmates to Cohort. They follow you when they join, and you&apos;ll get a notification.</p>
       <div className="mt-3"><ButtonLink href="/invite">Get your invite link</ButtonLink></div>
     </Card>
   );

@@ -221,7 +221,7 @@ Ritwick: company Recruiters, Admins and Owners can search people in a region who
 - **TS7 Limits (confirmed by Ritwick, 21 Dec).** One open invitation per company and person; 5 invitations per recruiter per India calendar day (Ritwick, 19 Dec; was 20); an invitation lapses after 14 days without an answer; after "No thanks" the same company can invite again after 30 days. A recruiter can withdraw an unanswered invitation (it disappears for the person).
 - **TS8 Where.** Company management page: new tabs **Find candidates** and **Invitations** (all hiring roles). `seed --demo` turns on Open to work for Asha and Kabir and adds Arjun Nair (DevOps, 11 years, CKA) and Meera Iyer (marketing, Google Ads cert) once.
 
-## Jobs listed by Connect (20 Dec, Ritwick)
+## Jobs listed by the platform ("Listed by Cohort") (20 Dec, Ritwick)
 
 Ritwick: Platform Admins can list jobs that show "Listed by Connect", to bring people to the platform. Answers: people see the basics before signing up; once signed up they see everything and Apply links out to the employer's own site; the job names the real employer; an employer joining later does not take the job over (not now); only Platform Admins (not moderators) list jobs; salary and visa fields are optional; 60-day auto-close, must-have certifications and the 30-day expiry still apply; all jobs show on the Jobs page below the filters until someone searches, listed ones with a small tag.
 
@@ -255,3 +255,11 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 - **AG3 Find candidates (guess).** Recruiters only see, and can only invite, people who confirmed 18 or over.
 - **AG4 Existing accounts.** People who signed up before 17 Dec (when the sign-up checkbox said 18) count as confirmed (migration 016). The demo people (`seed --demo`) are marked as confirmed.
 - **AG5 Sign-up.** The checkbox now reads "I am 16 or over (applying for jobs needs 18 or over)".
+
+## Name: Cohort (21 Dec, Ritwick)
+- NM1. The platform is called **Cohort**; the domain is procohort.com (bought in Vercel, attached to the web project, www redirects to it). Every name shown to people changed: header, page title, footer, sign-up, invite texts, emails, "Listed by Cohort", course certificates (PDF heading and issuer "Cohort courses"), API docs title.
+- NM2. Guess: internal names stay (`@connect/*` packages, database names, the `connect-api` Render service, demo login `admin@connect.local`). People never see them, and renaming the demo login would break the live demo database.
+- NM3. Migration 017 renames the issuer on course certifications already issued and the platform company row.
+- NM5. Logo: "Circle of people" (Ritwick, 21 Dec): a C made from a ring of dots, the leading dot amber (`components/Logo.tsx`). Browser tab icon `app/icon.svg` uses 7 bigger dots so it reads at 16px; `app/apple-icon.png` is the phone home-screen icon.
+- NM6. Logged-out welcome page reworded as a professional network, not a job portal (Ritwick, 21 Dec): verified work history kept; sharing, learning and colleagues lead; jobs not pitched in the hero. Below it, "What makes Cohort different": 10 short points (verified history, colleague recommendations, recruiters find you, ad-free, 2 posts a day, on-topic posts, messages only between mutual followers, course badges, celebrate together (replaced "pay on every job" at Ritwick's ask), grow with colleagues); "no unanswered applications" is the third top card (Ritwick swapped it), never naming another platform.
+- NM4. Guess: emails come from `Cohort <no-reply@procohort.com>` once email sending is set up.

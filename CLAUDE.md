@@ -1,4 +1,4 @@
-# Connect (working title): professional network and hiring platform
+# Cohort: professional network and hiring platform
 
 Requirements: `docs/BRD.md` (source of truth). Decisions and guesses: `docs/DECISIONS.md`. API contract: `docs/openapi.json`.
 Current scope: Phase 0 (foundation), Phase 1 (trust and hiring), Phase 2 (content: diaries, achievements, blogs, comments, likes, feed, post search) and Phase 3 (pictures and team photos, off-topic flags, certification list and must-have certifications, saved jobs, follow suggestions), plus Courses (platform courses: chapters, timed exam, badges, certificates; no payments yet) and direct messages between people who follow each other (DECISIONS DM1-DM8; overrides the BRD's "no DMs"). Do not build items the BRD marks out of scope.

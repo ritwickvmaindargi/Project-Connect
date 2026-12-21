@@ -64,7 +64,7 @@ export async function buildApp(opts: AppOptions) {
   }
   await app.register(swagger, {
     openapi: {
-      info: { title: "Connect API", version: "0.1.0", description: "Professional network and hiring platform. Phases 0 to 3, and Courses." },
+      info: { title: "Cohort API", version: "0.1.0", description: "Professional network and hiring platform. Phases 0 to 3, and Courses." },
       components: {
         securitySchemes: {
           session: { type: "apiKey", in: "cookie", name: "sid" },
