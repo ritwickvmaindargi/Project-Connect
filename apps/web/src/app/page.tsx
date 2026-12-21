@@ -12,6 +12,18 @@ import { AppStatus } from "@/components/status";
 import { CourseSuggestions } from "@/components/courses";
 import { InviteCard } from "@/components/invite";
 
+// Welcome page: what sets Cohort apart (Ritwick, 21 Dec 2026). Never name another platform here.
+const DIFFERENT: [string, string, string][] = [
+  ["✓", "Work history companies confirm", "Each role on your profile is approved by the company, when you join and when you leave. Every change is recorded."],
+  ["❝", "Recommendations from real colleagues", "Only people who share verified work history with you can recommend you, so every word comes from someone who saw your work."],
+  ["☕", "A feed worth reading", "Everyone posts at most twice a day, so the feed stays thoughtful instead of noisy. No ads, no paid boosts."],
+  ["#", "Posts stay on topic", "Every post sits in an industry and a topic. Members flag posts that drift off topic, and abuse and spam are blocked before they go up."],
+  ["✉", "No cold messages", "You can message someone only when you both follow each other. Strangers can't slide into your inbox."],
+  ["★", "Learn it, then prove it", "Pass a course's timed exam to earn a badge and a certificate anyone can check. Badges show on your profile and count as certifications."],
+  ["₹", "Pay on every job", "Jobs from companies show their salary range and visa terms up front, before you apply."],
+  ["⏱", "No applications lost in silence", "You see each step of your application with its date, and none sits unanswered for more than 30 days."],
+];
+
 function Landing() {
   return (
     <div className="space-y-10 py-2">
@@ -37,7 +49,24 @@ function Landing() {
           </Card>
         ))}
       </div>
-      <p className="text-center text-sm text-muted">Open to a new role? Every job on Cohort shows its pay range. <Link href="/jobs" className="underline">Browse jobs</Link></p>
+      <section aria-labelledby="different" className="space-y-5">
+        <div className="text-center">
+          <h2 id="different" className="text-2xl font-semibold text-brand-800">What makes Cohort different</h2>
+          <p className="mt-1 text-muted">Built for trust and calm, not noise.</p>
+        </div>
+        <div className="grid gap-x-8 gap-y-6 rounded-2xl bg-white px-6 py-8 ring-1 ring-line sm:grid-cols-2 sm:px-10">
+          {DIFFERENT.map(([icon, t, d]) => (
+            <div key={t} className="flex gap-4">
+              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-50 text-lg text-accent-700 ring-1 ring-accent-100">{icon}</span>
+              <div><h3 className="font-semibold text-brand-800">{t}</h3><p className="mt-1 text-sm text-muted">{d}</p></div>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col items-center gap-2 pt-2 text-center">
+          <p className="text-lg font-medium text-brand-800">Your work, confirmed. Your people, close by.</p>
+          <ButtonLink href="/signup">Join Cohort free</ButtonLink>
+        </div>
+      </section>
     </div>
   );
 }
