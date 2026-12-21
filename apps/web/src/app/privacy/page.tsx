@@ -7,7 +7,7 @@ const OWNER = {
   legalName: "Mediahoop", // e.g. "Cohort Technologies Private Limited" or the sole proprietor's name
   address: "Siddh Amara, Bavdhan, Pune 411021, Maharashtra, India", // registered postal address in India
   grievanceOfficer: "Ritwick, Founder", // name and designation of the Grievance Officer
-  privacyEmail: "thatriwick@gmail.com", // until an official address such as privacy@procohort.com exists
+  privacyEmail: "thatritwick@gmail.com", // until an official address such as privacy@procohort.com exists
 };
 const UPDATED = "21 December 2026";
 

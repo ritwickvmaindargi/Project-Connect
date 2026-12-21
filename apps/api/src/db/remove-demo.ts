@@ -32,6 +32,10 @@ export async function ensurePlatformAdmin(sql: Sql, email = config.platformAdmin
   if (!email) return "none";
   // The first admin address (thatriwick+admin@) was never used: Resend suppressed its email. Drop it while it has no password.
   await sql`DELETE FROM users WHERE email = 'thatriwick+admin@gmail.com' AND email <> ${email} AND password_hash IS NULL`;
+  // 21 Dec: the address was misspelt (thatriwick, no second t), which made an existing member account admin. Undo that.
+  const wrong = await sql`UPDATE users SET platform_role = 'user' WHERE email = 'thatriwick@gmail.com' AND email <> ${email} AND platform_role = 'admin' RETURNING id`;
+  for (const w of wrong) await sql`INSERT INTO audit_log (actor_id, action, target_type, target_id, before, after)
+    VALUES (NULL, 'admin.platform_role', 'user', ${w.id}, ${sql.json({ role: "admin" })}, ${sql.json({ role: "user" })})`;
   const [u] = await sql<{ id: string; platform_role: string }[]>`SELECT id, platform_role FROM users WHERE email = ${email}`;
   if (u) {
     if (u.platform_role === "admin") return "exists";
