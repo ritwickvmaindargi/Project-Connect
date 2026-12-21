@@ -102,7 +102,7 @@ export default function Privacy() {
         <li><b>Vercel</b>, which hosts the website.</li>
         <li><b>Render</b>, which runs our application server.</li>
         <li><b>Neon</b>, which hosts our database, including the pictures you upload.</li>
-        <li><b>Our email provider</b>, which sends sign-in codes and notifications.</li>
+        <li><b>Resend</b>, which sends our emails, such as account verification links, sign-in codes and notifications.</li>
         <li><b>Google</b>, only if you choose to sign in with Google.</li>
       </ul>
       <p>We may also disclose data when the law requires it (for example, a valid order from a court or government authority), or to protect people from harm. If the business is sold or merged, your data would move to the new owner under this policy, and we would tell you first.</p>
