@@ -260,4 +260,5 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 - NM1. The platform is called **Cohort**; the domain is procohort.com (bought in Vercel, attached to the web project, www redirects to it). Every name shown to people changed: header, page title, footer, sign-up, invite texts, emails, "Listed by Cohort", course certificates (PDF heading and issuer "Cohort courses"), API docs title.
 - NM2. Guess: internal names stay (`@connect/*` packages, database names, the `connect-api` Render service, demo login `admin@connect.local`). People never see them, and renaming the demo login would break the live demo database.
 - NM3. Migration 017 renames the issuer on course certifications already issued and the platform company row.
+- NM5. Logo: "Circle of people" (Ritwick, 21 Dec): a C made from a ring of dots, the leading dot amber (`components/Logo.tsx`). Browser tab icon `app/icon.svg` uses 7 bigger dots so it reads at 16px; `app/apple-icon.png` is the phone home-screen icon.
 - NM4. Guess: emails come from `Cohort <no-reply@procohort.com>` once email sending is set up.
