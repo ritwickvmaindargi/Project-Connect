@@ -7,7 +7,7 @@ const OWNER = {
   legalName: "Mediahoop",
   address: "Siddh Amara, Bavdhan, Pune 411021, Maharashtra, India",
   grievanceOfficer: "Ritwick, Founder",
-  email: "thatriwick@gmail.com",
+  email: "thatritwick@gmail.com",
 };
 const UPDATED = "21 December 2026";
 
