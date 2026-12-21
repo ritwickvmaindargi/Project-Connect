@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: "Privacy policy · Cohort" };
 const OWNER = {
   legalName: "", // e.g. "Cohort Technologies Private Limited" or the sole proprietor's name
   address: "", // registered postal address in India
-  grievanceOfficer: "", // name and designation of the Grievance Officer
-  privacyEmail: "", // e.g. privacy@procohort.com
+  grievanceOfficer: "Ritwick, Founder", // name and designation of the Grievance Officer
+  privacyEmail: "thatriwick@gmail.com", // until an official address such as privacy@procohort.com exists
 };
 const UPDATED = "21 December 2026";
 
@@ -27,7 +27,7 @@ const SECTIONS: [string, string][] = [
   ["share", "Who we share it with"],
   ["keep", "How long we keep it"],
   ["rights", "Your rights and choices"],
-  ["young", "Members under 18"],
+  ["young", "Cohort is for adults only"],
   ["security", "Security and data breaches"],
   ["transfers", "Where your data is stored"],
   ["cookies", "Cookies"],
@@ -60,7 +60,7 @@ export default function Privacy() {
       <H2 id="collect">2. What we collect</H2>
       <p>We collect only what you give us, what the service needs to work, and what companies confirm about you:</p>
       <ul className="list-disc space-y-1 pl-5">
-        <li><b>Account:</b> email address, password (stored only as a one-way hash), or your Google account ID if you sign in with Google; confirmations that you are 16 or over and accepted our terms and this policy, with the date; and, if you choose to, a one-time confirmation that you are 18 or over.</li>
+        <li><b>Account:</b> email address, password (stored only as a one-way hash), or your Google account ID if you sign in with Google; your confirmation that you are 18 or over, and that you accepted our terms and this policy, with the date.</li>
         <li><b>Profile:</b> name, photo, headline, location, industry and role, summary, skills, education, certifications, career stage (for example Student or Fresher), and an optional phone number.</li>
         <li><b>Work history:</b> the employment entries you add, the company&apos;s decision to confirm or reject them, and a history of every change. If you verify a work email to join a company page, we keep that work email.</li>
         <li><b>Jobs:</b> your applications, the note you send with them, a copy of your profile at the time you applied, status updates, saved jobs, your Open to work settings, interview invitations and your replies, and when you click to apply on an employer&apos;s own site for a job Cohort lists.</li>
@@ -127,9 +127,9 @@ export default function Privacy() {
       </ul>
       <p>You can also email {email} with any request. We will reply within 30 days, and resolve grievances within the 90 days the DPDP rules allow.</p>
 
-      <H2 id="young">8. Members under 18</H2>
+      <H2 id="young">8. Cohort is for adults only</H2>
       <p>
-        You must be at least 16 to join Cohort. Under the DPDP Act, anyone under 18 is a child, and a parent or lawful guardian must consent before a child&apos;s data is processed. If you are 16 or 17, you may join only with the consent of your parent or lawful guardian. Members aged 16 or 17 may share posts and learn on Cohort, but cannot apply for jobs, turn on Open to work or accept interview invitations until they confirm they are 18. We do not track or target children, or show them advertising. If you believe a child is using Cohort without a parent&apos;s consent, email us at {email} and we will delete the account.
+        You must be 18 or over to use Cohort, and you confirm this when you sign up. Under the DPDP Act, anyone under 18 is a child, and we do not knowingly collect children&apos;s data. If we learn that an account belongs to someone under 18, we will delete it and its data. If you believe a child is using Cohort, email us at {email}.
       </p>
 
       <H2 id="security">9. Security and data breaches</H2>

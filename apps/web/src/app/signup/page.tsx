@@ -12,7 +12,7 @@ export default function Signup() {
   const router = useRouter();
   const { me, refresh } = useSession();
   const { busy, error, run } = useAction();
-  const [f, setF] = useState({ name: "", email: "", password: "", careerStage: "working", confirmAge16: false, acceptTerms: false });
+  const [f, setF] = useState({ name: "", email: "", password: "", careerStage: "working", confirmAge18: false, acceptTerms: false });
   const fe = error?.fields ?? {};
   // Keep ?next= (e.g. back to a job) when switching to the log-in page.
   const [loginHref, setLoginHref] = useState("/login");
@@ -67,7 +67,7 @@ export default function Signup() {
               </div>
             )}
           </Field>
-          <Checkbox label={<>I am 16 or over <span className="text-muted">(applying for jobs needs 18 or over)</span></>} checked={f.confirmAge16} onChange={(e) => setF({ ...f, confirmAge16: e.target.checked })} />
+          <Checkbox label={"I am 18 or over"} checked={f.confirmAge18} onChange={(e) => setF({ ...f, confirmAge18: e.target.checked })} />
           <Checkbox label={<>I accept the <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link></>} checked={f.acceptTerms} onChange={(e) => setF({ ...f, acceptTerms: e.target.checked })} />
           <ErrorText error={error} />
           <Button type="submit" busy={busy} className="w-full">Create account</Button>
