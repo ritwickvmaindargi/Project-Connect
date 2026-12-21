@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { EMPLOYMENT_TYPES, WORK_MODES } from "@connect/shared";
 import { api, fmtDate, qs, salaryText } from "@/lib/api";
-import { locationOptions, useTaxonomy } from "@/lib/taxonomy";
+import { locationOptions, roleOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Badge, Button, Card, Empty, ListedByBadge, Loading, PageHeader, Select, TextInput, VerifiedBadge } from "@/components/ui";
 import { label } from "@/components/status";
 import { SaveJobButton } from "@/components/SaveJobButton";
@@ -34,7 +34,7 @@ function JobsInner() {
       <Card>
         <form className="grid gap-3 sm:grid-cols-4" onSubmit={(e) => { e.preventDefault(); search(); }}>
           <Select label="Location *" value={f.locationId ?? ""} onChange={set("locationId")} placeholder="Choose…" options={locationOptions(tax.locations).map((l) => ({ value: l.id, label: l.name }))} />
-          <Select label="Role *" value={f.roleId ?? ""} onChange={set("roleId")} placeholder="Choose…" options={tax.roles.map((r) => ({ value: r.id, label: r.name }))} />
+          <Select label="Role *" value={f.roleId ?? ""} onChange={set("roleId")} placeholder="Choose…" options={roleOptions(tax.roles).map((r) => ({ value: r.id, label: r.name }))} />
           <Select label="Work mode" value={f.workMode ?? ""} onChange={set("workMode")} placeholder="Any" options={WORK_MODES.map((m) => ({ value: m, label: label("workMode", m) }))} />
           <Select label="Employment type" value={f.employmentType ?? ""} onChange={set("employmentType")} placeholder="Any" options={EMPLOYMENT_TYPES.map((m) => ({ value: m, label: label("employmentType", m) }))} />
           <TextInput label="Your experience (years)" type="number" min={0} value={f.experience ?? ""} onChange={set("experience")} />

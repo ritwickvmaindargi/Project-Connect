@@ -1,115 +1,203 @@
 import type { Industry } from "@connect/shared";
 
-/** Starter lists for launch (A8: to be reviewed by the product owner; admins can edit them in the console). */
+/**
+ * Starter lists for launch (A8: to be reviewed by the product owner; admins can edit them in the console).
+ * 21 Dec: filled gaps in every industry (project and program managers, Scrum Master, Product Owner and more).
+ * seedTaxonomy() adds any missing name on every API start, so new names reach the live site on deploy.
+ * A role name may repeat across industries (Project Manager); a skill name may not (see SHARED_SKILLS).
+ */
 export const ROLES: Record<Industry, string[]> = {
   it: [
     "Software Engineer", "Frontend Engineer", "Backend Engineer", "Full Stack Engineer", "Mobile Engineer", "DevOps Engineer",
     "Site Reliability Engineer", "Cloud Engineer", "Data Engineer", "Data Scientist", "Machine Learning Engineer", "QA Engineer",
     "Security Engineer", "Engineering Manager", "Product Manager", "UI/UX Designer", "Solutions Architect", "Database Administrator",
     "Technical Support Engineer", "Business Analyst",
+    "Project Manager", "Technical Project Manager", "Functional Project Manager", "Program Manager", "Technical Program Manager", "Delivery Manager",
+    "Scrum Master", "Agile Coach", "Product Owner", "Release Manager", "PMO Analyst", "Project Coordinator", "Technical Lead", "Software Architect",
+    "Enterprise Architect", "Data Architect", "Cloud Architect", "Platform Engineer", "Data Analyst", "Business Intelligence Developer",
+    "AI Engineer", "MLOps Engineer", "Embedded Software Engineer", "Game Developer", "Network Engineer", "System Administrator",
+    "IT Support Specialist", "Cybersecurity Analyst", "Penetration Tester", "Information Security Manager", "Test Automation Engineer",
+    "Performance Test Engineer", "SAP Functional Consultant", "SAP Technical Consultant", "Salesforce Developer", "Salesforce Administrator",
+    "ERP Consultant", "ServiceNow Developer", "Mainframe Developer", "Blockchain Developer", "Product Designer", "Technical Writer", "IT Manager",
+    "Service Delivery Manager", "Head of Engineering", "Chief Technology Officer",
   ],
   marketing: [
     "Digital Marketing Specialist", "Performance Marketing Manager", "SEO Specialist", "Content Marketer", "Content Writer",
     "Social Media Manager", "Brand Manager", "Product Marketing Manager", "Marketing Manager", "Growth Marketer", "Email Marketing Specialist",
     "Marketing Analyst", "Public Relations Manager", "Copywriter", "Graphic Designer", "Community Manager", "Event Marketing Manager",
     "Marketing Operations Manager",
+    "Marketing Coordinator", "Marketing Project Manager", "Campaign Manager", "Media Planner", "CRM Manager", "Influencer Marketing Manager",
+    "Affiliate Marketing Manager", "Market Research Analyst", "Paid Search Specialist", "Content Strategist", "Head of Marketing",
+    "Chief Marketing Officer",
   ],
   hr: [
     "HR Generalist", "HR Business Partner", "HR Manager", "Talent Acquisition Specialist", "Technical Recruiter", "Recruitment Consultant",
     "Talent Acquisition Manager", "Compensation and Benefits Specialist", "Payroll Specialist", "Learning and Development Manager",
     "Employee Relations Specialist", "HR Operations Executive", "People Analytics Specialist", "Chief People Officer",
+    "HR Executive", "HR Coordinator", "Recruiter", "Sourcing Specialist", "Campus Recruiter", "HRIS Analyst", "Employer Branding Specialist",
+    "Total Rewards Manager", "Organisational Development Manager", "Diversity and Inclusion Manager", "Head of HR", "HR Director",
   ],
   finance: [
     "Accountant", "Chartered Accountant", "Financial Analyst", "FP&A Manager", "Auditor", "Tax Consultant", "Finance Manager",
     "Accounts Payable Executive", "Credit Analyst", "Investment Analyst", "Risk Analyst", "Treasury Analyst", "Chief Financial Officer",
+    "Accounts Executive", "Accounts Receivable Executive", "Cost Accountant", "Financial Controller", "Internal Auditor", "Finance Business Partner",
+    "Investment Banker", "Equity Research Analyst", "Portfolio Manager", "Relationship Manager", "Loan Officer", "Underwriter", "Actuary",
+    "Insurance Advisor", "Billing Executive", "Compliance Analyst",
   ],
   sales: [
     "Sales Executive", "Inside Sales Representative", "Business Development Executive", "Business Development Manager", "Account Executive",
     "Key Account Manager", "Sales Manager", "Pre-Sales Consultant", "Customer Success Manager", "Channel Sales Manager", "Regional Sales Head",
+    "Sales Development Representative", "Field Sales Executive", "Telesales Executive", "Retail Sales Associate", "Area Sales Manager",
+    "Territory Sales Manager", "Enterprise Account Manager", "Sales Engineer", "Sales Operations Analyst", "Partnerships Manager", "Bid Manager",
+    "Head of Sales",
   ],
   operations: [
     "Operations Executive", "Operations Manager", "Supply Chain Analyst", "Supply Chain Manager", "Procurement Specialist", "Logistics Coordinator",
     "Warehouse Manager", "Inventory Planner", "Demand Planner", "Vendor Manager", "Customer Support Executive", "Process Excellence Lead",
+    "Operations Analyst", "Project Manager", "Program Manager", "Business Operations Manager", "Purchase Executive", "Facilities Manager",
+    "Fleet Manager", "Quality Analyst", "Export-Import Executive", "Store Manager", "Customer Service Manager", "Customer Support Team Lead",
+    "Process Associate",
   ],
   consulting: [
     "Business Consultant", "Management Consultant", "Strategy Consultant", "Associate Consultant", "Senior Consultant", "Engagement Manager",
     "Functional Consultant", "Technology Consultant", "Risk Consultant", "Partner",
+    "Analyst", "Digital Transformation Consultant", "Change Management Consultant", "Operations Consultant", "Process Consultant", "HR Consultant",
+    "Financial Advisory Consultant", "Principal Consultant", "Associate Partner",
   ],
   healthcare: [
     "Doctor", "Nurse", "Pharmacist", "Medical Representative", "Clinical Research Associate", "Clinical Data Manager", "Medical Coder",
     "Hospital Administrator", "Lab Technician", "Regulatory Affairs Specialist", "Pharmacovigilance Associate", "Physiotherapist",
+    "Medical Officer", "Surgeon", "Dentist", "Staff Nurse", "Nursing Supervisor", "Clinical Pharmacist", "Radiologist", "Radiographer", "Dietitian",
+    "Psychologist", "Clinical Research Coordinator", "Clinical Trial Manager", "Biostatistician", "Medical Writer", "Medical Billing Specialist",
+    "Health Informatics Specialist", "Healthcare Data Analyst", "Pharma Quality Assurance Officer", "Hospital Operations Manager",
   ],
   education: [
     "Teacher", "Lecturer", "Professor", "Academic Counsellor", "Instructional Designer", "Corporate Trainer", "Curriculum Developer",
     "School Principal", "Admissions Counsellor", "Education Program Manager", "Tutor",
+    "Assistant Professor", "Associate Professor", "Primary Teacher", "Secondary Teacher", "Special Educator", "Teaching Assistant", "Online Tutor",
+    "Subject Matter Expert", "Content Developer", "E-learning Developer", "Learning Experience Designer", "Training Manager", "School Coordinator",
+    "Academic Director", "Librarian",
   ],
   engineering: [
     "Mechanical Engineer", "Electrical Engineer", "Civil Engineer", "Electronics Engineer", "Production Engineer", "Quality Engineer",
     "Design Engineer", "Maintenance Engineer", "Plant Manager", "Project Engineer", "Site Engineer", "Health and Safety Officer",
+    "Project Manager", "Planning Engineer", "Construction Manager", "Structural Engineer", "Quantity Surveyor", "Estimation Engineer",
+    "Instrumentation Engineer", "Process Engineer", "Manufacturing Engineer", "Chemical Engineer", "Automobile Engineer", "HVAC Engineer",
+    "Piping Engineer", "Hardware Design Engineer", "R&D Engineer", "Service Engineer", "Field Engineer", "Production Supervisor", "Quality Manager",
   ],
   media: [
     "Journalist", "Editor", "Video Editor", "Photographer", "Art Director", "Creative Director", "Animator", "Illustrator", "Producer",
     "Content Creator", "Motion Graphics Designer", "UX Writer",
+    "Reporter", "Sub Editor", "Copy Editor", "News Anchor", "Social Media Producer", "Visual Designer", "3D Artist", "VFX Artist", "Cinematographer",
+    "Film Director", "Production Manager", "Sound Engineer", "Podcast Producer", "Radio Jockey",
   ],
   legal: [
     "Lawyer", "Legal Counsel", "Corporate Lawyer", "Paralegal", "Company Secretary", "Compliance Officer", "Contract Manager",
     "Legal Associate", "Intellectual Property Specialist", "Data Protection Officer",
+    "Senior Associate", "Legal Manager", "Head of Legal", "General Counsel", "Litigation Lawyer", "Legal Advisor", "Legal Analyst",
+    "Contract Analyst", "Patent Attorney", "Trademark Attorney", "Privacy Counsel", "Risk and Compliance Manager", "Legal Operations Manager",
+    "Arbitrator",
   ],
 };
 export const SKILLS: Record<Industry, string[]> = {
   it: [
     "JavaScript", "TypeScript", "React", "Angular", "Vue.js", "Node.js", "Java", "Spring Boot", "Python", "Django", "Go", "C#", ".NET", "Kotlin",
     "Swift", "Flutter", "React Native", "SQL", "PostgreSQL", "MySQL", "MongoDB", "Redis", "AWS", "Azure", "Google Cloud", "Docker", "Kubernetes",
-    "Terraform", "CI/CD", "Linux", "Git", "REST APIs", "GraphQL", "Microservices", "Machine Learning", "Deep Learning", "Data Analysis",
-    "Pandas", "Spark", "Selenium", "Test Automation", "Cybersecurity", "Figma", "System Design", "Agile",
+    "Terraform", "CI/CD", "Linux", "Git", "REST APIs", "GraphQL", "Microservices", "Machine Learning", "Deep Learning",
+    "Pandas", "Spark", "Selenium", "Test Automation", "Cybersecurity", "System Design",
+    "Kanban", "SAFe", "Confluence",
+    "Release Management", "Backlog Management", "Product Roadmapping", "Sprint Planning", "ITIL", "HTML", "CSS", "Tailwind CSS",
+    "Next.js", "Express.js", "C", "C++", "Rust", "PHP", "Laravel", "Ruby on Rails", "FastAPI", "Flask", "Microsoft SQL Server", "Oracle Database",
+    "Elasticsearch", "Kafka", "Airflow", "Snowflake", "Databricks", "Tableau", "Data Visualization", "TensorFlow", "PyTorch",
+    "Generative AI", "Large Language Models", "Natural Language Processing", "Computer Vision", "Jenkins", "GitHub Actions", "Ansible", "Prometheus",
+    "Grafana", "Shell Scripting", "Networking", "Penetration Testing", "Cypress", "Playwright", "Appium", "JMeter", "API Testing", "Postman",
+    "ServiceNow", "User Research", "Wireframing", "Prototyping", "Technical Writing",
   ],
   marketing: [
     "SEO", "SEM", "Google Ads", "Meta Ads", "Google Analytics", "Content Strategy", "Copywriting", "Social Media Marketing", "Email Marketing",
     "Marketing Automation", "HubSpot", "Salesforce Marketing Cloud", "Brand Strategy", "Market Research", "Influencer Marketing", "Public Relations",
-    "Campaign Management", "Conversion Rate Optimization", "Affiliate Marketing", "Video Marketing", "Canva", "Adobe Photoshop", "Event Management",
+    "Campaign Management", "Conversion Rate Optimization", "Affiliate Marketing", "Video Marketing", "Canva", "Event Management",
     "Product Marketing", "Marketing Analytics",
+    "Media Planning", "LinkedIn Ads", "Programmatic Advertising", "Google Tag Manager", "Looker Studio", "A/B Testing",
+    "Customer Segmentation", "CRM Marketing", "Mailchimp", "WordPress", "Semrush", "Ahrefs", "Performance Marketing", "Community Management",
   ],
   hr: [
     "Talent Acquisition", "Technical Recruiting", "Sourcing", "Interviewing", "Onboarding", "Employee Engagement", "Performance Management",
     "Compensation and Benefits", "Payroll", "Labour Law", "HRIS", "Workday", "SAP SuccessFactors", "People Analytics", "Learning and Development",
+    "Employer Branding", "Applicant Tracking Systems", "Campus Hiring", "Background Verification", "HR Policies", "Statutory Compliance (PF, ESI)",
+    "Organisational Development", "Succession Planning", "Diversity and Inclusion", "Zoho People",
   ],
   finance: [
-    "Accounting", "Financial Reporting", "Financial Modelling", "Budgeting and Forecasting", "GST", "Income Tax", "Audit", "IFRS", "Ind AS",
-    "Tally", "SAP FICO", "Excel", "Valuation", "Risk Management", "Treasury",
+    "Accounting", "Financial Reporting", "Budgeting and Forecasting", "GST", "Income Tax", "Audit", "IFRS", "Ind AS",
+    "Tally", "SAP FICO", "Valuation", "Treasury",
+    "Accounts Payable", "Accounts Receivable", "Bank Reconciliation", "Cost Accounting", "TDS", "Transfer Pricing", "US GAAP", "Internal Controls",
+    "Financial Planning and Analysis", "Corporate Finance", "Credit Analysis", "Equity Research", "Anti-Money Laundering (AML)", "KYC", "QuickBooks",
+    "Zoho Books", "Oracle Financials",
   ],
   sales: [
-    "B2B Sales", "B2C Sales", "Lead Generation", "Cold Calling", "Negotiation", "Account Management", "CRM", "Salesforce CRM", "HubSpot CRM",
+    "B2B Sales", "B2C Sales", "Lead Generation", "Cold Calling", "Account Management", "CRM", "Salesforce CRM", "HubSpot CRM",
     "Sales Forecasting", "Channel Partnerships", "Solution Selling", "Customer Success",
+    "Consultative Selling", "Enterprise Sales", "SaaS Sales", "Inside Sales", "Field Sales", "Retail Sales", "Pipeline Management",
+    "Sales Presentations", "Proposal Writing", "Key Account Management", "Upselling and Cross-selling", "Sales Operations", "Zoho CRM",
   ],
   operations: [
-    "Supply Chain Management", "Procurement", "Logistics", "Inventory Management", "Demand Planning", "Vendor Management", "Lean", "Six Sigma",
+    "Supply Chain Management", "Procurement", "Logistics", "Inventory Management", "Demand Planning", "Vendor Management", "Lean",
     "SAP MM", "Warehouse Management", "Process Improvement", "Customer Support",
+    "PMO", "Quality Management", "ISO 9001", "Kaizen", "5S", "ERP",
+    "Oracle SCM", "Export-Import Documentation", "Facility Management", "Fleet Management", "Customer Service", "SLA Management", "Zendesk",
+    "Freshdesk",
   ],
   consulting: [
-    "Business Analysis", "Strategy", "Stakeholder Management", "Problem Solving", "Process Mapping", "Change Management", "Presentation Skills",
-    "Market Sizing", "Due Diligence", "Project Management",
+    "Business Analysis", "Strategy", "Process Mapping", "Change Management",
+    "Market Sizing", "Due Diligence",
+    "Client Management", "Workshop Facilitation", "Business Case Development",
+    "Benchmarking", "Digital Transformation",
   ],
   healthcare: [
     "Patient Care", "Clinical Research", "Good Clinical Practice", "Medical Coding", "Pharmacovigilance", "Regulatory Affairs", "Hospital Management",
     "Medical Writing", "Healthcare Compliance", "Laboratory Techniques",
+    "Clinical Trials", "Clinical Data Management", "Biostatistics", "SAS", "Drug Safety", "GMP", "Electronic Health Records", "ICD-10",
+    "Medical Billing", "Medical Terminology", "Health Informatics", "Infection Control", "Emergency Care", "Patient Counselling", "NABH Standards",
   ],
   education: [
     "Teaching", "Curriculum Design", "Instructional Design", "Classroom Management", "E-learning", "Assessment Design", "Mentoring",
     "Learning Management Systems", "Public Speaking", "Student Counselling",
+    "Lesson Planning", "Online Teaching", "Content Development", "Training Delivery", "Training Needs Analysis", "Special Education",
+    "Educational Technology", "Google Classroom", "Moodle", "Articulate Storyline", "CBSE Curriculum", "IB Curriculum", "Academic Writing",
+    "Research", "Coaching",
   ],
   engineering: [
     "AutoCAD", "SolidWorks", "CATIA", "ANSYS", "PLC Programming", "Quality Control", "Lean Manufacturing", "Project Planning", "Primavera",
     "Health and Safety", "Maintenance Planning", "Electrical Design", "Structural Design",
+    "MS Project", "Construction Management", "Cost Estimation", "Quantity Surveying", "Revit", "STAAD.Pro", "ETABS", "MATLAB",
+    "Creo", "Siemens NX", "GD&T", "FMEA", "Root Cause Analysis", "ISO Standards", "SCADA", "Instrumentation", "HVAC Design",
+    "Piping Design", "PCB Design", "Embedded Systems",
   ],
   media: [
     "Video Editing", "Adobe Premiere Pro", "After Effects", "Photography", "Storytelling", "Journalism", "Editing and Proofreading", "Illustration",
     "Animation", "Adobe Illustrator", "Scriptwriting", "Podcast Production",
+    "Content Writing", "SEO Writing", "News Writing", "Social Media Content", "Adobe InDesign", "Final Cut Pro",
+    "DaVinci Resolve", "Colour Grading", "Blender", "Maya", "Cinema 4D", "Sound Design", "Audio Editing", "Camera Operation", "Lighting",
+    "Typography", "Branding",
   ],
   legal: [
     "Contract Drafting", "Legal Research", "Corporate Law", "Compliance", "Litigation", "Intellectual Property", "Data Protection", "Company Law",
     "Due Diligence (Legal)", "Labour and Employment Law", "Negotiation (Legal)",
+    "Legal Drafting", "Legal Writing", "Contract Management", "Regulatory Compliance", "Corporate Governance", "Mergers and Acquisitions",
+    "Securities Law (SEBI)", "Banking and Finance Law", "Tax Law", "Real Estate Law", "Criminal Law", "Arbitration", "Mediation", "Patent Drafting",
+    "Trademark Prosecution", "GDPR", "DPDP Act", "Anti-Corruption Compliance",
   ],
 };
+/**
+ * Skills used across industries (21 Dec). Stored with no industry, so everyone can pick them whatever their industry.
+ * Skill names are unique, so a name lives here or in one industry list, never both. Migration 018 moved the ones that
+ * used to belong to one industry, keeping their ids so profiles and jobs keep them.
+ */
+export const SHARED_SKILLS: string[] = [
+  "Adobe Photoshop", "Agile", "Data Analysis", "Excel", "Figma", "Financial Modelling", "Power BI", "Program Management", "Project Management",
+  "Requirements Gathering", "Risk Management", "SAP", "Salesforce", "Scrum", "Six Sigma", "Stakeholder Management", "Microsoft Office", "PowerPoint",
+  "Jira", "Communication", "Team Leadership", "Problem Solving", "Presentation Skills", "Negotiation",
+]
 /** Posting topics, by industry. Only industry topics can be used for posts (17 Dec: "related to industry only"). */
 export const TOPICS: Record<Industry, string[]> = {
   it: [
@@ -183,6 +271,14 @@ export const CERTIFICATIONS: [name: string, issuer: string, industry: Industry][
   ["Certified ScrumMaster (CSM)", "Scrum Alliance", "it"],
   ["Professional Scrum Master I (PSM I)", "Scrum.org", "it"],
   ["Project Management Professional (PMP)", "PMI", "it"],
+  ["Certified Associate in Project Management (CAPM)", "PMI", "it"],
+  ["PMI Agile Certified Practitioner (PMI-ACP)", "PMI", "it"],
+  ["PRINCE2 Foundation", "PeopleCert", "it"],
+  ["PRINCE2 Practitioner", "PeopleCert", "it"],
+  ["Certified Scrum Product Owner (CSPO)", "Scrum Alliance", "it"],
+  ["Professional Scrum Product Owner I (PSPO I)", "Scrum.org", "it"],
+  ["SAFe Agilist (SA)", "Scaled Agile", "it"],
+  ["ITIL 4 Foundation", "PeopleCert", "it"],
   ["Google Ads Search Certification", "Google", "marketing"],
   ["Google Ads Display Certification", "Google", "marketing"],
   ["Google Analytics Certification", "Google", "marketing"],

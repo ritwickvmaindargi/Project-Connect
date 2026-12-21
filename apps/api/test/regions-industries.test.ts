@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { INDUSTRIES, hasYouTubeLink, youtubeId } from "@connect/shared";
 import { addMember, setup, signup, verifiedCompany } from "./helpers.js";
+import { ROLES, SHARED_SKILLS, SKILLS } from "../src/db/taxonomy.js";
 
 // 17 Dec (Ritwick): more regions, more industries (HR and recruiting among them), "my role is not listed",
 // and YouTube links for companies only.
@@ -27,6 +28,20 @@ describe("Regions and industries", () => {
       expect(tax.topics.some((t: any) => t.industry === ind), `topics ${ind}`).toBe(true);
     }
     expect(tax.topics.find((t: any) => t.name === "Hiring and interviews")?.industry).toBe("hr");
+  });
+
+  it("lists the roles and skills that were missing (21 Dec), and every listed name is stored", async () => {
+    const roles = (ind: string) => tax.roles.filter((r: any) => r.industry === ind).map((r: any) => r.name);
+    for (const n of ["Functional Project Manager", "Technical Project Manager", "Scrum Master", "Project Manager", "Program Manager", "Product Owner", "Agile Coach"])
+      expect(roles("it"), n).toContain(n);
+    expect(roles("engineering")).toContain("Project Manager");
+    // Skill names are unique, so a skill shared by industries is stored once with no industry; none may be lost to a clash.
+    const names = [...Object.values(SKILLS).flat(), ...SHARED_SKILLS];
+    expect(new Set(names).size).toBe(names.length);
+    const stored = new Set(tax.skills.map((s: any) => s.name));
+    for (const n of names) expect(stored.has(n), n).toBe(true);
+    for (const n of ["Scrum", "Jira", "Project Management", "Excel"]) expect(tax.skills.find((s: any) => s.name === n)?.industry ?? null, n).toBeNull();
+    for (const ind of INDUSTRIES) for (const n of ROLES[ind]) expect(roles(ind), `${ind}: ${n}`).toContain(n);
   });
 
   it("profiles and companies accept the new industries", async () => {
