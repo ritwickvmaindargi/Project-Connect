@@ -9,7 +9,12 @@ Three free services, each signed into with GitHub:
 | Database | Neon free Postgres | Pooled or direct connection string both work |
 
 Redis is optional and left out: rate limits fall back to memory, and the scheduled sweeps worker does not run.
-Emails are not sent (no `SMTP_URL`); they are stored in the `dev_outbox` table. Use the demo accounts, which are already verified.
+Emails (verification links, password resets, work-email codes) go through [Resend](https://resend.com) when `RESEND_API_KEY` is set in Render. Render's free plan blocks SMTP ports, so `SMTP_URL` does not work there. Without a key, or if a send fails, emails are stored in the `dev_outbox` table and the Render log shows `[mail] ... failed`.
+
+### Email with Resend
+1. Sign up at resend.com, add the domain `procohort.com` (region: any), and add the DNS records it shows in Vercel > Domains > procohort.com (DKIM `resend._domainkey` TXT, `send` MX and `send` SPF TXT). Click Verify in Resend.
+2. In Resend > API Keys, create a key with Sending access.
+3. In Render > connect-api > Environment, add `RESEND_API_KEY` = that key. `MAIL_FROM` defaults to `Cohort <no-reply@procohort.com>`.
 
 ## Steps
 1. **Neon**: create a project, copy its connection string.

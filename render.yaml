@@ -20,3 +20,7 @@ services:
         sync: false # paste the Neon connection string in Render when asked
       - key: WEB_ORIGIN
         sync: false # the Vercel address, e.g. https://project-connect.vercel.app
+      - key: RESEND_API_KEY
+        sync: false # Resend API key for sign-up and verification emails (Render free blocks SMTP)
+      - key: MAIL_FROM
+        value: "Cohort <no-reply@procohort.com>"
