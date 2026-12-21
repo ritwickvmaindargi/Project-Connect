@@ -1,4 +1,4 @@
-# Render Blueprint for the free hosted demo API. See docs/DEPLOY.md.
+# Render Blueprint for the live API. See docs/DEPLOY.md.
 services:
   - type: web
     name: connect-api
@@ -6,7 +6,7 @@ services:
     plan: free
     branch: phase-1
     buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false
-    # Applies migrations and loads demo data (once) on every start, then serves the API.
+    # Applies migrations and loads taxonomy lists on every start (no demo data), then serves the API.
     startCommand: pnpm --filter @connect/api start:demo
     healthCheckPath: /health
     envVars:

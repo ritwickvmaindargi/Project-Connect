@@ -8,6 +8,7 @@ import { sharedCompanies } from "../modules/recommendations.js";
 import { platformCompanyId } from "../modules/platform-jobs.js";
 import { INDUSTRIES } from "@connect/shared";
 import { createDb, type Sql } from "./index.js";
+import { removeDemoData } from "./remove-demo.js";
 import { CERTIFICATIONS, LOCATIONS, ROLES, SKILLS, TOPICS } from "./taxonomy.js";
 
 export async function seedTaxonomy(sql: Sql) {
@@ -334,6 +335,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--demo") && (await seedTalentDemo(sql))) console.log("seeded open-to-work candidates");
     if (process.argv.includes("--demo") && (await seedListedJobsDemo(sql))) console.log("seeded jobs listed by the platform");
     if (process.argv.includes("--demo") && (await seedAdultsDemo(sql))) console.log("marked demo people as 18 or over");
+    if (!process.argv.includes("--demo")) {
+      // The live site (21 Dec): take the sample data off, once, as soon as a real platform admin exists.
+      const r = await removeDemoData(sql);
+      console.log(r.ran ? `removed demo data (real admin: ${r.admin}) ${JSON.stringify(r.counts)}` : `demo data not removed: ${r.reason}`);
+    }
   } finally {
     await sql.end();
   }
