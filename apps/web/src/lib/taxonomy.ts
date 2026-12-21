@@ -31,6 +31,18 @@ export function topicGroups(topics: Item[], first?: string | null, industry?: st
 }
 export const topicLabel = (t: Item) => (t.industry ? `${t.name} (${INDUSTRY_LABEL[t.industry] ?? t.industry})` : t.name);
 
+/**
+ * Role pickers that list every industry: a name used in more than one industry (Project Manager) shows its industry,
+ * "Project Manager (IT)", so the choices can be told apart (21 Dec). Sorted by name.
+ */
+export function roleOptions(roles: Item[]) {
+  const count = new Map<string, number>();
+  for (const r of roles) count.set(r.name, (count.get(r.name) ?? 0) + 1);
+  return [...roles]
+    .sort((a, b) => a.name.localeCompare(b.name) || (industryLabel(a.industry) ?? "").localeCompare(industryLabel(b.industry) ?? ""))
+    .map((r) => ({ ...r, name: (count.get(r.name) ?? 0) > 1 && r.industry ? `${r.name} (${industryLabel(r.industry)})` : r.name }));
+}
+
 /** Locations now go beyond India (17 Dec), so lists show the country: "Dubai, United Arab Emirates". */
 const countryNames = typeof Intl !== "undefined" && "DisplayNames" in Intl ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
 export function locationLabel(l: Item) {
