@@ -146,7 +146,7 @@ export const LIMITS = {
   teamPhotoTagsMax: 20, // POST-03
   diaryTagsMax: 10, // 17 Dec: people tagged in one diary
   requiredCertsMax: 2, // Phase 3: must-have certifications per job
-  courseFinishMonths: 12, // Courses Q14 (guess): chapters must be finished within 12 months of enrolling
+  courseFinishMonths: 3, // Courses Q14 (Ritwick 21 Dec): chapters must be finished within 3 months of enrolling
   courseExamWindowMonths: 3, // Courses (Ritwick 17 Dec): exam within 3 months of finishing the chapters; content open until then
   courseAttemptsIncluded: 3, // Courses Q5
   courseRetakeWaitHours: 24, // Courses Q5
@@ -155,7 +155,7 @@ export const LIMITS = {
   courseBadgeYears: 2, // Courses Q6: every badge expires 2 years after it is earned
   messageMax: 2000, // Direct messages (17 Dec): text only
   messagesPerHour: 60, // Direct messages: per sender, to slow down spam
-  courseRenewalPercent: 25, // Courses Q13 (guess): renewal costs 25% of the course price
+  courseRenewalPercent: 25, // Courses Q13 (Ritwick 21 Dec): renewal costs 25% of the course price
   courseExamGraceSeconds: 60, // late submissions within this grace are still scored
   courseChaptersMax: 50,
   courseQuestionOptionsMax: 6,
@@ -165,9 +165,9 @@ export const LIMITS = {
   highlightedRecommendations: 4, // 17 Dec (Ritwick): at most 4 highlighted on a profile
   inviteMessageMax: 1000, // Find candidates (19 Dec): the recruiter's note with an interview invite
   inviteReplyMax: 500,
-  inviteExpiryDays: 14, // Find candidates (guess): an unanswered invite lapses after 14 days
+  inviteExpiryDays: 14, // Find candidates: an unanswered invite lapses after 14 days (confirmed by Ritwick, 21 Dec)
   invitesPerDay: 5, // Find candidates: per recruiter, per India calendar day (Ritwick 19 Dec, was 20)
-  reinviteAfterDays: 30, // Find candidates (guess): after a "No thanks", the same company waits 30 days
+  reinviteAfterDays: 30, // Find candidates: after a "No thanks", the same company waits 30 days (confirmed by Ritwick, 21 Dec)
   candidateCertFiltersMax: 2,
   offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
