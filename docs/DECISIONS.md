@@ -278,6 +278,11 @@ Ritwick could not find Functional Project Manager, Technical Project Manager or 
 - RS3. Skill names are unique, so skills that several industries use (Project Management, Agile, Scrum, Jira, Excel, Stakeholder Management, Data Analysis, Power BI and similar, 24 in all) now have no industry and show for everyone. Migration 018 moved the ones that used to sit under one industry, keeping their ids, so profiles and jobs keep them.
 - RS4. Guess: courses suggest by role, so the new roles have no course until an admin ticks them in the course editor.
 
+## Terms of use (21 Dec, Ritwick: "Write terms of use in detail")
+
+- TU1. `/terms` is a detailed draft under Mediahoop, Pune and Indian law (IT Act 2000, Intermediary Rules 2021, Consumer Protection Act 2019). Numbers (posts a day, invites, course attempts, badge expiry) come from `LIMITS` in packages/shared so the page stays in step with the app. Not reviewed by a lawyer yet.
+- TU2. Guesses: course fees non-refundable after enrolment unless the law or the course page says otherwise, refund or swap if we withdraw a course; liability capped at the greater of 12 months' fees and ₹1,000; courts at Pune; grievances acknowledged in 24 hours and resolved within 15 days.
+
 ## Live site without sample data (21 Dec, Ritwick)
 Ritwick: "Remove dummy course and users from live site."
 
