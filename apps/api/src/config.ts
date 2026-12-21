@@ -16,7 +16,7 @@ export const config = {
   platformName: env.PLATFORM_NAME ?? "Cohort",
   // The live site's first Platform Admin (console-only account), created on API start if missing (DECISIONS LV5).
   // Ritwick chose his own address (21 Dec), so it is console-only. Empty = create none.
-  platformAdminEmail: env.PLATFORM_ADMIN_EMAIL ?? "thatriwick@gmail.com",
+  platformAdminEmail: env.PLATFORM_ADMIN_EMAIL ?? "thatritwick@gmail.com",
   salaryMaxRatio: Number(env.SALARY_MAX_RATIO ?? 2),
   sessionDays: 30,
   lockout: { maxFailures: 5, minutes: 15 },

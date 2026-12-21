@@ -93,5 +93,10 @@ describe("removing the sample data from the live site (21 Dec)", () => {
     const member = await signup(app, sql, { name: "Promote Me" });
     expect(await ensurePlatformAdmin(sql, member.email)).toBe("promoted");
     expect(await ensurePlatformAdmin(sql, "")).toBe("none");
+    // The misspelt address that was briefly made admin goes back to a member account.
+    const typo = await signup(app, sql, { email: "thatriwick@gmail.com" });
+    await sql`UPDATE users SET platform_role = 'admin' WHERE id = ${typo.id}`;
+    await ensurePlatformAdmin(sql, "right@example.org");
+    expect((await sql`SELECT platform_role FROM users WHERE id = ${typo.id}`)[0].platform_role).toBe("user");
   });
 });
