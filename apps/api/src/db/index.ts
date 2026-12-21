@@ -11,6 +11,8 @@ export function createDb(url = config.databaseUrl): Sql {
   const pooled = /-pooler\.|pgbouncer=true/.test(url);
   return postgres(url, {
     max: 10,
+    // Close idle connections so Neon can scale to zero when nobody is using the site.
+    idle_timeout: 60,
     prepare: !pooled,
     onnotice: () => {},
     transform: { undefined: null },

@@ -5,7 +5,7 @@ Three free services, each signed into with GitHub:
 | Part | Host | Notes |
 |---|---|---|
 | Web (Next.js, `apps/web`) | Vercel Hobby | Proxies `/api/*` to the API, so the login cookie stays first-party |
-| API (Fastify, `apps/api`) | Render free web service (`render.yaml`) | Sleeps after ~15 idle minutes; first visit after that takes about a minute |
+| API (Fastify, `apps/api`) | Render free web service (`render.yaml`) | Kept awake by a GitHub Actions ping every 5 minutes (see below); without it, it sleeps after ~15 idle minutes |
 | Database | Neon free Postgres | Pooled or direct connection string both work |
 
 Redis is optional and left out: rate limits fall back to memory, and the scheduled sweeps worker does not run.
@@ -15,6 +15,14 @@ Emails (verification links, password resets, work-email codes) go through [Resen
 1. Sign up at resend.com, add the domain `procohort.com` (region: any), and add the DNS records it shows in Vercel > Domains > procohort.com (DKIM `resend._domainkey` TXT, `send` MX and `send` SPF TXT). Click Verify in Resend.
 2. In Resend > API Keys, create a key with Sending access.
 3. In Render > connect-api > Environment, add `RESEND_API_KEY` = that key. `MAIL_FROM` defaults to `Cohort <no-reply@procohort.com>`.
+
+### Keeping the API awake
+`.github/workflows/keep-api-awake.yml` calls `GET /ping` every 5 minutes, so visitors never wait for the API to wake up.
+- Cost: free. The repository is public, so GitHub Actions minutes are free; on a private repository this would use about 9,000 of the 2,000 free minutes a month, so switch to a free external pinger such as UptimeRobot then.
+- Render hours: awake all month is at most 744 of the workspace's 750 free hours. Adding a second free Render service would run out, and Render then suspends all free services until the next month.
+- Neon: `/ping` and Render's health check (`healthCheckPath: /ping`) skip the database, and the API closes idle database connections after 60 seconds, so Neon still scales to zero when nobody uses the site (Neon free allows 100 compute hours a month; awake all month would need about 186).
+- `/health` still checks the database, for looking into an outage.
+- Scheduled workflows run only from `main`, and GitHub pauses them after 60 days without a commit. Run it by hand under Actions > Keep API awake > Run workflow.
 
 ## Steps
 1. **Neon**: create a project, copy its connection string.
