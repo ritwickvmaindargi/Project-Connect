@@ -5,7 +5,7 @@ import { CelebrationPopup } from "@/components/Celebration";
 import { Nav } from "@/components/Nav";
 import { SessionProvider } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Cohort", description: "Verified work history, transparent jobs." };
+export const metadata: Metadata = { title: "Cohort", description: "The verified professional network." };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
