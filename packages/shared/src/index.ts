@@ -196,6 +196,8 @@ export const SignupSchema = z.object({
   /** Code from a friend's invite link (/signup?invite=...). An unknown or turned-off code is ignored, not an error. */
   inviteCode: InviteCode.optional(),
 });
+/** Ritwick, 21 Dec: sign-up is 16+, but applying for jobs (and Open to work, interview invitations) needs 18+. */
+export const ConfirmAge18Schema = z.object({ confirmAge18: z.literal(true, { error: "Confirm that you are 18 or over" }) });
 export const LoginSchema = z.object({ email, password: z.string().min(1).max(200) });
 export const GoogleLoginSchema = z.object({
   idToken: z.string().min(10),

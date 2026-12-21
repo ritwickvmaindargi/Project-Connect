@@ -13,6 +13,7 @@ import { uploadImage } from "@/lib/upload";
 import { CompanyPicker } from "@/components/CompanyPicker";
 import { EntryStatus, label } from "@/components/status";
 import { fmtDate } from "@/lib/api";
+import { AgeConfirm } from "@/components/AgeConfirm";
 
 const typeOptions = EMPLOYMENT_TYPES.map((t) => ({ value: t, label: label("employmentType", t) }));
 
@@ -105,7 +106,9 @@ function OpenToWork() {
     <Card title="Open to work">
       <p className="mb-3 text-sm text-muted">Only recruiters at other verified companies can see this. Nobody at your current employer can, and it is never public.</p>
       <div className="space-y-3">
-        <Checkbox label="I am open to new roles" checked={f.openToWork} onChange={(e) => setF({ ...f, openToWork: e.target.checked })} />
+        {!me!.account.adultConfirmed && !f.openToWork
+          ? <AgeConfirm why="Open to work is for people 18 or over, because it is how recruiters find you for jobs." />
+          : <Checkbox label="I am open to new roles" checked={f.openToWork} onChange={(e) => setF({ ...f, openToWork: e.target.checked })} />}
         {f.openToWork && (
           <div className="grid gap-4 sm:grid-cols-2">
             <MultiPick label="Preferred roles" items={tax.roles} value={f.roleIds} onChange={(roleIds) => setF({ ...f, roleIds })} max={10} />

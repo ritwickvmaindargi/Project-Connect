@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { ApplicationStatusChangeSchema, ApplySchema, BulkRejectSchema, LABELS, LIMITS } from "@connect/shared";
 import type { Db } from "../db/index.js";
-import { requireUser, requireVerified } from "../lib/auth.js";
+import { requireAdult, requireUser, requireVerified } from "../lib/auth.js";
 import { memberRole, requireCompanyRole } from "../lib/company.js";
 import { badRequest, conflict, forbidden, notFound, unprocessable } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
@@ -63,7 +63,7 @@ export default async function applicationRoutes(app: FastifyInstance) {
     schema: doc({ tags, summary: "Apply with the profile as resume plus an optional note (APP-01, APP-02)", body: ApplySchema }),
     config: { rateLimit: { max: 30, timeWindow: "1 hour" } },
   }, async (req, reply) => {
-    const u = requireVerified(req);
+    const u = requireAdult(requireVerified(req));
     const jobId = params(req.params);
     const b = parse(ApplySchema, req.body);
     const job = await loadJob(db, jobId);

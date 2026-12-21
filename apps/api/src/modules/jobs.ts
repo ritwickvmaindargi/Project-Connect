@@ -3,7 +3,7 @@ import { JobDraftSchema, JobFinalizeSchema, JobSearchSchema, JobUpdateSchema, LI
 import { config } from "../config.js";
 import type { Db } from "../db/index.js";
 import { audit } from "../lib/audit.js";
-import { requireUser } from "../lib/auth.js";
+import { requireAdult, requireUser } from "../lib/auth.js";
 import { memberRole, requireCompanyRole, requireVerifiedCompany } from "../lib/company.js";
 import { badRequest, notFound, unprocessable } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
@@ -402,6 +402,7 @@ export default async function jobRoutes(app: FastifyInstance) {
     const u = requireUser(req);
     const id = params(req.params);
     const j = await loadJob(db, id);
+    requireAdult(u); // 18 or over to apply, on the employer's site too (21 Dec)
     if (!j || !j.is_platform || j.status !== "open" || !j.apply_url) throw badRequest("This job is not open for applications");
     // Must-have certifications apply to listed jobs too (Ritwick, 20 Dec).
     const missing = await missingCerts(db, u.id, id);

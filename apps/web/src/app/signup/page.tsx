@@ -67,7 +67,7 @@ export default function Signup() {
               </div>
             )}
           </Field>
-          <Checkbox label="I am 16 or over" checked={f.confirmAge16} onChange={(e) => setF({ ...f, confirmAge16: e.target.checked })} />
+          <Checkbox label={<>I am 16 or over <span className="text-muted">(applying for jobs needs 18 or over)</span></>} checked={f.confirmAge16} onChange={(e) => setF({ ...f, confirmAge16: e.target.checked })} />
           <Checkbox label={<>I accept the <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link></>} checked={f.acceptTerms} onChange={(e) => setF({ ...f, acceptTerms: e.target.checked })} />
           <ErrorText error={error} />
           <Button type="submit" busy={busy} className="w-full">Create account</Button>

@@ -11,6 +11,7 @@ import { AppStatus, label } from "@/components/status";
 import { ReportButton } from "@/components/ReportButton";
 import { SaveJobButton } from "@/components/SaveJobButton";
 import { CourseSuggestions } from "@/components/courses";
+import { AgeConfirm } from "@/components/AgeConfirm";
 
 const yn = (v: boolean | null) => (v == null ? "Not stated" : v ? "Yes" : "No");
 const ACTIVE = ["applied", "viewed", "shortlisted", "interview"];
@@ -30,6 +31,7 @@ function ListedApply({ j, me, back }: { j: any; me: any; back: string }) {
       ) : j.status !== "open" ? null
       : !me ? <div className="mt-3"><ButtonLink href={`/signup?next=${back}`}>Sign up to apply</ButtonLink><p className="mt-2 text-xs text-muted">Already a member? <Link href={`/login?next=${back}`} className="underline">Log in</Link></p></div>
       : isStaff(me) ? <p className="mt-3 text-sm text-muted">Admin accounts cannot apply for jobs.</p>
+      : !me.account.adultConfirmed ? <AgeConfirm />
       : j.viewerMissingCertifications.length ? (
         <div className="mt-3"><Alert tone="warn">
           You can apply once your profile has {j.viewerMissingCertifications.map((c: any) => c.name).join(" and ")}. <Link href="/me?edit=1" className="underline">Add a certification</Link>
@@ -130,6 +132,7 @@ export default function JobDetail() {
           : !me ? <div className="mt-3"><ButtonLink href="/signup">Join to apply</ButtonLink></div>
           : isStaff(me) ? <p className="mt-3 text-sm text-muted">Admin accounts cannot apply for jobs.</p>
           : active ? null
+          : !me.account.adultConfirmed ? <AgeConfirm />
           : me.applyReadiness.length ? <Alert tone="warn">To apply: {me.applyReadiness.join("; ")}. <Link href="/me?edit=1" className="underline">Edit profile</Link></Alert>
           : j.viewerMissingCertifications.length ? (
             <div className="mt-3"><Alert tone="warn">

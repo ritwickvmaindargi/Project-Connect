@@ -22,8 +22,8 @@ export async function seedTaxonomy(sql: Sql) {
 
 async function user(sql: Sql, email: string, name: string, stage: "working" | "fresher", pw: string, extra: Record<string, unknown> = {}) {
   const [u] = await sql<{ id: string }[]>`
-    INSERT INTO users (email, password_hash, email_verified_at, terms_accepted_at, age_confirmed_at, platform_role)
-    VALUES (${email}, ${pw}, now(), now(), now(), ${(extra.platformRole as string) ?? "user"})
+    INSERT INTO users (email, password_hash, email_verified_at, terms_accepted_at, age_confirmed_at, adult_confirmed_at, platform_role)
+    VALUES (${email}, ${pw}, now(), now(), now(), now(), ${(extra.platformRole as string) ?? "user"})
     ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id`;
   await sql`INSERT INTO employee_profiles (user_id, name, career_stage, headline, primary_role_id, location_id, industry)
     VALUES (${u.id}, ${name}, ${stage}, ${(extra.headline as string) ?? null}, ${(extra.roleId as number) ?? null}, ${(extra.locationId as number) ?? null}, ${(extra.industry as string) ?? null})
@@ -304,6 +304,17 @@ export async function seedTalentDemo(sql: Sql) {
   return true;
 }
 
+/**
+ * 18+ to apply (21 Dec): the demo people are adults, so mark them as having confirmed it. Runs every time but only
+ * touches demo accounts that have not confirmed yet, so it also covers a demo database seeded before the rule.
+ */
+export async function seedAdultsDemo(sql: Sql) {
+  const r = await sql`UPDATE users SET adult_confirmed_at = now()
+    WHERE adult_confirmed_at IS NULL AND platform_role = 'user'
+      AND email IN ('owner@acme.test', 'recruiter@acme.test', 'asha@example.com', 'fresher@example.com', 'arjun@example.com', 'meera@example.com')`;
+  return r.count > 0;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sql = createDb();
   try {
@@ -322,6 +333,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes("--demo") && (await seedMessagesDemo(sql))) console.log("seeded a sample chat");
     if (process.argv.includes("--demo") && (await seedTalentDemo(sql))) console.log("seeded open-to-work candidates");
     if (process.argv.includes("--demo") && (await seedListedJobsDemo(sql))) console.log("seeded jobs listed by the platform");
+    if (process.argv.includes("--demo") && (await seedAdultsDemo(sql))) console.log("marked demo people as 18 or over");
   } finally {
     await sql.end();
   }
