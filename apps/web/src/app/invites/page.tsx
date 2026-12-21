@@ -6,6 +6,8 @@ import { api, fmtDate } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { Alert, Avatar, Button, Card, Empty, ErrorText, Loading, PageHeader, TextArea, VerifiedBadge } from "@/components/ui";
 import { InviteStatus } from "@/components/talent";
+import { AgeConfirm } from "@/components/AgeConfirm";
+import { useSession } from "@/lib/session";
 
 /** Find candidates (19 Dec): interview invitations companies sent me, because I am Open to work. */
 export default function MyInvites() {
@@ -25,6 +27,7 @@ export default function MyInvites() {
 
 function InviteCard({ i, onDone }: { i: any; onDone: () => void }) {
   const [reply, setReply] = useState("");
+  const { me } = useSession();
   const { busy, error, run } = useAction();
   const answer = (accept: boolean) => run(async () => { await api(`/me/invites/${i.id}/answer`, { body: { accept, reply: reply || null } }); onDone(); });
   return (
@@ -46,8 +49,9 @@ function InviteCard({ i, onDone }: { i: any; onDone: () => void }) {
         <div className="mt-3 space-y-2">
           <TextArea label="Reply (optional)" rows={2} maxLength={LIMITS.inviteReplyMax} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="For example, times that suit you" />
           <ErrorText error={error} />
+          {me && !me.account.adultConfirmed && <AgeConfirm why="Interviews are for people 18 or over." />}
           <div className="flex flex-wrap items-center gap-2">
-            <Button busy={busy} onClick={() => answer(true)}>Accept and share my contact details</Button>
+            <Button busy={busy} disabled={!!me && !me.account.adultConfirmed} onClick={() => answer(true)}>Accept and share my contact details</Button>
             <Button variant="secondary" disabled={busy} onClick={() => answer(false)}>No thanks</Button>
             <span className="text-xs text-muted">Reply by {fmtDate(i.expiresAt)}</span>
           </div>

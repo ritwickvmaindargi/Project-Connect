@@ -34,7 +34,7 @@ export function client(app: FastifyInstance, id: string, token: string): Client 
 }
 
 let n = 0;
-export async function signup(app: FastifyInstance, sql: Sql, opts: { name?: string; fresher?: boolean; verify?: boolean; email?: string } = {}) {
+export async function signup(app: FastifyInstance, sql: Sql, opts: { name?: string; fresher?: boolean; verify?: boolean; email?: string; under18?: boolean } = {}) {
   const email = opts.email ?? `user${++n}_${Date.now()}@example.com`;
   const r = await app.inject({
     method: "POST", url: "/auth/signup",
@@ -43,6 +43,8 @@ export async function signup(app: FastifyInstance, sql: Sql, opts: { name?: stri
   if (r.statusCode !== 201) throw new Error(`signup failed: ${r.body}`);
   const { userId, token } = JSON.parse(r.body);
   if (opts.verify !== false) await sql`UPDATE users SET email_verified_at = now() WHERE id = ${userId}`;
+  // Most tests act as adults; under18 leaves "I am 18 or over" unconfirmed (applying for jobs needs it, 21 Dec).
+  if (!opts.under18) await sql`UPDATE users SET adult_confirmed_at = now() WHERE id = ${userId}`;
   return { ...client(app, userId, token), email };
 }
 

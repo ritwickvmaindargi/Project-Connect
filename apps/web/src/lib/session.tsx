@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { api, ApiError } from "./api";
 
 export interface Me {
-  account: { id: string; email: string; emailVerified: boolean; platformRole: "user" | "moderator" | "admin" };
+  account: { id: string; email: string; emailVerified: boolean; adultConfirmed: boolean; platformRole: "user" | "moderator" | "admin" };
   profile: any;
   applyReadiness: string[];
   memberships: { companyId: string; role: string; name: string; verificationStatus: string; type: string }[];

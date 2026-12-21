@@ -25,7 +25,7 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 | A3 | Agencies label jobs Direct / On behalf of client; ~~agencies manually reviewed~~ | **Changed** (17 Dec): no manual review. Agencies are verified by the work-email code like any company; any agency that was Under review was verified by migration 006. An agency job On behalf of a client can tag the client's company page (see V1). |
 | A4 | Max salary ≤ 2 × min | **Confirmed** (17 Dec). Built, configurable via `SALARY_MAX_RATIO`. |
 | A5 | Posting limits | **Changed** (17 Dec): 2 diaries a day per person (R4) and 2 feed posts a day per company (blogs and team photos; was 3). Day and counting rules in P3. |
-| A6 | Minimum age 16 | **Changed** (17 Dec, was 18). Sign-up checkbox "I am 16 or over"; new consent records use kind `age16` (older ones keep `age18`). |
+| A6 | Minimum age 16 | **Changed** (17 Dec, was 18). Sign-up checkbox "I am 16 or over"; new consent records use kind `age16` (older ones keep `age18`). **21 Dec:** applying for jobs needs 18 or over (see AG1-AG5). |
 | A7 | Recruiters see the applicant's latest profile | **Changed** (17 Dec, was a snapshot at apply time). The applicant page and applicant list read the live profile. The snapshot is still stored as a record of what was sent, but is not shown. Contact sharing is unchanged (D8). |
 | A8 | Product name, topics, roles, skills | **Confirmed** as is (17 Dec). **Placeholder**: "Connect"; starter lists in `apps/api/src/db/taxonomy.ts`, editable in the admin console. |
 | A9 | Who staffs moderation | Open. Platform roles exist (Moderator, Admin); seed creates `admin@connect.local` in dev only. |
@@ -245,3 +245,13 @@ Ritwick asked for an invite-a-friend feature. The demo has no email sending, so 
 - **IF5 New link.** "Make a new link" turns the old link off (`revoked_at`); people who already joined stay counted.
 - **IF6 Rewards.** None for now. `/invite` lists "People who joined (N)" with Follow buttons; the admin Overview's Members tile adds "N joined from invites · N this week".
 - **IF7 Where.** Page `/invite`; an "Invite a friend" card on the home sidebar under Courses for you. Migration 015_invite_friends.sql.
+
+## 18 or over to apply for jobs (21 Dec, Ritwick)
+
+Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
+
+- **AG1 Self-declared, once (guess).** No date of birth is collected (less personal data, same approach as the sign-up checkbox). The first time it matters, the person ticks "I confirm I am 18 or over"; it is stored as `users.adult_confirmed_at` plus a consent record of kind `age18`. API: `POST /me/confirm-age-18`; `/me` shows `account.adultConfirmed`. Blocked calls answer 403 with code `age_18_required`.
+- **AG2 What needs it.** Applying to a company job, "Apply on the employer's site" for jobs listed by Connect, turning on Open to work, and accepting an interview invitation. Everything else (posting, following, courses, messages) stays open from 16.
+- **AG3 Find candidates (guess).** Recruiters only see, and can only invite, people who confirmed 18 or over.
+- **AG4 Existing accounts.** People who signed up before 17 Dec (when the sign-up checkbox said 18) count as confirmed (migration 016). The demo people (`seed --demo`) are marked as confirmed.
+- **AG5 Sign-up.** The checkbox now reads "I am 16 or over (applying for jobs needs 18 or over)".

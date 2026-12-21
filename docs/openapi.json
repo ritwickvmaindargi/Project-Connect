@@ -624,6 +624,48 @@
         }
       }
     },
+    "/me/confirm-age-18": {
+      "post": {
+        "summary": "Confirm I am 18 or over, which applying for jobs needs (asked once)",
+        "tags": [
+          "profile"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmAge18": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "confirmAge18"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/me/education": {
       "post": {
         "summary": "Add an education entry (self-declared)",
