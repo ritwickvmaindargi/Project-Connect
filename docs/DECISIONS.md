@@ -268,7 +268,7 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 ## Privacy policy (21 Dec, Ritwick)
 
 - PV1. `/privacy` is a draft written for India's DPDP Act 2023 and DPDP Rules 2025, based on what the app actually stores. Not reviewed by a lawyer yet.
-- PV2. Grievance Officer "Ritwick, Founder" (the job title is a guess) and contact thatriwick@gmail.com until an official address exists (Ritwick). Business legal name and registered address are still blanks, shown highlighted on the page (constants at the top of `app/privacy/page.tsx`).
+- PV2. Grievance Officer "Ritwick, Founder" (the job title is a guess) and contact thatriwick@gmail.com until an official address exists (Ritwick). Business legal name "Mediahoop", address "Siddh Amara, Bavdhan, Pune 411021" (Ritwick, 21 Dec); constants at the top of `app/privacy/page.tsx`.
 - PV3. To match the policy, Download my data also includes sent messages, courses, exam attempts, badges and invite links; Delete my account also removes the messages you sent and turns off your invite link.
 
 ## More roles and skills (21 Dec, Ritwick)
