@@ -14,6 +14,7 @@ import type { Db } from "../db/index.js";
 import { createSession, requireUser, SESSION_COOKIE, setSessionCookie } from "../lib/auth.js";
 import { hashPassword, newToken, sha256, verifyPassword } from "../lib/crypto.js";
 import { badRequest, conflict, HttpError, unauthorized } from "../lib/errors.js";
+import { acceptInvite } from "../lib/invite.js";
 import { sendEmail } from "../lib/mailer.js";
 import { doc, parse } from "../lib/validate.js";
 
@@ -25,7 +26,7 @@ async function sendVerifyEmail(db: Db, userId: string, email: string) {
   await db`UPDATE one_time_codes SET used_at = now() WHERE user_id = ${userId} AND purpose = 'verify_email' AND used_at IS NULL`;
   await db`INSERT INTO one_time_codes (user_id, purpose, code_hash, email, expires_at)
            VALUES (${userId}, 'verify_email', ${sha256(token)}, ${email}, now() + interval '48 hours')`;
-  await sendEmail(db, email, "Verify your email", `Confirm your email address to start using Connect:\n${config.webOrigin}/verify-email?token=${token}\n\nThis link expires in 48 hours.`);
+  await sendEmail(db, email, "Verify your email", `Confirm your email address to start using Cohort:\n${config.webOrigin}/verify-email?token=${token}\n\nThis link expires in 48 hours.`);
 }
 
 async function recordConsents(db: Db, userId: string) {
@@ -48,6 +49,7 @@ export default async function authRoutes(app: FastifyInstance) {
       await tx`INSERT INTO employee_profiles (user_id, name, career_stage) VALUES (${u.id}, ${b.name}, ${b.careerStage})`;
       await recordConsents(tx, u.id);
       await sendVerifyEmail(tx, u.id, b.email);
+      await acceptInvite(tx, u.id, b.inviteCode);
       return u.id;
     });
     const s = await createSession(db, userId, req.headers["user-agent"]);
@@ -96,6 +98,7 @@ export default async function authRoutes(app: FastifyInstance) {
           VALUES (${email}, ${p.sub}, now(), now(), now()) RETURNING id, status, google_sub`;
         await tx`INSERT INTO employee_profiles (user_id, name, career_stage) VALUES (${n.id}, ${p.name ?? email.split("@")[0]}, ${b.careerStage!})`;
         await recordConsents(tx, n.id);
+        await acceptInvite(tx, n.id, b.inviteCode);
         return n;
       });
     } else if (!u.google_sub) {

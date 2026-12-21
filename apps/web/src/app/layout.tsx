@@ -5,7 +5,7 @@ import { CelebrationPopup } from "@/components/Celebration";
 import { Nav } from "@/components/Nav";
 import { SessionProvider } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Connect", description: "Verified work history, transparent jobs." };
+export const metadata: Metadata = { title: "Cohort", description: "Verified work history, transparent jobs." };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
           <footer className="mt-8 border-t border-line bg-white">
             <div className="mx-auto max-w-5xl px-4 py-6 text-xs text-muted">
-              <a href="/terms" className="underline hover:text-brand-700">Terms</a> · <a href="/privacy" className="underline hover:text-brand-700">Privacy</a> · Connect (working title)
+              <a href="/terms" className="underline hover:text-brand-700">Terms</a> · <a href="/privacy" className="underline hover:text-brand-700">Privacy</a> · Cohort
             </div>
           </footer>
         </SessionProvider>

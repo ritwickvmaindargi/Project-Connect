@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { isStaff, useSession } from "@/lib/session";
 import { useEffect, useState } from "react";
+import { LogoMark } from "./Logo";
 import { Avatar, cx } from "./ui";
 
 function VerifyBanner({ email }: { email: string }) {
@@ -53,7 +54,7 @@ function useUnreadChats(enabled: boolean, initial: number) {
 }
 
 /** Member-only pages: an admin account is sent to the console instead (it has no profile, feed or applications). */
-const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/applications/, /^\/invites/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/messages/, /^\/recommendations/, /^\/companies\/[^/]+\/(manage|blogs)/];
+const MEMBER_ONLY = [/^\/$/, /^\/me(\/|$)/, /^\/applications/, /^\/invites?(\/|$)/, /^\/jobs\/saved/, /^\/companies\/new/, /^\/messages/, /^\/recommendations/, /^\/companies\/[^/]+\/(manage|blogs)/];
 
 export function Nav() {
   const { me, refresh } = useSession();
@@ -70,7 +71,7 @@ export function Nav() {
   return (
     <header className="bg-header shadow-sm">
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center gap-1 px-4 py-2" aria-label="Main">
-        <Link href={staff ? "/admin" : "/"} className="mr-3 flex items-center gap-2 text-lg font-semibold text-header-ink"><span aria-hidden className="grid h-7 w-7 place-items-center rounded-md bg-accent-600 text-sm font-bold text-header">C</span>Connect</Link>
+        <Link href={staff ? "/admin" : "/"} className="mr-3 flex items-center gap-2 text-lg font-semibold text-header-ink"><LogoMark size={28} color="#ffffff" accent="#f59e0b" />Cohort</Link>
         {staff && link("/admin", "Admin console")}
         {me && !staff && link("/", "Feed")}
         {link("/jobs", "Jobs")}

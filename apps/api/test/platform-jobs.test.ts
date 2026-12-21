@@ -58,7 +58,7 @@ describe("Jobs listed by the platform (20 Dec)", () => {
     const hit = s.body.items.find((j: any) => j.id === d.body.id);
     expect(hit.listedByPlatform).toBe(true);
     expect(hit.employerName).toBe("Infosys");
-    expect(hit.company.name).toBe("Connect");
+    expect(hit.company.name).toBe("Cohort");
     expect(hit.applyUrl).toBeUndefined();
     const v = await anon(`/jobs/${d.body.id}`);
     expect(v.body.detailsLocked).toBe(true);
@@ -71,7 +71,7 @@ describe("Jobs listed by the platform (20 Dec)", () => {
     expect(m.body.canManage).toBe(false);
     expect((await admin.req("GET", `/jobs/${d.body.id}`)).body.canManage).toBe(true);
     // Company search and suggestions leave the platform company out.
-    expect((await anon(`/search?type=companies&q=Connect`)).body.items).toHaveLength(0);
+    expect((await anon(`/search?type=companies&q=Cohort`)).body.items).toHaveLength(0);
     // Company-only filter leaves listed jobs out.
     expect((await anon(`/jobs?listedBy=companies`)).body.items.some((j: any) => j.listedByPlatform)).toBe(false);
   });

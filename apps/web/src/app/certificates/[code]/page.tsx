@@ -16,7 +16,7 @@ export default function Certificate() {
     <div className="mx-auto max-w-xl">
       <Card>
         <div className="text-center">
-          <div className="text-xs font-semibold uppercase tracking-widest text-brand-700">Connect · Certificate check</div>
+          <div className="text-xs font-semibold uppercase tracking-widest text-brand-700">Cohort · Certificate check</div>
           <h1 className="mt-3 text-2xl font-semibold"><Link href={`/people/${c.holder.id}`} className="hover:underline">{c.holder.name}</Link></h1>
           <p className="mt-1 text-sm text-muted">passed the final exam of</p>
           <p className="mt-1 text-lg font-semibold"><Link href={`/courses/${c.course.id}`} className="hover:underline">{c.course.title}</Link></p>

@@ -3,7 +3,7 @@ import { CandidateSearchSchema, EXPERIENCE_LEVEL_INFO, InviteAnswerSchema, Invit
 import { z } from "zod";
 import type { Db } from "../db/index.js";
 import { audit } from "../lib/audit.js";
-import { requireUser, requireVerified } from "../lib/auth.js";
+import { requireAdult, requireUser, requireVerified } from "../lib/auth.js";
 import { requireCompanyRole, requireVerifiedCompany } from "../lib/company.js";
 import { badRequest, conflict, forbidden, notFound, tooMany } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
@@ -68,6 +68,7 @@ export default async function talentRoutes(app: FastifyInstance) {
         FROM employee_profiles p JOIN users us ON us.id = p.user_id
         LEFT JOIN roles r ON r.id = p.primary_role_id LEFT JOIN locations l ON l.id = p.location_id
         WHERE p.open_to_work AND us.status = 'active' AND us.platform_role = 'user' AND p.user_id <> ${u.id}
+          AND us.adult_confirmed_at IS NOT NULL -- only people who confirmed they are 18 or over (21 Dec)
           AND NOT EXISTS (SELECT 1 FROM employment_entries e WHERE e.user_id = p.user_id AND e.is_current AND e.status <> 'rejected'
                           AND e.exit_status NOT IN ('verified','not_verified') AND e.company_id IN (SELECT company_id FROM mine))
           AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = p.user_id AND b.kind = 'block'
@@ -157,7 +158,7 @@ export default async function talentRoutes(app: FastifyInstance) {
     const b = parse(InviteCreateSchema, req.body);
     const { company } = await recruiterOf(u, b.companyId);
     if (b.candidateId === u.id) throw badRequest("You cannot invite yourself");
-    const [p] = await db`SELECT p.user_id, p.name, p.open_to_work FROM employee_profiles p JOIN users us ON us.id = p.user_id
+    const [p] = await db`SELECT p.user_id, p.name, p.open_to_work AND us.adult_confirmed_at IS NOT NULL AS open_to_work FROM employee_profiles p JOIN users us ON us.id = p.user_id
       WHERE p.user_id = ${b.candidateId} AND us.status = 'active' AND us.platform_role = 'user'`;
     if (!p) throw notFound("Person");
     // Same rule as search: only people who are Open to work and whom this recruiter may see as such.
@@ -228,6 +229,7 @@ export default async function talentRoutes(app: FastifyInstance) {
     const u = requireVerified(req);
     const id = params(req.params);
     const b = parse(InviteAnswerSchema, req.body);
+    if (b.accept) requireAdult(u); // an interview is a step toward a job: 18 or over (21 Dec)
     if (b.reply && findBadLanguage(b.reply)) throw badRequest("Please remove the offensive language.", [{ field: "reply", message: "Please remove the offensive language." }]);
     return db.begin(async (tx) => {
       const [i] = await tx`SELECT i.*, c.name AS company_name, p.name AS person FROM interview_invites i JOIN companies c ON c.id = i.company_id

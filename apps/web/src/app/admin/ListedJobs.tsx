@@ -10,7 +10,7 @@ const STATUS: Record<string, { label: string; tone: "good" | "warn" | "neutral" 
   open: { label: "Open", tone: "good" }, draft: { label: "Draft", tone: "warn" }, finalized: { label: "Closed", tone: "neutral" }, auto_closed: { label: "Closed after 60 days", tone: "neutral" },
 };
 
-/** Admin console: jobs the platform lists for other employers ("Listed by Connect"). Platform admins only. */
+/** Admin console: jobs the platform lists for other employers ("Listed by Cohort"). Platform admins only. */
 export function ListedJobs() {
   const { data, reload } = useApi<any>("/admin/platform-jobs");
   const [editing, setEditing] = useState<string | "new" | null>(null);

@@ -1,8 +1,9 @@
 import { sharedCompanies } from "./recommendations.js";
 import { messageBlocker, unreadChats } from "./messages.js";
 import type { FastifyInstance } from "fastify";
-import { CertificationSchema, EducationSchema, OpenToWorkSchema, ProfileUpdateSchema } from "@connect/shared";
-import { requireUser, type AuthUser } from "../lib/auth.js";
+import { CertificationSchema, ConfirmAge18Schema, EducationSchema, OpenToWorkSchema, ProfileUpdateSchema } from "@connect/shared";
+import { config } from "../config.js";
+import { requireAdult, requireUser, type AuthUser } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { notify } from "../lib/notify.js";
@@ -47,7 +48,7 @@ export default async function profileRoutes(app: FastifyInstance) {
     const [unread] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM notifications WHERE user_id = ${u.id} AND read_at IS NULL`;
     const unreadMessages = u.platformRole === "user" ? await unreadChats(db, u.id) : 0;
     return {
-      account: { id: u.id, email: u.email, emailVerified: u.emailVerified, platformRole: u.platformRole },
+      account: { id: u.id, email: u.email, emailVerified: u.emailVerified, adultConfirmed: u.adultConfirmed, platformRole: u.platformRole },
       profile,
       applyReadiness: await profileGaps(db, u.id),
       memberships: memberships.map((m) => ({ companyId: m.company_id, role: m.role, name: m.name, verificationStatus: m.verification_status, type: m.type })),
@@ -103,7 +104,21 @@ export default async function profileRoutes(app: FastifyInstance) {
   app.put("/me/open-to-work", { schema: doc({ tags, summary: "Set Open to work and preferences (EMP-06)", body: OpenToWorkSchema }) }, async (req) => {
     const u = requireUser(req);
     const b = parse(OpenToWorkSchema, req.body);
+    if (b.openToWork) requireAdult(u); // Open to work is job seeking, so it needs 18 or over (21 Dec)
     await db`UPDATE employee_profiles SET open_to_work = ${b.openToWork}, otw_role_ids = ${b.roleIds}, otw_location_ids = ${b.locationIds}, updated_at = now() WHERE user_id = ${u.id}`;
+    return { ok: true };
+  });
+
+  // Ritwick, 21 Dec: sign-up needs 16, applying for jobs needs 18. Asked once, the first time it matters.
+  app.post("/me/confirm-age-18", { schema: doc({ tags, summary: "Confirm I am 18 or over, which applying for jobs needs (asked once)", body: ConfirmAge18Schema }) }, async (req) => {
+    const u = requireUser(req);
+    parse(ConfirmAge18Schema, req.body);
+    if (!u.adultConfirmed) {
+      await db.begin(async (tx) => {
+        await tx`UPDATE users SET adult_confirmed_at = now() WHERE id = ${u.id} AND adult_confirmed_at IS NULL`;
+        await tx`INSERT INTO consents (user_id, kind, version) VALUES (${u.id}, 'age18', ${config.termsVersion})`;
+      });
+    }
     return { ok: true };
   });
 

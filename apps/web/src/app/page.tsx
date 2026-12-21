@@ -10,6 +10,21 @@ import { Alert, Avatar, Button, ButtonLink, Card, ErrorText, Loading, Tabs } fro
 import { FollowButton } from "@/components/ReportButton";
 import { AppStatus } from "@/components/status";
 import { CourseSuggestions } from "@/components/courses";
+import { InviteCard } from "@/components/invite";
+
+// Welcome page: what sets Cohort apart (Ritwick, 21 Dec 2026). Never name another platform here.
+const DIFFERENT: [string, string, string][] = [
+  ["✓", "Work history companies confirm", "Each role on your profile is approved by the company, when you join and when you leave. Every change is recorded."],
+  ["❝", "Recommendations from real colleagues", "Only people who share verified work history with you can recommend you, so every word comes from someone who saw your work."],
+  ["◎", "Recruiters find you", "Turn on Open to work and recruiters from verified companies can find you by role, region, certifications and experience, then invite you to interview."],
+  ["⊘", "Ad-free", "No ads, no sponsored posts and no paid boosts, anywhere on Cohort."],
+  ["☕", "A feed worth reading", "Everyone posts at most twice a day, so the feed stays thoughtful instead of noisy."],
+  ["#", "Posts stay on topic", "Every post sits in an industry and a topic. Members flag posts that drift off topic, and abuse and spam are blocked before they go up."],
+  ["✉", "No cold messages", "You can message someone only when you both follow each other. Strangers can't slide into your inbox."],
+  ["★", "Learn it, then prove it", "Pass a course's timed exam to earn a badge and a certificate anyone can check. Badges show on your profile and count as certifications."],
+  ["✦", "Celebrate together", "Tag verified colleagues in your posts, show up in your company's team photos, and get cheered on for milestones like a new role or certification."],
+  ["↗", "Grow with your colleagues", "Get recommendations from verified colleagues, earn course badges, and message people who follow you back."],
+];
 
 function Landing() {
   return (
@@ -18,24 +33,42 @@ function Landing() {
        <div aria-hidden className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand-100/70" />
        <div aria-hidden className="absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-accent-100/70" />
        <div className="relative max-w-2xl space-y-4">
-        <p className="inline-flex rounded-full bg-accent-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-accent-700">Verified careers · Transparent hiring</p>
-        <h1 className="text-4xl font-semibold leading-tight text-brand-800">Work history your next employer can trust.</h1>
-        <p className="text-lg text-muted">Employment is confirmed by the companies themselves. Every job shows its salary range and visa terms. Every application shows where it stands, and never sits unanswered for more than 30 days.</p>
-        <div className="flex gap-2"><ButtonLink href="/signup">Join free</ButtonLink><ButtonLink href="/jobs" variant="secondary">Browse jobs</ButtonLink></div>
+        <p className="inline-flex rounded-full bg-accent-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-accent-700">The verified professional network</p>
+        <h1 className="text-4xl font-semibold leading-tight text-brand-800">Grow alongside the people you work with.</h1>
+        <p className="text-lg text-muted">Cohort is a calm professional network where your work history is confirmed by the companies you worked for. Share what you are working on, learn from people in your field, and build a reputation that is real.</p>
+        <div className="flex gap-2"><ButtonLink href="/signup">Join free</ButtonLink><ButtonLink href="/login" variant="secondary">Log in</ButtonLink></div>
        </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          ["Verified by companies", "Your employer approves your role when you join and when you leave."],
-          ["Pay stated up front", "Salary range and visa sponsorship are required on every job."],
-          ["Know where you stand", "Applied, Viewed, Shortlisted, Interview: you see each step with its date."],
+          ["Verified work history", "Your employer confirms your role when you join and when you leave, so your profile is something people can trust."],
+          ["Share and learn", "Post work diaries and blogs, follow people in your industry, and catch up in a calm feed with no ads."],
+          ["No applications lost in silence", "You see each step of your application with its date, and none sits unanswered for more than 30 days."],
         ].map(([t, d], i) => (
           <Card key={t} className="border-t-4 border-t-brand-600">
-            <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-lg text-brand-700">{["✓", "₹", "→"][i]}</span>
+            <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-lg text-brand-700">{["✓", "✎", "⏱"][i]}</span>
             <h2 className="font-semibold text-brand-800">{t}</h2><p className="mt-1 text-sm text-muted">{d}</p>
           </Card>
         ))}
       </div>
+      <section aria-labelledby="different" className="space-y-5">
+        <div className="text-center">
+          <h2 id="different" className="text-2xl font-semibold text-brand-800">What makes Cohort different</h2>
+          <p className="mt-1 text-muted">Built for trust and calm, not noise.</p>
+        </div>
+        <div className="grid gap-x-8 gap-y-6 rounded-2xl bg-white px-6 py-8 ring-1 ring-line sm:grid-cols-2 sm:px-10">
+          {DIFFERENT.map(([icon, t, d]) => (
+            <div key={t} className="flex gap-4">
+              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-50 text-lg text-accent-700 ring-1 ring-accent-100">{icon}</span>
+              <div><h3 className="font-semibold text-brand-800">{t}</h3><p className="mt-1 text-sm text-muted">{d}</p></div>
+            </div>
+          ))}
+        </div>
+        <div className="flex flex-col items-center gap-2 pt-2 text-center">
+          <p className="text-lg font-medium text-brand-800">Your work, confirmed. Your people, close by.</p>
+          <ButtonLink href="/signup">Join Cohort free</ButtonLink>
+        </div>
+      </section>
     </div>
   );
 }
@@ -149,6 +182,7 @@ function Dashboard() {
           </Card>
           <Suggestions />
           <CourseSuggestions />
+          <InviteCard />
           <Card title="Your companies">
             {me.memberships.length ? (
               <ul className="space-y-2 text-sm">
