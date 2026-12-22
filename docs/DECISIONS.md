@@ -317,3 +317,11 @@ Ritwick asked for real jobs "from LinkedIn". LinkedIn's terms ban copying its li
 - JI7. **Closing.** A job the employer takes down closes on the next read ("Taken down by employer" in the console) and reopens if it comes back. A job an admin closed or deleted by hand stays that way. A failed read changes no job and shows the error on the board's row. Removing a board closes its open jobs.
 - JI8. **When.** Each active board is read once every 24 hours, by a timer inside the API (the free host runs no separate worker; `JOB_IMPORT=off` turns it off). The live API sleeps when idle, so the read happens the next time it is awake. "Update now" reads one board at once. At most 150 new jobs per board per read.
 - JI9. **Not copied.** No other site's data is stored beyond what the employer's own public board publishes, and people always apply on the employer's site.
+
+### 22 Dec change: Google and LinkedIn buttons only, no CV upload
+Ritwick: "Remove cv and keep these two buttons [Sign up with LinkedIn, Sign up with Google]. So whoever has linkedin and google details can be fetched from there. Rest info remains same."
+
+- SG1. The CV / LinkedIn PDF upload and its review page are removed (CV3, CV4, CV7, CV8, CV10 no longer apply). Sign-up and log-in show "Continue with Google" and "Continue with LinkedIn"; email and password sign-up stays.
+- SG2. Google and LinkedIn share only name, email and profile photo with other sites, so that is what is filled in; the person adds jobs, education and skills on their profile as before. Both photos become the profile picture.
+- SG3. Each button appears once its keys are set on the API (`GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`, `LINKEDIN_CLIENT_ID` + `LINKEDIN_CLIENT_SECRET`). Redirect URLs: `https://procohort.com/api/auth/google/callback` and `https://procohort.com/api/auth/linkedin/callback`.
+- SG4. "Pending verification" for jobs at companies not on Cohort (CV5, CV6, CV9) is unchanged.

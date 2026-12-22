@@ -206,10 +206,7 @@ function Experience() {
   const body = { title: f.title, employmentType: f.employmentType, location: f.location || null, startDate: f.startDate, endDate: f.isCurrent ? null : f.endDate || null, isCurrent: f.isCurrent };
   return (
     <Card title="Work experience" actions={!adding && stage === "working" && (
-      <span className="flex gap-2">
-        <ButtonLink href="/me/import" variant="secondary">Import from CV</ButtonLink>
-        <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>Add</Button>
-      </span>
+      <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>Add</Button>
     )}>
       <p className="mb-3 text-sm text-muted">Each entry goes to the company for approval. If they do not answer in 14 days it shows as Not verified by company. Jobs at companies that are not on Cohort yet show as {OUTSIDE_ENTRY_LABEL}.</p>
       {adding && (
@@ -409,7 +406,6 @@ function MeInner() {
   return (
     <div className="space-y-6">
       <PageHeader title="Edit your profile" subtitle="Each section saves on its own." actions={<ButtonLink href="/me" variant="secondary">Done, view profile</ButtonLink>} />
-      {sp.has("imported") && <Alert tone="good">Added from your CV. Check each section below; jobs at companies not on Cohort show as {OUTSIDE_ENTRY_LABEL}.</Alert>}
       {welcome && <Alert tone="good">Welcome! We sent a verification link to {me.account.email}. Meanwhile, fill in your profile: it is your resume when you apply.</Alert>}
       {me.applyReadiness.length > 0 && <Alert tone="warn">To apply for jobs: {me.applyReadiness.join("; ")}.</Alert>}
       <ProfilePicture />
