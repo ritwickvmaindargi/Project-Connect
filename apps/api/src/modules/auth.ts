@@ -4,7 +4,7 @@ import {
   ChangePasswordSchema,
   ForgotPasswordSchema,
   GoogleLoginSchema,
-  LinkedInCompleteSchema,
+  SocialCompleteSchema,
   LoginSchema,
   ResetPasswordSchema,
   SignupSchema,
@@ -14,7 +14,7 @@ import { config } from "../config.js";
 import type { Db } from "../db/index.js";
 import { createSession, requireUser, SESSION_COOKIE, setSessionCookie } from "../lib/auth.js";
 import { hashPassword, newToken, sha256, verifyPassword } from "../lib/crypto.js";
-import { badRequest, conflict, HttpError, unauthorized } from "../lib/errors.js";
+import { badRequest, conflict, HttpError, notFound, unauthorized } from "../lib/errors.js";
 import { acceptInvite } from "../lib/invite.js";
 import { sendEmail } from "../lib/mailer.js";
 import { storeImage } from "../lib/media.js";
@@ -37,34 +37,72 @@ async function recordConsents(db: Db, userId: string) {
   }
 }
 
-// ---- Sign in with LinkedIn (21 Dec) ------------------------------------------------------------
-// LinkedIn's OpenID Connect sign-in shares name, email and profile photo only; work history is not available
-// to apps outside LinkedIn's partner programmes, so it comes from the LinkedIn PDF or a CV instead (DECISIONS CV1).
-const LI_STATE_COOKIE = "li_state";
-const linkedinRedirectUri = () => `${config.webOrigin}/api/auth/linkedin/callback`;
+// ---- Continue with Google / LinkedIn (21-22 Dec, Ritwick) ---------------------------------------
+// Both sign-ins share name, email and profile photo only; work history is added on Cohort (DECISIONS CV1, SG1).
+// Web flow: /auth/<provider>/start redirects to the provider, which sends the person back to /callback.
+type Provider = "google" | "linkedin";
+interface SocialUser { sub: string; name: string | null; email: string | null; emailVerified: boolean; picture: string | null }
+
+const STATE_COOKIE = "social_state";
+const redirectUri = (p: Provider) => `${config.webOrigin}/api/auth/${p}/callback`;
 const safePath = (p: unknown) => (typeof p === "string" && /^\/(?!\/)[\w\-./?=&%]*$/.test(p) ? p : null);
+const PROVIDERS: Record<Provider, {
+  enabled: () => boolean;
+  authorizeUrl: (state: string) => string;
+  exchange: (code: string) => Promise<SocialUser | null>;
+  column: "google_sub" | "linkedin_sub";
+  pictureHost: RegExp;
+}> = {
+  google: {
+    enabled: () => !!(config.googleClientId && config.googleClientSecret),
+    authorizeUrl: (state) => `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: config.googleClientId, redirect_uri: redirectUri("google"), response_type: "code", scope: "openid email profile", state, prompt: "select_account" })}`,
+    exchange: async (code) => {
+      const tok = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri("google"), client_id: config.googleClientId, client_secret: config.googleClientSecret }),
+        signal: AbortSignal.timeout(10_000),
+      }).catch(() => null);
+      if (!tok?.ok) return null;
+      const { id_token } = (await tok.json()) as { id_token?: string };
+      if (!id_token) return null;
+      const ticket = await new OAuth2Client(config.googleClientId).verifyIdToken({ idToken: id_token, audience: config.googleClientId }).catch(() => null);
+      const p = ticket?.getPayload();
+      if (!p?.sub) return null;
+      return { sub: p.sub, name: p.name ?? null, email: p.email?.toLowerCase() ?? null, emailVerified: !!p.email_verified, picture: p.picture ?? null };
+    },
+    column: "google_sub",
+    pictureHost: /^https:\/\/[a-z0-9.-]*googleusercontent\.com\//i,
+  },
+  linkedin: {
+    enabled: () => !!(config.linkedinClientId && config.linkedinClientSecret),
+    authorizeUrl: (state) => `https://www.linkedin.com/oauth/v2/authorization?${new URLSearchParams({ response_type: "code", client_id: config.linkedinClientId, redirect_uri: redirectUri("linkedin"), state, scope: "openid profile email" })}`,
+    exchange: async (code) => {
+      const tok = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri("linkedin"), client_id: config.linkedinClientId, client_secret: config.linkedinClientSecret }),
+        signal: AbortSignal.timeout(10_000),
+      }).catch(() => null);
+      if (!tok?.ok) return null;
+      const { access_token } = (await tok.json()) as { access_token?: string };
+      if (!access_token) return null;
+      const me = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { authorization: `Bearer ${access_token}` }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      if (!me?.ok) return null;
+      const u = (await me.json()) as { sub?: string; name?: string; given_name?: string; family_name?: string; email?: string; email_verified?: boolean; picture?: string };
+      if (!u?.sub) return null;
+      const name = (u.name ?? [u.given_name, u.family_name].filter(Boolean).join(" ")).trim() || null;
+      return { sub: u.sub, name, email: u.email?.toLowerCase() ?? null, emailVerified: !!u.email_verified, picture: u.picture ?? null };
+    },
+    column: "linkedin_sub",
+    pictureHost: /^https:\/\/[a-z0-9.-]*licdn\.com\//i,
+  },
+};
+const isProvider = (p: unknown): p is Provider => p === "google" || p === "linkedin";
 
-interface LinkedInUser { sub: string; name?: string; given_name?: string; family_name?: string; email?: string; email_verified?: boolean; picture?: string }
-
-async function linkedinUser(code: string): Promise<LinkedInUser | null> {
-  const tok = await fetch("https://www.linkedin.com/oauth/v2/accessToken", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: linkedinRedirectUri(), client_id: config.linkedinClientId, client_secret: config.linkedinClientSecret }),
-    signal: AbortSignal.timeout(10_000),
-  }).catch(() => null);
-  if (!tok?.ok) return null;
-  const { access_token } = (await tok.json()) as { access_token?: string };
-  if (!access_token) return null;
-  const me = await fetch("https://api.linkedin.com/v2/userinfo", { headers: { authorization: `Bearer ${access_token}` }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
-  if (!me?.ok) return null;
-  const u = (await me.json()) as LinkedInUser;
-  return u?.sub ? u : null;
-}
-
-/** LinkedIn's photo becomes the profile picture, re-encoded like any upload. Best effort: no photo is fine. */
-async function importPicture(db: Db, userId: string, url: string | null) {
-  if (!url || !/^https:\/\/[a-z0-9.-]*licdn\.com\//i.test(url)) return;
+/** The provider's photo becomes the profile picture, re-encoded like any upload. Best effort: no photo is fine. */
+async function importPicture(db: Db, userId: string, url: string | null, host: RegExp) {
+  if (!url || !host.test(url)) return;
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(8_000) });
     if (!r.ok) return;
@@ -81,70 +119,77 @@ export default async function authRoutes(app: FastifyInstance) {
   const db = app.db;
 
   app.get("/auth/providers", { schema: doc({ tags, summary: "Which outside sign-in options are switched on", auth: false }) }, async () => ({
-    google: !!config.googleClientId,
-    linkedin: !!(config.linkedinClientId && config.linkedinClientSecret),
+    google: PROVIDERS.google.enabled(),
+    linkedin: PROVIDERS.linkedin.enabled(),
   }));
 
-  app.get("/auth/linkedin/start", { schema: doc({ tags, summary: "Start Sign in with LinkedIn (redirects to LinkedIn)", auth: false }), ...authRate }, async (req, reply) => {
-    if (!config.linkedinClientId || !config.linkedinClientSecret) return reply.redirect(`${config.webOrigin}/login?linkedin=off`);
+  app.get("/auth/:provider/start", { schema: doc({ tags, summary: "Start Continue with Google or LinkedIn (redirects to the provider)", auth: false }), ...authRate }, async (req, reply) => {
+    const provider = (req.params as any).provider;
+    if (!isProvider(provider)) throw notFound("Sign-in option");
+    if (!PROVIDERS[provider].enabled()) return reply.redirect(`${config.webOrigin}/login?social=off`);
     const state = newToken();
     const next = safePath((req.query as any)?.next);
-    reply.setCookie(LI_STATE_COOKIE, JSON.stringify({ state, next }), { httpOnly: true, sameSite: "lax", secure: config.cookieSecure, path: "/", maxAge: 600 });
-    const q = new URLSearchParams({ response_type: "code", client_id: config.linkedinClientId, redirect_uri: linkedinRedirectUri(), state, scope: "openid profile email" });
-    return reply.redirect(`https://www.linkedin.com/oauth/v2/authorization?${q}`);
+    reply.setCookie(STATE_COOKIE, JSON.stringify({ state, next, provider }), { httpOnly: true, sameSite: "lax", secure: config.cookieSecure, path: "/", maxAge: 600 });
+    return reply.redirect(PROVIDERS[provider].authorizeUrl(state));
   });
 
-  app.get("/auth/linkedin/callback", { schema: doc({ tags, summary: "LinkedIn sends the person back here", auth: false }), ...authRate }, async (req, reply) => {
+  app.get("/auth/:provider/callback", { schema: doc({ tags, summary: "Google or LinkedIn sends the person back here", auth: false }), ...authRate }, async (req, reply) => {
+    const provider = (req.params as any).provider;
+    if (!isProvider(provider)) throw notFound("Sign-in option");
+    const P = PROVIDERS[provider];
     const q = req.query as { code?: string; state?: string; error?: string };
-    const fail = (why: string) => reply.redirect(`${config.webOrigin}/login?linkedin=${why}`);
-    let saved: { state?: string; next?: string | null } = {};
-    try { saved = JSON.parse(req.cookies[LI_STATE_COOKIE] ?? "{}"); } catch { /* treated as a bad state */ }
-    reply.clearCookie(LI_STATE_COOKIE, { path: "/" });
+    const fail = (why: string) => reply.redirect(`${config.webOrigin}/login?social=${why}&via=${provider}`);
+    let saved: { state?: string; next?: string | null; provider?: string } = {};
+    try { saved = JSON.parse(req.cookies[STATE_COOKIE] ?? "{}"); } catch { /* treated as a bad state */ }
+    reply.clearCookie(STATE_COOKIE, { path: "/" });
     if (q.error) return fail("cancelled");
-    if (!q.code || !q.state || q.state !== saved.state) return fail("failed");
-    const li = await linkedinUser(q.code);
-    if (!li) return fail("failed");
-    const email = li.email?.toLowerCase() ?? null;
-    // Link to an existing account by email only when LinkedIn has verified that email.
-    const [u] = await db<{ id: string; status: string; linkedin_sub: string | null }[]>`
-      SELECT id, status, linkedin_sub FROM users WHERE linkedin_sub = ${li.sub} ${email && li.email_verified ? db`OR email = ${email}` : db``}
-      ORDER BY (linkedin_sub = ${li.sub}) DESC NULLS LAST LIMIT 1`;
+    if (!q.code || !q.state || q.state !== saved.state || saved.provider !== provider) return fail("failed");
+    const pu = await P.exchange(q.code);
+    if (!pu) return fail("failed");
+    const email = pu.email;
+    // Link to an existing account by email only when the provider has verified that email.
+    const col = db(P.column);
+    const [u] = await db<{ id: string; status: string; sub: string | null }[]>`
+      SELECT id, status, ${col} AS sub FROM users WHERE ${col} = ${pu.sub} ${email && pu.emailVerified ? db`OR email = ${email}` : db``}
+      ORDER BY (${col} = ${pu.sub}) DESC NULLS LAST LIMIT 1`;
     if (u) {
       if (u.status !== "active") return fail("suspended");
-      if (!u.linkedin_sub) await db`UPDATE users SET linkedin_sub = ${li.sub}, email_verified_at = coalesce(email_verified_at, now()) WHERE id = ${u.id}`;
+      if (!u.sub) await db`UPDATE users SET ${col} = ${pu.sub}, email_verified_at = coalesce(email_verified_at, now()) WHERE id = ${u.id}`;
       const s = await createSession(db, u.id, req.headers["user-agent"]);
       setSessionCookie(reply, s.token, s.expires);
       return reply.redirect(`${config.webOrigin}${saved.next ?? "/"}`);
     }
     if (!email) return fail("no_email");
     const [taken] = await db`SELECT 1 FROM users WHERE email = ${email}`;
-    if (taken) return fail("email_unverified"); // an account exists but LinkedIn has not verified this email
-    // New member: hold LinkedIn's details while they choose their career stage, confirm 18+ and accept the terms.
+    if (taken) return fail("email_unverified"); // an account exists but the provider has not verified this email
+    // New member: hold the provider's details while they choose their career stage, confirm 18+ and accept the terms.
     const token = newToken();
-    const name = (li.name ?? [li.given_name, li.family_name].filter(Boolean).join(" ")).trim() || email.split("@")[0];
+    const name = (pu.name ?? email.split("@")[0]).slice(0, 100);
     await db`INSERT INTO pending_social_signups (token_hash, provider, subject, email, email_verified, name, picture_url, expires_at)
-             VALUES (${sha256(token)}, 'linkedin', ${li.sub}, ${email}, ${!!li.email_verified}, ${name.slice(0, 100)}, ${li.picture ?? null}, now() + interval '30 minutes')`;
+             VALUES (${sha256(token)}, ${provider}, ${pu.sub}, ${email}, ${pu.emailVerified}, ${name}, ${pu.picture}, now() + interval '30 minutes')`;
     const next = saved.next ? `&next=${encodeURIComponent(saved.next)}` : "";
-    return reply.redirect(`${config.webOrigin}/signup?linkedin=${token}${next}`);
+    return reply.redirect(`${config.webOrigin}/signup?social=${token}${next}`);
   });
 
-  app.get("/auth/linkedin/pending/:token", { schema: doc({ tags, summary: "Name, email and photo LinkedIn gave for a sign-up in progress", auth: false }), ...authRate }, async (req) => {
+  app.get("/auth/social/pending/:token", { schema: doc({ tags, summary: "Name, email and photo Google or LinkedIn gave for a sign-up in progress", auth: false }), ...authRate }, async (req) => {
     const token = String((req.params as any).token ?? "");
-    const [p] = await db`SELECT name, email, picture_url FROM pending_social_signups WHERE token_hash = ${sha256(token)} AND used_at IS NULL AND expires_at > now()`;
-    if (!p) throw badRequest("This LinkedIn sign-in has expired. Please try again.");
-    return { name: p.name, email: p.email, pictureUrl: p.picture_url };
+    const [p] = await db`SELECT provider, name, email, picture_url FROM pending_social_signups WHERE token_hash = ${sha256(token)} AND used_at IS NULL AND expires_at > now()`;
+    if (!p) throw badRequest("This sign-in has expired. Please try again.");
+    return { provider: p.provider, name: p.name, email: p.email, pictureUrl: p.picture_url };
   });
 
-  app.post("/auth/linkedin/complete", { schema: doc({ tags, summary: "Finish signing up with LinkedIn", body: LinkedInCompleteSchema, auth: false }), ...authRate }, async (req, reply) => {
-    const b = parse(LinkedInCompleteSchema, req.body);
+  app.post("/auth/social/complete", { schema: doc({ tags, summary: "Finish signing up with Google or LinkedIn", body: SocialCompleteSchema, auth: false }), ...authRate }, async (req, reply) => {
+    const b = parse(SocialCompleteSchema, req.body);
     const [p] = await db`SELECT * FROM pending_social_signups WHERE token_hash = ${sha256(b.token)} AND used_at IS NULL AND expires_at > now()`;
-    if (!p) throw badRequest("This LinkedIn sign-in has expired. Please try again.");
-    const [exists] = await db`SELECT 1 FROM users WHERE email = ${p.email} OR linkedin_sub = ${p.subject}`;
+    if (!p || !isProvider(p.provider)) throw badRequest("This sign-in has expired. Please try again.");
+    const P = PROVIDERS[p.provider as Provider];
+    const col = db(P.column);
+    const [exists] = await db`SELECT 1 FROM users WHERE email = ${p.email} OR ${col} = ${p.subject}`;
     if (exists) throw conflict("An account with this email already exists. Log in instead.");
     const userId = await db.begin(async (tx) => {
       await tx`UPDATE pending_social_signups SET used_at = now() WHERE id = ${p.id}`;
       const [n] = await tx<{ id: string }[]>`
-        INSERT INTO users (email, linkedin_sub, email_verified_at, terms_accepted_at, age_confirmed_at, adult_confirmed_at)
+        INSERT INTO users (email, ${col}, email_verified_at, terms_accepted_at, age_confirmed_at, adult_confirmed_at)
         VALUES (${p.email}, ${p.subject}, ${p.email_verified ? new Date() : null}, now(), now(), now()) RETURNING id`;
       await tx`INSERT INTO employee_profiles (user_id, name, career_stage) VALUES (${n.id}, ${p.name}, ${b.careerStage})`;
       await recordConsents(tx, n.id);
@@ -152,7 +197,7 @@ export default async function authRoutes(app: FastifyInstance) {
       await acceptInvite(tx, n.id, b.inviteCode);
       return n.id;
     });
-    await importPicture(db, userId, p.picture_url);
+    await importPicture(db, userId, p.picture_url, P.pictureHost);
     const s = await createSession(db, userId, req.headers["user-agent"]);
     setSessionCookie(reply, s.token, s.expires);
     reply.code(201);

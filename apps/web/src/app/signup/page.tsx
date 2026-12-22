@@ -7,7 +7,7 @@ import { api, safeNext } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { useSession } from "@/lib/session";
 import { Alert, Avatar, Button, Card, Checkbox, ErrorText, Field, TextInput } from "@/components/ui";
-import { clearDraft, CvPickButton, type Draft, draftCounts, LinkedInButton, LinkedInPdfHelp, readCvFile, saveDraft, useLinkedInEnabled } from "@/components/cv-import";
+import { PROVIDER_NAME, type SocialProvider, SocialButtons } from "@/components/social-signin";
 
 export default function Signup() {
   const router = useRouter();
@@ -30,47 +30,26 @@ export default function Signup() {
   }, []);
   // Already a member: an invite link just opens the home page.
   useEffect(() => { if (me && invite) router.replace("/"); }, [me, invite, router]);
-  // 21 Dec: sign up with LinkedIn or with a CV.
-  const linkedinOn = useLinkedInEnabled();
-  const [li, setLi] = useState<{ token: string; name: string; email: string; pictureUrl: string | null } | null>(null);
-  const [liError, setLiError] = useState<string | null>(null);
+  // 22 Dec: Continue with Google or LinkedIn. A new member comes back here to finish sign-up.
+  const [social, setSocial] = useState<{ token: string; provider: SocialProvider; name: string; email: string; pictureUrl: string | null } | null>(null);
+  const [socialError, setSocialError] = useState<string | null>(null);
   useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get("linkedin");
+    const token = new URLSearchParams(window.location.search).get("social");
     if (!token) return;
-    api<{ name: string; email: string; pictureUrl: string | null }>(`/auth/linkedin/pending/${encodeURIComponent(token)}`)
-      .then((p) => setLi({ token, ...p }))
-      .catch((e) => setLiError(e.message));
+    api<{ provider: SocialProvider; name: string; email: string; pictureUrl: string | null }>(`/auth/social/pending/${encodeURIComponent(token)}`)
+      .then((p) => setSocial({ token, ...p }))
+      .catch((e) => setSocialError(e.message));
   }, []);
-  const [cv, setCv] = useState<Draft | null>(null);
-  const [cvBusy, setCvBusy] = useState(false);
-  const [cvError, setCvError] = useState<string | null>(null);
-  const pickCv = async (file: File) => {
-    setCvBusy(true);
-    setCvError(null);
-    try {
-      const d = await readCvFile(file);
-      setCv(d);
-      setF((x) => ({ ...x, name: x.name || d.name || "", email: x.email || d.email || "" }));
-    } catch (e: any) {
-      setCvError(e?.message ?? "We could not read that file");
-    } finally {
-      setCvBusy(false);
-    }
-  };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(async () => {
       const inviteCode = invite?.inviter ? { inviteCode: invite.code } : {};
-      if (li) {
-        await api("/auth/linkedin/complete", { body: { token: li.token, careerStage: f.careerStage, confirmAge18: f.confirmAge18, acceptTerms: f.acceptTerms, ...inviteCode } });
-        await refresh();
-        router.push(safeNext() ?? "/me/import?from=linkedin");
-        return;
+      if (social) {
+        await api("/auth/social/complete", { body: { token: social.token, careerStage: f.careerStage, confirmAge18: f.confirmAge18, acceptTerms: f.acceptTerms, ...inviteCode } });
+      } else {
+        await api("/auth/signup", { body: { ...f, ...inviteCode } });
       }
-      await api("/auth/signup", { body: { ...f, ...inviteCode } });
       await refresh();
-      if (cv) { saveDraft(cv); router.push("/me/import"); return; }
-      clearDraft();
       router.push(safeNext() ?? "/me?welcome=1");
     });
   };
@@ -89,30 +68,13 @@ export default function Signup() {
       <Card>
         <h1 className="mb-1 text-xl font-semibold text-brand-800">Join Cohort</h1>
         <p className="mb-4 text-sm text-muted">For professionals in IT, marketing, HR, finance, sales and more. Companies join through their employees.</p>
-        {liError && <div className="mb-4"><Alert tone="warn">{liError}</Alert></div>}
-        {!li && (
-          <div className="mb-4 space-y-2">
-            {linkedinOn && <LinkedInButton>Continue with LinkedIn</LinkedInButton>}
-            {!cv ? (
-              <>
-                <CvPickButton onPick={pickCv} busy={cvBusy}>Sign up with your CV or LinkedIn PDF</CvPickButton>
-                {cvError && <p role="alert" className="text-sm text-red-700">{cvError}</p>}
-                <LinkedInPdfHelp />
-              </>
-            ) : (
-              <Alert tone="good">
-                From your {cv.source === "linkedin_pdf" ? "LinkedIn PDF" : "CV"} we found {draftCounts(cv) || "your details"}. Add a password below; next you&apos;ll check everything before it goes on your profile.
-                {" "}<button type="button" className="underline" onClick={() => setCv(null)}>Remove</button>
-              </Alert>
-            )}
-            <p className="pt-1 text-center text-xs text-muted">or sign up with your email</p>
-          </div>
-        )}
+        {socialError && <div className="mb-4"><Alert tone="warn">{socialError}</Alert></div>}
+        {!social && <SocialButtons or="or sign up with your email" />}
         <form onSubmit={submit} className="space-y-4" noValidate>
-          {li ? (
+          {social ? (
             <div className="flex items-center gap-3 rounded-md bg-canvas px-3 py-2">
-              <Avatar src={li.pictureUrl} name={li.name} size={44} />
-              <div className="text-sm"><p className="font-semibold">{li.name}</p><p className="text-muted">{li.email} · from LinkedIn</p></div>
+              <Avatar src={social.pictureUrl} name={social.name} size={44} />
+              <div className="text-sm"><p className="font-semibold">{social.name}</p><p className="text-muted">{social.email} · from {PROVIDER_NAME[social.provider]}</p></div>
             </div>
           ) : (
             <>
@@ -135,7 +97,7 @@ export default function Signup() {
           <Checkbox label={"I am 18 or over"} checked={f.confirmAge18} onChange={(e) => setF({ ...f, confirmAge18: e.target.checked })} />
           <Checkbox label={<>I accept the <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link></>} checked={f.acceptTerms} onChange={(e) => setF({ ...f, acceptTerms: e.target.checked })} />
           <ErrorText error={error} />
-          <Button type="submit" busy={busy} className="w-full">{li ? "Join with LinkedIn" : "Create account"}</Button>
+          <Button type="submit" busy={busy} className="w-full">{social ? `Join with ${PROVIDER_NAME[social.provider]}` : "Create account"}</Button>
         </form>
         <p className="mt-4 text-center text-sm text-muted">Already a member? <Link href={loginHref} className="text-brand-700 underline">Log in</Link></p>
         <p className="mt-2 text-center text-xs text-muted">Freelancer and individual recruiter accounts are not supported. Recruiters join as members of a verified company or agency.</p>

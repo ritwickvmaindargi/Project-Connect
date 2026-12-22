@@ -60,9 +60,8 @@ export default function Privacy() {
       <H2 id="collect">2. What we collect</H2>
       <p>We collect only what you give us, what the service needs to work, and what companies confirm about you:</p>
       <ul className="list-disc space-y-1 pl-5">
-        <li><b>Account:</b> email address, password (stored only as a one-way hash), or your Google or LinkedIn account ID if you sign in with one of them (from LinkedIn we receive only your name, email address and profile photo); your confirmation that you are 18 or over, and that you accepted our terms and this policy, with the date.</li>
+        <li><b>Account:</b> email address, password (stored only as a one-way hash), or your Google or LinkedIn account ID if you sign in with one of them (from them we receive only your name, email address and profile photo); your confirmation that you are 18 or over, and that you accepted our terms and this policy, with the date.</li>
         <li><b>Profile:</b> name, photo, headline, location, industry and role, summary, skills, education, certifications, career stage (for example Student or Fresher), and an optional phone number.</li>
-        <li><b>CV or LinkedIn profile PDF:</b> if you upload one to fill in your profile, we read it to suggest entries and then discard the file; we keep only the entries you choose to add.</li>
         <li><b>Work history:</b> the employment entries you add (jobs at companies not on Cohort are shown as Pending verification), the company&apos;s decision to confirm or reject them, and a history of every change. If you verify a work email to join a company page, we keep that work email.</li>
         <li><b>Jobs:</b> your applications, the note you send with them, a copy of your profile at the time you applied, status updates, saved jobs, your Open to work settings, interview invitations and your replies, and when you click to apply on an employer&apos;s own site for a job Cohort lists.</li>
         <li><b>Content and activity:</b> diaries, blogs, achievements, pictures, comments, likes, reshares, people you tag, off-topic flags, follows, blocks, mutes and reports you file.</li>

@@ -8,6 +8,8 @@ export const config = {
   webOrigin: env.WEB_ORIGIN ?? "http://localhost:3000",
   cookieSecure: env.COOKIE_SECURE === "true",
   googleClientId: env.GOOGLE_CLIENT_ID ?? "",
+  // Continue with Google on the website needs the client secret too. Redirect URL: <WEB_ORIGIN>/api/auth/google/callback
+  googleClientSecret: env.GOOGLE_CLIENT_SECRET ?? "",
   // Sign in with LinkedIn (OpenID Connect). Both empty = the LinkedIn button is hidden. Redirect URL to register
   // in the LinkedIn app: <WEB_ORIGIN>/api/auth/linkedin/callback
   linkedinClientId: env.LINKEDIN_CLIENT_ID ?? "",
