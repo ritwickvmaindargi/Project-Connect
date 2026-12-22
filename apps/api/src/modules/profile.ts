@@ -263,6 +263,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       await tx`DELETE FROM follows WHERE follower_user_id = ${u.id} OR (target_type = 'user' AND target_id = ${u.id})`;
       await tx`DELETE FROM profile_skills WHERE user_id = ${u.id}`;
       await tx`DELETE FROM education WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM outside_employment WHERE user_id = ${u.id}`;
       await tx`DELETE FROM certifications WHERE user_id = ${u.id}`;
       await tx`DELETE FROM notifications WHERE user_id = ${u.id}`;
       // P10: personal posts and comments are deleted; blogs written for a company stay with the company.

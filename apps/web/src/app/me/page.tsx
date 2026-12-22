@@ -3,12 +3,12 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ProfileView } from "@/components/ProfileView";
-import { CAREER_STAGES, CAREER_STAGE_LABELS, EMPLOYMENT_TYPES, LIMITS } from "@connect/shared";
+import { CAREER_STAGES, CAREER_STAGE_LABELS, EMPLOYMENT_TYPES, LIMITS, OUTSIDE_ENTRY_LABEL } from "@connect/shared";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { isStaff, useSession } from "@/lib/session";
 import { industryOptions, locationOptions, roleOptions, useTaxonomy } from "@/lib/taxonomy";
-import { Alert, Avatar, Button, ButtonLink, Card, Checkbox, ErrorText, ImagePickButton, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
+import { Alert, Avatar, Badge, Button, ButtonLink, Card, Checkbox, ErrorText, ImagePickButton, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
 import { CompanyPicker } from "@/components/CompanyPicker";
 import { EntryStatus, label } from "@/components/status";
@@ -185,25 +185,43 @@ function Experience() {
   const { me, refresh } = useSession();
   const [adding, setAdding] = useState(false);
   const [company, setCompany] = useState<{ id: string; name: string } | null>(null);
+  // 21 Dec (Ritwick): a company that is not on Cohort yet; the job shows as Pending verification.
+  const [notOnCohort, setNotOnCohort] = useState(false);
+  const [companyName, setCompanyName] = useState("");
   const [f, setF] = useState({ title: "", employmentType: "full_time", location: "", startDate: "", endDate: "", isCurrent: true });
   const { busy, error, run } = useAction();
   const fe = error?.fields ?? {};
   const entries = me!.profile.experience;
+  const outside = me!.profile.outsideExperience ?? [];
   // 17 Dec: Freshers and Students cannot add work experience.
   const stage = me!.profile.careerStage as keyof typeof CAREER_STAGE_LABELS;
-  if (stage !== "working" && entries.length === 0) {
+  if (stage !== "working" && entries.length === 0 && outside.length === 0) {
     return (
       <Card title="Work experience">
         <p className="text-sm text-muted">As a {CAREER_STAGE_LABELS[stage]} you do not add work experience, and you can apply for jobs without it. Once you start working, change your career stage to Working professional above to add your job.</p>
       </Card>
     );
   }
+  const reset = () => { setAdding(false); setCompany(null); setNotOnCohort(false); setCompanyName(""); };
+  const body = { title: f.title, employmentType: f.employmentType, location: f.location || null, startDate: f.startDate, endDate: f.isCurrent ? null : f.endDate || null, isCurrent: f.isCurrent };
   return (
-    <Card title="Work experience" actions={!adding && stage === "working" && <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>Add</Button>}>
-      <p className="mb-3 text-sm text-muted">Each entry goes to the company for approval. If they do not answer in 14 days it shows as Not verified by company.</p>
+    <Card title="Work experience" actions={!adding && stage === "working" && (
+      <span className="flex gap-2">
+        <ButtonLink href="/me/import" variant="secondary">Import from CV</ButtonLink>
+        <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>Add</Button>
+      </span>
+    )}>
+      <p className="mb-3 text-sm text-muted">Each entry goes to the company for approval. If they do not answer in 14 days it shows as Not verified by company. Jobs at companies that are not on Cohort yet show as {OUTSIDE_ENTRY_LABEL}.</p>
       {adding && (
         <div className="mb-4 space-y-3 rounded-md border border-line p-4">
-          <CompanyPicker value={company} onChange={setCompany} />
+          {notOnCohort ? (
+            <TextInput label="Company name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} error={fe.companyName} hint={`Not on Cohort yet, so this job shows as ${OUTSIDE_ENTRY_LABEL}.`} />
+          ) : (
+            <CompanyPicker value={company} onChange={setCompany} />
+          )}
+          {!company && (
+            <Checkbox label="My company is not on Cohort yet" checked={notOnCohort} onChange={(e) => setNotOnCohort(e.target.checked)} />
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <TextInput label="Title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} error={fe.title} />
             <Select label="Employment type" value={f.employmentType} onChange={(e) => setF({ ...f, employmentType: e.target.value })} options={typeOptions} />
@@ -214,15 +232,22 @@ function Experience() {
           <Checkbox label="I currently work here" checked={f.isCurrent} onChange={(e) => setF({ ...f, isCurrent: e.target.checked })} />
           <ErrorText error={error} />
           <div className="flex gap-2">
-            <Button busy={busy} disabled={!company} onClick={() => run(async () => {
-              await api("/me/employment", { body: { companyId: company!.id, title: f.title, employmentType: f.employmentType, location: f.location || null, startDate: f.startDate, endDate: f.isCurrent ? null : f.endDate || null, isCurrent: f.isCurrent } });
-              setAdding(false); setCompany(null); await refresh();
-            })}>Send for approval</Button>
-            <Button variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
+            {notOnCohort ? (
+              <Button busy={busy} disabled={!companyName.trim()} onClick={() => run(async () => {
+                await api("/me/outside-employment", { body: { companyName, ...body } });
+                reset(); await refresh();
+              })}>Add</Button>
+            ) : (
+              <Button busy={busy} disabled={!company} onClick={() => run(async () => {
+                await api("/me/employment", { body: { companyId: company!.id, ...body } });
+                reset(); await refresh();
+              })}>Send for approval</Button>
+            )}
+            <Button variant="ghost" onClick={reset}>Cancel</Button>
           </div>
         </div>
       )}
-      {entries.length === 0 && !adding && <p className="text-sm text-muted">No entries yet.</p>}
+      {entries.length === 0 && outside.length === 0 && !adding && <p className="text-sm text-muted">No entries yet.</p>}
       <ul className="divide-y divide-line">
         {entries.map((e: any) => (
           <li key={e.id} className="py-3">
@@ -236,8 +261,61 @@ function Experience() {
             <EntryActions e={e} onDone={refresh} />
           </li>
         ))}
+        {outside.map((o: any) => <OutsideEntry key={o.id} o={o} onDone={refresh} />)}
       </ul>
     </Card>
+  );
+}
+
+/** A job at a company not on Cohort (21 Dec): edit, delete, or send it to the company once it has joined. */
+function OutsideEntry({ o, onDone }: { o: any; onDone: () => Promise<void> | void }) {
+  const [editing, setEditing] = useState(false);
+  const [f, setF] = useState({ companyName: o.companyName, title: o.title, employmentType: o.employmentType, location: o.location ?? "", startDate: o.startDate, endDate: o.endDate ?? "", isCurrent: o.isCurrent });
+  const { busy, error, run } = useAction();
+  const fe = error?.fields ?? {};
+  return (
+    <li className="py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="font-medium">{o.title}</div>
+          <div className="text-sm text-muted">{o.companyName} · {label("employmentType", o.employmentType)} · {fmtDate(o.startDate)} – {o.isCurrent ? "Present" : fmtDate(o.endDate)}</div>
+        </div>
+        <Badge tone="info">{OUTSIDE_ENTRY_LABEL}</Badge>
+      </div>
+      {o.companyOnCohort && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-brand-50 px-3 py-2 text-sm">
+          <span>{o.companyOnCohort.name} is on Cohort now. Send this job to them to verify.</span>
+          <Button size="sm" busy={busy} onClick={() => run(async () => { await api(`/me/outside-employment/${o.id}/move`, { body: { companyId: o.companyOnCohort.id } }); await onDone(); })}>Send for approval</Button>
+        </div>
+      )}
+      {editing ? (
+        <div className="mt-2 space-y-3 rounded-md border border-line p-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextInput label="Company name" value={f.companyName} onChange={(e) => setF({ ...f, companyName: e.target.value })} error={fe.companyName} />
+            <TextInput label="Title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} error={fe.title} />
+            <Select label="Employment type" value={f.employmentType} onChange={(e) => setF({ ...f, employmentType: e.target.value })} options={typeOptions} />
+            <TextInput label="Location" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} />
+            <TextInput label="Start date" type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} error={fe.startDate} />
+            {!f.isCurrent && <TextInput label="End date" type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} error={fe.endDate} />}
+          </div>
+          <Checkbox label="I currently work here" checked={f.isCurrent} onChange={(e) => setF({ ...f, isCurrent: e.target.checked })} />
+          <ErrorText error={error} />
+          <div className="flex gap-2">
+            <Button size="sm" busy={busy} onClick={() => run(async () => {
+              await api(`/me/outside-employment/${o.id}`, { method: "PUT", body: { ...f, location: f.location || null, endDate: f.isCurrent ? null : f.endDate || null } });
+              setEditing(false); await onDone();
+            })}>Save</Button>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-1 flex gap-1">
+          <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>Edit</Button>
+          <Button size="sm" variant="ghost" busy={busy} onClick={() => run(async () => { await api(`/me/outside-employment/${o.id}`, { method: "DELETE" }); await onDone(); })}>Delete</Button>
+        </div>
+      )}
+      {!editing && <ErrorText error={error} />}
+    </li>
   );
 }
 
@@ -331,6 +409,7 @@ function MeInner() {
   return (
     <div className="space-y-6">
       <PageHeader title="Edit your profile" subtitle="Each section saves on its own." actions={<ButtonLink href="/me" variant="secondary">Done, view profile</ButtonLink>} />
+      {sp.has("imported") && <Alert tone="good">Added from your CV. Check each section below; jobs at companies not on Cohort show as {OUTSIDE_ENTRY_LABEL}.</Alert>}
       {welcome && <Alert tone="good">Welcome! We sent a verification link to {me.account.email}. Meanwhile, fill in your profile: it is your resume when you apply.</Alert>}
       {me.applyReadiness.length > 0 && <Alert tone="warn">To apply for jobs: {me.applyReadiness.join("; ")}.</Alert>}
       <ProfilePicture />
