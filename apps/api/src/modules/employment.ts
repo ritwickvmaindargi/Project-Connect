@@ -14,7 +14,7 @@ import {
 import { audit } from "../lib/audit.js";
 import { requireUser, requireVerified } from "../lib/auth.js";
 import { getCompany, requireCompanyRole, requireVerifiedCompany } from "../lib/company.js";
-import { endCompanyRoles, entryAuditView, getEntry, updateEntry } from "../lib/employment.js";
+import { addEntry, endCompanyRoles, entryAuditView, getEntry, updateEntry } from "../lib/employment.js";
 import { badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
 import { assertCanAddExperience } from "../lib/profile.js";
@@ -49,24 +49,7 @@ export default async function employmentRoutes(app: FastifyInstance) {
     const b = parse(EmploymentCreateSchema, req.body);
     await assertCanAddExperience(db, u.id);
     const c = await getCompany(db, b.companyId);
-    if (c.status === "suspended") throw badRequest("This company is suspended");
-    if (b.isCurrent) {
-      const [dup] = await db`SELECT 1 FROM employment_entries WHERE user_id = ${u.id} AND company_id = ${b.companyId} AND is_current
-                             AND status <> 'rejected' AND exit_status NOT IN ('verified','not_verified')`;
-      if (dup) throw conflict("You already have a current entry at this company");
-    }
-    const entry = await db.begin(async (tx) => {
-      const [e] = await tx`
-        INSERT INTO employment_entries (user_id, company_id, title, employment_type, location, start_date, end_date, is_current)
-        VALUES (${u.id}, ${b.companyId}, ${b.title}, ${b.employmentType}, ${b.location ?? null}, ${b.startDate}, ${b.isCurrent ? null : b.endDate ?? null}, ${b.isCurrent})
-        RETURNING *`;
-      await audit(tx, u.id, "entry.create", "employment_entry", e.id, null, entryAuditView(e));
-      await notify(tx, await companyStaff(tx, c.id, "admin"), "employment_approval_requested", {
-        text: `${await name(u.id)} added ${b.title} at ${c.name} and is waiting for approval.`,
-        link: `/companies/${c.id}/manage?tab=approvals`, entryId: e.id, companyId: c.id,
-      });
-      return e;
-    });
+    const entry = await db.begin((tx) => addEntry(tx, u.id, c, b));
     reply.code(201);
     return { id: entry.id, status: entry.status, companyVerified: c.verification_status === "verified" };
   });

@@ -8,6 +8,10 @@ export const config = {
   webOrigin: env.WEB_ORIGIN ?? "http://localhost:3000",
   cookieSecure: env.COOKIE_SECURE === "true",
   googleClientId: env.GOOGLE_CLIENT_ID ?? "",
+  // Sign in with LinkedIn (OpenID Connect). Both empty = the LinkedIn button is hidden. Redirect URL to register
+  // in the LinkedIn app: <WEB_ORIGIN>/api/auth/linkedin/callback
+  linkedinClientId: env.LINKEDIN_CLIENT_ID ?? "",
+  linkedinClientSecret: env.LINKEDIN_CLIENT_SECRET ?? "",
   smtpUrl: env.SMTP_URL ?? "",
   // Resend (https://resend.com) API key. Preferred over SMTP_URL; needed on Render's free plan, which blocks SMTP.
   resendApiKey: env.RESEND_API_KEY ?? "",

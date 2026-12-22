@@ -28,6 +28,7 @@ import recommendationRoutes from "./modules/recommendations.js";
 import messageRoutes from "./modules/messages.js";
 import talentRoutes from "./modules/talent.js";
 import inviteFriendRoutes from "./modules/invite-friends.js";
+import cvImportRoutes from "./modules/cv-import.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -113,7 +114,7 @@ export async function buildApp(opts: AppOptions) {
     return { ok: true };
   });
 
-  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes, platformJobRoutes, inviteFriendRoutes]) {
+  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes, platformJobRoutes, inviteFriendRoutes, cvImportRoutes]) {
     await app.register(r);
   }
   return app;
