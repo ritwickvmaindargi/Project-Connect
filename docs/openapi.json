@@ -33,11 +33,21 @@
         }
       }
     },
-    "/auth/linkedin/start": {
+    "/auth/{provider}/start": {
       "get": {
-        "summary": "Start Sign in with LinkedIn (redirects to LinkedIn)",
+        "summary": "Start Continue with Google or LinkedIn (redirects to the provider)",
         "tags": [
           "auth"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "provider",
+            "required": true
+          }
         ],
         "responses": {
           "200": {
@@ -46,11 +56,21 @@
         }
       }
     },
-    "/auth/linkedin/callback": {
+    "/auth/{provider}/callback": {
       "get": {
-        "summary": "LinkedIn sends the person back here",
+        "summary": "Google or LinkedIn sends the person back here",
         "tags": [
           "auth"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "provider",
+            "required": true
+          }
         ],
         "responses": {
           "200": {
@@ -59,9 +79,9 @@
         }
       }
     },
-    "/auth/linkedin/pending/{token}": {
+    "/auth/social/pending/{token}": {
       "get": {
-        "summary": "Name, email and photo LinkedIn gave for a sign-up in progress",
+        "summary": "Name, email and photo Google or LinkedIn gave for a sign-up in progress",
         "tags": [
           "auth"
         ],
@@ -82,9 +102,9 @@
         }
       }
     },
-    "/auth/linkedin/complete": {
+    "/auth/social/complete": {
       "post": {
-        "summary": "Finish signing up with LinkedIn",
+        "summary": "Finish signing up with Google or LinkedIn",
         "tags": [
           "auth"
         ],
@@ -9456,231 +9476,11 @@
         }
       }
     },
-    "/import/cv": {
-      "post": {
-        "summary": "Read a CV or LinkedIn profile PDF (PDF or .docx, up to 5 MB) and return a draft profile to review. The file is not stored.",
-        "tags": [
-          "import"
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
-    "/me/import": {
-      "post": {
-        "summary": "Add the reviewed parts of a CV or LinkedIn PDF to my profile. Work history goes in as Pending verification.",
-        "tags": [
-          "import"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "source": {
-                    "type": "string",
-                    "enum": [
-                      "cv",
-                      "linkedin_pdf"
-                    ]
-                  },
-                  "headline": {
-                    "type": "string",
-                    "maxLength": 160,
-                    "nullable": true
-                  },
-                  "summary": {
-                    "type": "string",
-                    "maxLength": 1000,
-                    "nullable": true
-                  },
-                  "phone": {
-                    "type": "string",
-                    "maxLength": 30,
-                    "nullable": true
-                  },
-                  "locationId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991,
-                    "nullable": true
-                  },
-                  "skillIds": {
-                    "default": [],
-                    "maxItems": 30,
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "experience": {
-                    "default": [],
-                    "maxItems": 30,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "companyName": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 160
-                        },
-                        "title": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 160
-                        },
-                        "employmentType": {
-                          "type": "string",
-                          "enum": [
-                            "full_time",
-                            "contract",
-                            "intern"
-                          ]
-                        },
-                        "location": {
-                          "type": "string",
-                          "maxLength": 160,
-                          "nullable": true
-                        },
-                        "startDate": {
-                          "type": "string",
-                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-                        },
-                        "endDate": {
-                          "type": "string",
-                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                          "nullable": true
-                        },
-                        "isCurrent": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "companyName",
-                        "title",
-                        "employmentType",
-                        "startDate",
-                        "isCurrent"
-                      ]
-                    }
-                  },
-                  "education": {
-                    "default": [],
-                    "maxItems": 20,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "institution": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "degree": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 120
-                        },
-                        "field": {
-                          "type": "string",
-                          "maxLength": 120,
-                          "nullable": true
-                        },
-                        "startYear": {
-                          "type": "integer",
-                          "minimum": 1950,
-                          "maximum": 2100
-                        },
-                        "endYear": {
-                          "type": "integer",
-                          "minimum": 1950,
-                          "maximum": 2100,
-                          "nullable": true
-                        }
-                      },
-                      "required": [
-                        "institution",
-                        "degree",
-                        "startYear"
-                      ]
-                    }
-                  },
-                  "certifications": {
-                    "default": [],
-                    "maxItems": 30,
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "catalogId": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991,
-                          "nullable": true
-                        },
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "issuer": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "issuedOn": {
-                          "type": "string",
-                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-                        },
-                        "expiresOn": {
-                          "type": "string",
-                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-                          "nullable": true
-                        }
-                      },
-                      "required": [
-                        "name",
-                        "issuer",
-                        "issuedOn"
-                      ]
-                    }
-                  }
-                },
-                "required": [
-                  "source"
-                ]
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "bearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
     "/me/outside-employment": {
       "post": {
         "summary": "Add a job at a company that is not on Cohort yet. It shows as Pending verification.",
         "tags": [
-          "import"
+          "employment"
         ],
         "requestBody": {
           "required": true,
@@ -9755,7 +9555,7 @@
       "put": {
         "summary": "Edit a Pending verification job",
         "tags": [
-          "import"
+          "employment"
         ],
         "requestBody": {
           "required": true,
@@ -9838,7 +9638,7 @@
       "delete": {
         "summary": "Delete a Pending verification job",
         "tags": [
-          "import"
+          "employment"
         ],
         "security": [
           {
@@ -9869,7 +9669,7 @@
       "post": {
         "summary": "Send a Pending verification job to its company, now on Cohort, for approval",
         "tags": [
-          "import"
+          "employment"
         ],
         "requestBody": {
           "required": true,
