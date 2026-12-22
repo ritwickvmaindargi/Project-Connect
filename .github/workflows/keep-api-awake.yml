@@ -1,0 +1,34 @@
+name: Keep API awake
+
+# Render's free API sleeps after 15 minutes without traffic, and the first visit after that
+# waits about a minute. This wakes it once an hour from 7 AM to 12 AM India time (Ritwick's
+# choice, 21 Dec: few users so far). Each ping keeps it awake for about 15 minutes; for an
+# always-awake API, ping every 5 minutes instead ("*/5 * * * *"). See docs/DEPLOY.md.
+#
+# /ping does not touch the database, so Neon still scales to zero when nobody uses the site.
+#
+# Scheduled workflows only run from the default branch (main). GitHub pauses them after 60 days
+# with no commits to the repository; re-enable under Actions > Keep API awake if that happens.
+
+on:
+  schedule:
+    # UTC times: 01:30-18:30 UTC = 7:00 AM-12:00 AM IST, on the half hour.
+    - cron: "30 1-18 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keep-api-awake
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Ping the API
+        env:
+          API_URL: ${{ vars.API_URL || 'https://connect-api-ngeq.onrender.com' }}
+        # Waking from sleep takes about a minute, so allow 90 seconds and retry a few times.
+        run: curl --fail --silent --show-error --max-time 90 --retry 3 --retry-delay 10 --retry-all-errors "$API_URL/ping"

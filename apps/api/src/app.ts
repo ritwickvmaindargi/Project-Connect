@@ -30,6 +30,7 @@ import talentRoutes from "./modules/talent.js";
 import inviteFriendRoutes from "./modules/invite-friends.js";
 import jobSourceRoutes from "./modules/job-sources.js";
 import type { FetchJson } from "./lib/job-import.js";
+import cvImportRoutes from "./modules/cv-import.js";
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -109,12 +110,17 @@ export async function buildApp(opts: AppOptions) {
     return reply.code(500).send({ error: { code: "internal", message: "Something went wrong" } });
   });
 
+  // Keep-alive and Render health check: never touches the database, so pings every few minutes
+  // keep the API awake without keeping Neon's free compute awake around the clock.
+  app.get("/ping", { schema: { hide: true } }, async () => ({ ok: true }));
+
+  // Full check including the database, for a person looking into an outage.
   app.get("/health", { schema: { hide: true } }, async () => {
     await opts.db`SELECT 1`;
     return { ok: true };
   });
 
-  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes, platformJobRoutes, inviteFriendRoutes, jobSourceRoutes]) {
+  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes, platformJobRoutes, inviteFriendRoutes, jobSourceRoutes, cvImportRoutes]) {
     await app.register(r);
   }
   return app;

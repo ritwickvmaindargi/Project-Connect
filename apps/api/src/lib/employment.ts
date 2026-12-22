@@ -1,5 +1,36 @@
 import type { Db } from "../db/index.js";
 import { audit } from "./audit.js";
+import { conflict, badRequest } from "./errors.js";
+import { companyStaff, notify } from "./notify.js";
+
+/**
+ * Adds an employment entry and sends it to the company for approval (VER-01). Used by "Add" on the profile
+ * and by moving a "Pending verification" job to a company that has joined Cohort (21 Dec). Run inside db.begin().
+ */
+export async function addEntry(
+  tx: Db,
+  userId: string,
+  c: { id: string; name: string; status: string },
+  b: { title: string; employmentType: string; location?: string | null; startDate: string; endDate?: string | null; isCurrent: boolean },
+) {
+  if (c.status === "suspended") throw badRequest("This company is suspended");
+  if (b.isCurrent) {
+    const [dup] = await tx`SELECT 1 FROM employment_entries WHERE user_id = ${userId} AND company_id = ${c.id} AND is_current
+                           AND status <> 'rejected' AND exit_status NOT IN ('verified','not_verified')`;
+    if (dup) throw conflict("You already have a current entry at this company");
+  }
+  const [e] = await tx`
+    INSERT INTO employment_entries (user_id, company_id, title, employment_type, location, start_date, end_date, is_current)
+    VALUES (${userId}, ${c.id}, ${b.title}, ${b.employmentType}, ${b.location ?? null}, ${b.startDate}, ${b.isCurrent ? null : b.endDate ?? null}, ${b.isCurrent})
+    RETURNING *`;
+  await audit(tx, userId, "entry.create", "employment_entry", e.id, null, entryAuditView(e));
+  const [p] = await tx`SELECT name FROM employee_profiles WHERE user_id = ${userId}`;
+  await notify(tx, await companyStaff(tx, c.id, "admin"), "employment_approval_requested", {
+    text: `${p?.name ?? "Someone"} added ${b.title} at ${c.name} and is waiting for approval.`,
+    link: `/companies/${c.id}/manage?tab=approvals`, entryId: e.id, companyId: c.id,
+  });
+  return e;
+}
 
 export async function getEntry(db: Db, id: string) {
   const [e] = await db`SELECT e.*, c.name AS company_name FROM employment_entries e JOIN companies c ON c.id = e.company_id WHERE e.id = ${id}`;

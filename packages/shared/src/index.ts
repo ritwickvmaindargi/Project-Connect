@@ -141,6 +141,7 @@ export const LIMITS = {
   editWindowMinutes: 15, // POST-06, CMT-02
   postDayTimeZone: "Asia/Kolkata", // P3: "per day" means a calendar day in India time
   imageMaxBytes: 10 * 1024 * 1024, // POST-03: up to 10 MB each
+  cvMaxBytes: 5 * 1024 * 1024, // 21 Dec: sign up with a CV or LinkedIn PDF (read, never stored)
   teamPhotosMax: 10, // POST-03
   teamPhotoCaptionMax: 500, // POST-03
   teamPhotoTagsMax: 20, // POST-03
@@ -173,6 +174,8 @@ export const LIMITS = {
 } as const;
 
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+/** 21 Dec: a CV or a LinkedIn "Save to PDF" profile, as PDF or Word (.docx). */
+export const CV_TYPES = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"] as const;
 export const MEDIA_PURPOSES = ["avatar", "logo", "team_photo", "blog_image"] as const;
 /** Path of an uploaded image as served through the web app's /api rewrite. */
 export const MEDIA_PATH_RE = /^\/api\/media\/[0-9a-f-]{36}$/;
@@ -204,6 +207,14 @@ export const GoogleLoginSchema = z.object({
   careerStage: z.enum(CAREER_STAGES).optional(),
   confirmAge18: z.boolean().optional(),
   acceptTerms: z.boolean().optional(),
+  inviteCode: InviteCode.optional(),
+});
+/** Sign in with LinkedIn, new account: LinkedIn gave name and email; the person adds the sign-up details. */
+export const LinkedInCompleteSchema = z.object({
+  token: z.string().min(20).max(200),
+  careerStage: z.enum(CAREER_STAGES),
+  confirmAge18: z.literal(true, { error: "You must be 18 or over to join" }),
+  acceptTerms: z.literal(true, { error: "You must accept the terms and privacy policy" }),
   inviteCode: InviteCode.optional(),
 });
 export const TokenSchema = z.object({ token: z.string().min(10).max(200) });
@@ -344,6 +355,67 @@ export const EmploymentCreateSchema = z
   })
   .refine((v) => v.isCurrent || v.endDate, { message: "Add an end date or mark as current", path: ["endDate"] })
   .refine((v) => !v.endDate || v.endDate >= v.startDate, { message: "End date is before start date", path: ["endDate"] });
+/**
+ * 21 Dec (Ritwick): a job at a company that is not on Cohort yet. It cannot go to the company for approval,
+ * so it shows as "Pending verification" until it is moved to the company once the company joins.
+ */
+const outsideEmploymentFields = {
+  companyName: z.string().trim().min(1, "Enter the company name").max(160),
+  title: z.string().trim().min(1, "Enter your title").max(160),
+  employmentType: z.enum(EMPLOYMENT_TYPES),
+  location: z.string().trim().max(160).nullable().optional(),
+  startDate: isoDate,
+  endDate: isoDate.nullable().optional(),
+  isCurrent: z.boolean(),
+};
+const datesOk = <T extends z.ZodType<{ isCurrent: boolean; startDate: string; endDate?: string | null }>>(s: T) =>
+  s
+    .refine((v) => v.isCurrent || v.endDate, { message: "Add an end date or mark as current", path: ["endDate"] })
+    .refine((v) => !v.endDate || v.endDate >= v.startDate, { message: "End date is before start date", path: ["endDate"] });
+/** Badge on work history at a company that is not on Cohort yet (Ritwick, 21 Dec). */
+export const OUTSIDE_ENTRY_LABEL = "Pending verification";
+export const OutsideEmploymentSchema = datesOk(z.object(outsideEmploymentFields));
+/** Move a "Pending verification" job to a company that has joined Cohort: it becomes a normal entry for approval. */
+export const OutsideEmploymentMoveSchema = z.object({ companyId: id });
+
+/** What the person ticked on the review page after reading a CV or LinkedIn PDF (nothing is added without review). */
+export const ImportApplySchema = z.object({
+  source: z.enum(["cv", "linkedin_pdf"]),
+  headline: z.string().trim().max(160).nullable().optional(),
+  summary: z.string().max(LIMITS.summaryMax).nullable().optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+  locationId: z.number().int().positive().nullable().optional(),
+  skillIds: z.array(z.number().int().positive()).max(LIMITS.skillsMax).default([]),
+  experience: z.array(datesOk(z.object(outsideEmploymentFields))).max(30).default([]),
+  education: z
+    .array(
+      z
+        .object({
+          institution: z.string().trim().min(1).max(200),
+          degree: z.string().trim().min(1).max(120),
+          field: z.string().trim().max(120).nullable().optional(),
+          startYear: z.number().int().min(1950).max(2100),
+          endYear: z.number().int().min(1950).max(2100).nullable().optional(),
+        })
+        .refine((v) => v.endYear == null || v.endYear >= v.startYear, { message: "End year is before start year", path: ["endYear"] }),
+    )
+    .max(20)
+    .default([]),
+  certifications: z
+    .array(
+      z.object({
+        catalogId: z.number().int().positive().nullable().optional(),
+        name: z.string().trim().min(1).max(200),
+        issuer: z.string().trim().min(1).max(200),
+        issuedOn: isoDate,
+        expiresOn: isoDate.nullable().optional(),
+      }),
+    )
+    .max(30)
+    .default([]),
+});
+export type ImportApply = z.infer<typeof ImportApplySchema>;
+
 export const EmploymentResubmitSchema = z.object({
   title: z.string().trim().min(1).max(160),
   employmentType: z.enum(EMPLOYMENT_TYPES),

@@ -1,4 +1,5 @@
 "use client";
+import { OUTSIDE_ENTRY_LABEL } from "@connect/shared";
 import { industryLabel } from "@/lib/taxonomy";
 import Link from "next/link";
 import { useSession } from "@/lib/session";
@@ -95,7 +96,16 @@ export function ProfileView({ id }: { id: string }) {
                 <EntryStatus status={e.status} exitStatus={e.exitStatus} />
               </li>
             ))}
-            {!p.experience.length && <li className="py-2 text-sm text-muted">No entries.</li>}
+            {(p.outsideExperience ?? []).map((o: any) => (
+              <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <div>
+                  <div className="font-medium">{o.title}</div>
+                  <div className="text-sm text-muted">{o.companyName} · {label("employmentType", o.employmentType)} · {fmtDate(o.startDate)} – {o.isCurrent ? "Present" : fmtDate(o.endDate)}</div>
+                </div>
+                <span title="This company is not on Cohort yet, so it has not verified this job."><Badge tone="info">{OUTSIDE_ENTRY_LABEL}</Badge></span>
+              </li>
+            ))}
+            {!p.experience.length && !(p.outsideExperience ?? []).length && <li className="py-2 text-sm text-muted">No entries.</li>}
           </ul>
         </Card>
       )}
