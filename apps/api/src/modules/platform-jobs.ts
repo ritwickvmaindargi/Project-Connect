@@ -63,7 +63,7 @@ export default async function platformJobRoutes(app: FastifyInstance) {
     return {
       platformName: config.platformName,
       platformCompanyId: companyId,
-      items: rows.map((j) => jobView(j, { applyUrl: j.apply_url, applyClicks: j.apply_clicks, saves: j.saves, problems: j.status === "draft" ? problemsFor(j) : [] })),
+      items: rows.map((j) => jobView(j, { applyUrl: j.apply_url, applyClicks: j.apply_clicks, saves: j.saves, problems: j.status === "draft" ? problemsFor(j) : [], fromCareerBoard: j.source_id != null, sourceGone: !!j.source_gone_at })),
     };
   });
 

@@ -482,6 +482,15 @@ export const PlatformJobSchema = platformJobBase.refine((v) => v.expMax >= v.exp
 export const PlatformJobUpdateSchema = z.object(
   Object.fromEntries(Object.entries(platformJobBase.shape).map(([k, v]) => [k, (v instanceof z.ZodDefault ? (v.unwrap() as z.ZodType) : v).optional()])),
 ) as unknown as ReturnType<typeof platformJobBase.partial>;
+/** Real jobs from employers' public career boards (21 Dec): one board on a hiring tool, read once a day. DECISIONS JI1-JI9. */
+export const JOB_BOARD_TOOLS = ["greenhouse", "lever", "ashby", "smartrecruiters"] as const;
+export const JOB_BOARD_TOOL_LABELS: Record<(typeof JOB_BOARD_TOOLS)[number], string> = { greenhouse: "Greenhouse", lever: "Lever", ashby: "Ashby", smartrecruiters: "SmartRecruiters" };
+export const JobSourceSchema = z.object({
+  ats: z.enum(JOB_BOARD_TOOLS),
+  board: z.string().trim().min(1, "Give the board name or careers page link").max(300),
+  employerName: z.string().trim().min(2).max(160),
+});
+export const JobSourceUpdateSchema = z.object({ active: z.boolean().optional(), employerName: z.string().trim().min(2).max(160).optional() });
 export const JobFinalizeSchema = z.object({ hiredCount: z.number().int().min(0).max(1000).nullable().optional() });
 
 export interface JobPublishFields {

@@ -28,11 +28,15 @@ import recommendationRoutes from "./modules/recommendations.js";
 import messageRoutes from "./modules/messages.js";
 import talentRoutes from "./modules/talent.js";
 import inviteFriendRoutes from "./modules/invite-friends.js";
+import jobSourceRoutes from "./modules/job-sources.js";
+import type { FetchJson } from "./lib/job-import.js";
 import cvImportRoutes from "./modules/cv-import.js";
 
 declare module "fastify" {
   interface FastifyInstance {
     db: Sql;
+    /** Reads career boards for the job import; tests pass a stand-in so no network is used. */
+    jobBoardFetch?: FetchJson;
   }
 }
 
@@ -40,6 +44,7 @@ export interface AppOptions {
   db: Sql;
   logger?: boolean;
   rateLimit?: boolean;
+  jobBoardFetch?: FetchJson;
 }
 
 export async function buildApp(opts: AppOptions) {
@@ -49,6 +54,7 @@ export async function buildApp(opts: AppOptions) {
     bodyLimit: 256 * 1024,
   });
   app.decorate("db", opts.db);
+  if (opts.jobBoardFetch) app.decorate("jobBoardFetch", opts.jobBoardFetch);
   app.decorateRequest("user", null);
 
   // Validation is done with zod in handlers (lib/validate.ts); route schemas only feed the OpenAPI document.
@@ -114,7 +120,7 @@ export async function buildApp(opts: AppOptions) {
     return { ok: true };
   });
 
-  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes, platformJobRoutes, inviteFriendRoutes, cvImportRoutes]) {
+  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes, platformJobRoutes, inviteFriendRoutes, jobSourceRoutes, cvImportRoutes]) {
     await app.register(r);
   }
   return app;
