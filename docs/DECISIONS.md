@@ -10,7 +10,7 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 | Monorepo | pnpm workspaces: `apps/api`, `apps/web`, `packages/shared` | Expo app will be `apps/mobile`, sharing `packages/shared`. |
 | API | Node 22, TypeScript, Fastify 5 | Zod schemas in `packages/shared` validate requests and generate the OpenAPI contract (`docs/openapi.json`, live at `/docs`). |
 | Database | PostgreSQL 16, plain SQL migrations, `postgres` (postgres.js) client | No ORM: queries are explicit SQL; full-text and trigram search for MVP (SRCH). |
-| Queues, rate limits | Redis: BullMQ for scheduled sweeps, `@fastify/rate-limit` store | Both fall back to in-process when `REDIS_URL` is empty. |
+| Queues, rate limits | Redis: BullMQ for scheduled sweeps, `@fastify/rate-limit` store | Both fall back to in-process when `REDIS_URL` is empty; the API then runs the sweeps itself (TT1). |
 | Auth | Email + password (argon2id), Google ID token; opaque server-side sessions | Cookie `sid` (httpOnly, SameSite=Lax) for web plus CSRF header; `Authorization: Bearer` for mobile. |
 | Email | Nodemailer over SMTP; without `SMTP_URL` emails go to the `dev_outbox` table | Pick a transactional provider before launch. |
 | Web | Next.js 16 (App Router), React 19, Tailwind 4 | Browser calls the API via `/api/*` rewrite so cookies stay first-party. |
@@ -388,8 +388,15 @@ Ritwick approved the flow described in the project chat ("Referrals from verifie
 - RF3. Guess: one request or referral at a time per job, up to 5 requests a day, and nobody is asked twice about the same job after declining or not replying.
 - RF4. Guess: a member can ask only for a job they could apply to (18+, verified email, profile ready, must-have certifications).
 - RF5. Guess: the referral counts only while the referrer still works there. If they have left before the member applies, it is not attached.
-- RF6. After a decline, or 7 days without a reply, the member gets the same "isn't available" message, so nobody has to explain. The expiry runs inside the API because the live host has no separate worker.
+- RF6. After a decline, or 7 days without a reply, the member gets the same "isn't available" message, so nobody has to explain. The expiry runs inside the API because the live host has no separate worker (now with the other timed tasks, TT1).
 - RF7. Privacy: the referrer hears only if the person is hired through Cohort. They are not told whether the person applied or was rejected. Guess: the member sees the referrer's note as well as the recruiters.
 - RF8. Listed and imported jobs: employees are found when a verified company on Cohort has the **same name** as the employer (capitals ignored). The referrer uses their company's own process, and the member can press "Mark as referred" for their own record. Cohort does not notify that employer.
 - RF9. Guess: chats need both people to follow each other (DM1), so agreeing to refer someone for a listed job also follows them back. The page says so before they agree.
 - RF10. Guess: for an agency job on behalf of a client, the tagged client's employees can refer; with no tagged client there are no referrals. Deleting an account deletes its referrals.
+
+### 23 Dec change: timed tasks run on the live site
+The live site had no worker, so applications did not expire, company jobs did not close and reminders were not sent. Ritwick asked for this to be fixed.
+
+- TT1. The API runs the timed tasks itself, 90 seconds after it starts and then hourly while awake. It is woken hourly from 7 AM to 12 AM India time, so a task can run up to about 7 hours late overnight. No paid service is needed.
+- TT2. Each change re-checks that the item is still due, so a company's answer given at the same moment wins, and nobody is notified twice.
+- TT3. Guess: emails from timed tasks are limited to 25 in any 24 hours (`TIMED_EMAILS_DAILY_MAX`), because the mail plan allows 100 a day in all. The status change and the in-app notification are immediate; only the email waits. An email that could not go out within 7 days is dropped.

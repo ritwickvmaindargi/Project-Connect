@@ -7,7 +7,7 @@ import { requireAdult, requireUser } from "../lib/auth.js";
 import { memberRole, requireCompanyRole, requireVerifiedCompany } from "../lib/company.js";
 import { badRequest, notFound, unprocessable } from "../lib/errors.js";
 import { skillFits } from "../lib/fit.js";
-import { companyStaff, notify } from "../lib/notify.js";
+import { companyStaff, notify, notifyQueued } from "../lib/notify.js";
 import { publicReplyScore, replyScores } from "../lib/reply-score.js";
 import { loadRejections } from "../lib/rejections.js";
 import { doc, params, parse } from "../lib/validate.js";
@@ -139,12 +139,12 @@ export function problemsFor(j: any) {
 const CLICK_DAYS = `${LIMITS.applicationExpiryDays} days`;
 
 /** Closes active applications of a job with the given final status and notifies the applicants (JOB-04, JOB-05, A1). */
-export async function closeApplications(db: Db, jobId: string, status: "position_finalized" | "job_removed", actorId: string | null, text: string, type: "job_finalized" | "job_deleted") {
+export async function closeApplications(db: Db, jobId: string, status: "position_finalized" | "job_removed", actorId: string | null, text: string, type: "job_finalized" | "job_deleted", tell: (...args: Parameters<typeof notifyQueued>) => Promise<unknown> = notify) {
   const apps = await db<{ id: string; user_id: string }[]>`
     UPDATE applications SET status = ${status}, updated_at = now() WHERE job_id = ${jobId} AND status = ANY(${ACTIVE}) RETURNING id, user_id`;
   if (apps.length) {
     await db`INSERT INTO application_status_history ${db(apps.map((a) => ({ application_id: a.id, status, changed_by: actorId })))}`;
-    await notify(db, apps.map((a) => a.user_id), type, { text, link: `/jobs/${jobId}`, jobId });
+    await tell(db, apps.map((a) => a.user_id), type, { text, link: `/jobs/${jobId}`, jobId });
   }
   return apps.length;
 }
