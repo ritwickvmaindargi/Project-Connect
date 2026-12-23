@@ -334,3 +334,14 @@ Ritwick: "send email to thatritwick@gmail.com for reported post and I can take a
 - RE2. Guess: only the first open report on an item sends an email. Repeat reports are listed in the console. After the first is resolved, a new report emails again.
 - RE3. The text of a reported private message is not put in the email; it is shown only in the console.
 - RE4. A post that enough readers flag as off-topic (Q4) also sends an email when it leaves its topic.
+
+## Reply score for companies (23 Dec, Ritwick)
+Ritwick approved "Reply score for companies": each company page shows how often and how fast it answers applicants. The rules below are guesses.
+
+- RP1. **What it shows.** The share of applicants who got an answer and the typical (median) wait for it. It is on the company page, next to Apply on the company's jobs, and as a tag in the job list. Everyone sees it, signed in or not, and companies cannot hide it. The hiring team also sees the numbers behind it on the Manage page.
+- RP2. **What an answer is.** The first time a recruiter shortlists, invites to interview, hires or rejects, or marks the position finalized (applicants are told). Opening an application ("Viewed") is not an answer, and neither is a job that closes by itself after 60 days, an application that expires after 30 days, or a deleted job.
+- RP3. **What counts.** An application counts once it is answered, or once it has gone 14 days without an answer, or once it ended without one. A late answer still turns it into an answered one. Applications withdrawn before any answer are left out.
+- RP4. Only applications sent in the last 6 months count, so a company can recover.
+- RP5. No score until 5 applications count; until then the page says "Not enough applications yet".
+- RP6. **Names.** "Replies quickly": 80% or more answered, typically within 7 days. "Usually replies": 50% or more. "Often doesn't reply": under 50%. The percentage is rounded down, so 100% means everyone.
+- RP7. Jobs listed by Cohort and imported jobs have no score, because people apply on the employer's own site. An agency's score covers its own jobs, not its clients'.

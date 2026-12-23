@@ -11,6 +11,7 @@ import { AppStatus, label } from "@/components/status";
 import { ReportButton } from "@/components/ReportButton";
 import { SaveJobButton } from "@/components/SaveJobButton";
 import { CourseSuggestions } from "@/components/courses";
+import { ReplyLine } from "@/components/reply-score";
 import { AgeConfirm } from "@/components/AgeConfirm";
 
 const yn = (v: boolean | null) => (v == null ? "Not stated" : v ? "Yes" : "No");
@@ -148,6 +149,7 @@ export default function JobDetail() {
               <Button busy={busy} onClick={() => run(async () => { await api(`/jobs/${id}/apply`, { body: { note: note || null } }); setApplying(false); reload(); refresh(); })}>Send application</Button>
             </div>
           ) : <div className="mt-3"><Button onClick={() => setApplying(true)} disabled={!me.account.emailVerified}>Apply</Button>{!me.account.emailVerified && <p className="mt-1 text-xs text-muted">Verify your email to apply.</p>}</div>}
+          <ReplyLine score={j.companyReplyScore} companyId={j.company.id} />
         </Card>}
         {j.myApplications.map((a: any) => (
           <Card key={a.id} title={<span className="flex items-center gap-2">Your application <AppStatus status={a.status} /></span>}>

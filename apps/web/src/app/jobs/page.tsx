@@ -7,6 +7,7 @@ import { api, fmtDate, qs, salaryText } from "@/lib/api";
 import { locationOptions, roleOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Badge, Button, Card, Empty, ListedByBadge, Loading, PageHeader, Select, TextInput, VerifiedBadge } from "@/components/ui";
 import { label } from "@/components/status";
+import { ReplyBadge } from "@/components/reply-score";
 import { SaveJobButton } from "@/components/SaveJobButton";
 import { isStaff, useSession } from "@/lib/session";
 import { ButtonLink } from "@/components/ui";
@@ -69,6 +70,7 @@ function JobsInner() {
                 {j.visaSponsorship != null && <Badge tone={j.visaSponsorship ? "good" : "neutral"}>Visa sponsorship: {j.visaSponsorship ? "Yes" : "No"}</Badge>}
                 {j.hiringForeigners != null && <Badge tone={j.hiringForeigners ? "good" : "neutral"}>Foreign nationals: {j.hiringForeigners ? "Yes" : "No"}</Badge>}
                 {j.requiredCertifications.length > 0 && <Badge tone="warn">Must have: {j.requiredCertifications.map((c: any) => c.name).join(", ")}</Badge>}
+                <ReplyBadge score={j.companyReplyScore} />
                 <span className="text-muted">Posted {fmtDate(j.publishedAt)}</span>
               </div>
             </Card>

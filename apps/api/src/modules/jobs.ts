@@ -7,6 +7,7 @@ import { requireAdult, requireUser } from "../lib/auth.js";
 import { memberRole, requireCompanyRole, requireVerifiedCompany } from "../lib/company.js";
 import { badRequest, notFound, unprocessable } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
+import { publicReplyScore, replyScores } from "../lib/reply-score.js";
 import { doc, params, parse } from "../lib/validate.js";
 
 const tags = ["jobs"];
@@ -333,6 +334,7 @@ export default async function jobRoutes(app: FastifyInstance) {
         noticePeriodDays: pol.notice_period_days, buyoutAllowed: pol.buyout_allowed, workMode: pol.work_mode, probationMonths: pol.probation_months,
         relocationSupport: pol.relocation_support,
       } : null,
+      companyReplyScore: j.is_platform ? null : publicReplyScore((await replyScores(db, [j.company_id])).get(j.company_id)),
       counters: { applications: counts.total, reviewed: counts.reviewed }, // JOB-08
       viewerRole: role,
       canManage: isStaff,
@@ -368,6 +370,7 @@ export default async function jobRoutes(app: FastifyInstance) {
       ORDER BY ${q.sort === "salary" ? db`j.salary_max DESC, j.published_at DESC` : db`j.published_at DESC`}
       LIMIT ${q.pageSize} OFFSET ${offset}`;
     await withLists(db, rows);
+    const replies = await replyScores(db, rows.filter((r) => !r.is_platform).map((r) => r.company_id));
     const savedIds = new Set<string>();
     if (req.user && rows.length) {
       for (const r of await db`SELECT job_id FROM saved_jobs WHERE user_id = ${req.user.id} AND job_id = ANY(${rows.map((r) => r.id)}::uuid[])`) savedIds.add(r.job_id);
@@ -378,7 +381,7 @@ export default async function jobRoutes(app: FastifyInstance) {
       pageSize: q.pageSize,
       items: rows.map((j) => {
         const v = jobView(j);
-        return { ...v, description: v.description.slice(0, 280), viewerSaved: savedIds.has(j.id) };
+        return { ...v, description: v.description.slice(0, 280), viewerSaved: savedIds.has(j.id), companyReplyScore: publicReplyScore(replies.get(j.company_id)) };
       }),
     };
   });

@@ -125,6 +125,9 @@ export const LIMITS = {
   salaryMaxRatio: 2, // A4
   applicationExpiryDays: 30, // APP-03
   applicationWarnDay: 23, // APP-03
+  replyScoreWindowDays: 180, // RP4: applications from the last 6 months count
+  replyScoreGraceDays: 14, // RP3: an unanswered application counts against the company after this long
+  replyScoreMinApplications: 5, // RP5: no score until this many applications count
   approvalTimeoutDays: 14, // VER-04
   approvalReminderDay: 7, // VER-04
   exitDisputeDays: 14, // VER-03
@@ -676,6 +679,13 @@ export const BadgeRevokeSchema = z.object({ reason: z.string().trim().min(3).max
 /** Score bands shown on badges (guess): Pass, Merit at 85%+, Distinction at 95%+. */
 export const scoreBand = (score: number) => (score >= 95 ? "Distinction" : score >= 85 ? "Merit" : "Pass");
 
+/** RP6: what a company's reply score is called. */
+export type ReplyLevel = "fast" | "usually" | "rarely";
+export function replyLevel(rate: number, medianDays: number | null): ReplyLevel {
+  if (rate >= 80 && medianDays != null && medianDays <= 7) return "fast";
+  return rate >= 50 ? "usually" : "rarely";
+}
+
 // ---------------------------------------------------------------------------
 // Display labels
 // ---------------------------------------------------------------------------
@@ -701,6 +711,7 @@ export const LABELS = {
     position_finalized: "Position finalized",
     job_removed: "Job removed",
   },
+  replyLevel: { fast: "Replies quickly", usually: "Usually replies", rarely: "Often doesn't reply" },
   workMode: { onsite: "On-site", hybrid: "Hybrid", remote: "Remote" },
   employmentType: { full_time: "Full-time", contract: "Contract", intern: "Intern" },
   companyRole: { owner: "Owner", admin: "Admin", recruiter: "Recruiter", content_editor: "Content editor" },
