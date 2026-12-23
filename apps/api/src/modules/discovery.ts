@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { requireUser } from "../lib/auth.js";
 import { notFound } from "../lib/errors.js";
+import { skillFits } from "../lib/fit.js";
 import { doc, params } from "../lib/validate.js";
 import { jobView, loadJob } from "./jobs.js";
 
@@ -33,9 +34,10 @@ export default async function discoveryRoutes(app: FastifyInstance) {
       FROM saved_jobs s JOIN jobs j ON j.id = s.job_id JOIN companies c ON c.id = j.company_id JOIN roles r ON r.id = j.role_id
       WHERE s.user_id = ${u.id} AND j.status <> 'deleted' AND j.status <> 'draft' AND c.status = 'active'
       ORDER BY s.created_at DESC LIMIT 200`;
+    const fits = await skillFits(db, u.id, rows.map((j) => j.id));
     return rows.map((j) => {
       const v = jobView({ ...j, locations: (j.location_names ?? []).map((name: string) => ({ name })) });
-      return { ...v, description: v.description.slice(0, 200), savedAt: j.saved_at, applied: j.applied, viewerSaved: true };
+      return { ...v, description: v.description.slice(0, 200), savedAt: j.saved_at, applied: j.applied, viewerSaved: true, viewerFit: fits.get(j.id) ?? null };
     });
   });
 

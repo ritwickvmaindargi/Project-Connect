@@ -11,6 +11,7 @@ import { FollowButton } from "@/components/ReportButton";
 import { AppStatus } from "@/components/status";
 import { CourseSuggestions } from "@/components/courses";
 import { InviteCard } from "@/components/invite";
+import { HiringFeatures } from "@/components/landing-hiring";
 
 // Welcome page: what sets Cohort apart (Ritwick, 21 Dec 2026). Never name another platform here.
 const DIFFERENT: [string, string, string][] = [
@@ -43,7 +44,7 @@ function Landing() {
         {[
           ["Verified work history", "Your employer confirms your role when you join and when you leave, so your profile is something people can trust."],
           ["Share and learn", "Post work diaries and blogs, follow people in your industry, and catch up in a calm feed with no ads."],
-          ["No applications lost in silence", "You see each step of your application with its date, and none sits unanswered for more than 30 days."],
+          ["See where you stand", "Apply on Cohort and you see each step of your application with its date. If the answer is no, the company has to tell you why."],
         ].map(([t, d], i) => (
           <Card key={t} className="border-t-4 border-t-brand-600">
             <span aria-hidden className="mb-3 grid h-9 w-9 place-items-center rounded-lg bg-brand-50 text-lg text-brand-700">{["✓", "✎", "⏱"][i]}</span>
@@ -64,11 +65,12 @@ function Landing() {
             </div>
           ))}
         </div>
-        <div className="flex flex-col items-center gap-2 pt-2 text-center">
-          <p className="text-lg font-medium text-brand-800">Your work, confirmed. Your people, close by.</p>
-          <ButtonLink href="/signup">Join Cohort free</ButtonLink>
-        </div>
       </section>
+      <HiringFeatures />
+      <div className="flex flex-col items-center gap-2 text-center">
+        <p className="text-lg font-medium text-brand-800">Your work, confirmed. Your people, close by.</p>
+        <ButtonLink href="/signup">Join Cohort free</ButtonLink>
+      </div>
     </div>
   );
 }

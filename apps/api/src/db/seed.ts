@@ -198,11 +198,12 @@ export async function seedCoursesDemo(sql: Sql) {
   if (!admin) return false;
   const [cka] = await sql`SELECT id FROM cert_catalog WHERE name = 'Certified Kubernetes Administrator (CKA)'`;
   const roles = async (...names: string[]) => (await sql`SELECT id FROM roles WHERE name = ANY(${names})`).map((r) => r.id as number);
-  const make = async (o: { title: string; summary: string; industry: string; level: string; price: number; cert: number | null; roleIds: number[]; drawn: number; minutes: number;
+  const make = async (o: { title: string; summary: string; industry: string; level: string; price: number; cert: number | null; roleIds: number[]; skillNames: string[]; drawn: number; minutes: number;
     chapters: [string, string][]; questions: [string, string[], number[], number][] }) => {
     const [c] = await sql`INSERT INTO courses (title, summary, industry, level, price_inr, status, pass_mark, questions_drawn, time_limit_min, cert_catalog_id, created_by, published_at)
       VALUES (${o.title}, ${o.summary}, ${o.industry}, ${o.level}, ${o.price}, 'published', 70, ${o.drawn}, ${o.minutes}, ${o.cert}, ${admin.id}, now()) RETURNING id`;
     for (const r of o.roleIds) await sql`INSERT INTO course_roles (course_id, role_id) VALUES (${c.id}, ${r})`;
+    await sql`INSERT INTO course_skills (course_id, skill_id) SELECT ${c.id}, id FROM skills WHERE name = ANY(${o.skillNames})`;
     const ids: string[] = [];
     for (const [i, [title, body]] of o.chapters.entries()) ids.push((await sql`INSERT INTO course_chapters (course_id, position, title, body) VALUES (${c.id}, ${i + 1}, ${title}, ${body}) RETURNING id`)[0].id);
     for (const [text, options, correct, ch] of o.questions) {
@@ -210,7 +211,7 @@ export async function seedCoursesDemo(sql: Sql) {
     }
   };
   await make({
-    title: "Kubernetes essentials (sample)", industry: "it", level: "beginner", price: 0, cert: cka?.id ?? null, drawn: 5, minutes: 10,
+    title: "Kubernetes essentials (sample)", industry: "it", level: "beginner", price: 0, cert: cka?.id ?? null, skillNames: ["Kubernetes"], drawn: 5, minutes: 10,
     roleIds: await roles("Backend Engineer", "DevOps Engineer", "Cloud Engineer", "Site Reliability Engineer"),
     summary: "A short sample course to show how Courses work: read four one-page chapters, then pass a 10-minute exam to earn a verified badge and certificate.",
     chapters: [
@@ -230,7 +231,7 @@ export async function seedCoursesDemo(sql: Sql) {
     ],
   });
   await make({
-    title: "Digital marketing foundations (sample)", industry: "marketing", level: "beginner", price: 999, cert: null, drawn: 4, minutes: 10,
+    title: "Digital marketing foundations (sample)", industry: "marketing", level: "beginner", price: 999, cert: null, skillNames: ["SEO", "Google Ads"], drawn: 4, minutes: 10,
     roleIds: await roles("Digital Marketing Specialist", "SEO Specialist", "Content Marketer", "Social Media Manager"),
     summary: "A sample paid course. Checkout is not live yet, so the Buy button is disabled; an admin can give access from Admin > Courses > Learners.",
     chapters: [
