@@ -21,10 +21,14 @@ async function attachImages(db: Db, ...texts: (string | null | undefined)[]) {
   if (ids.length) await db`UPDATE media SET attached = true WHERE id = ANY(${ids}::uuid[]) AND purpose = 'course_image'`;
 }
 
-async function checkRefs(db: Db, b: { roleIds: number[]; certCatalogId?: number | null }) {
+async function checkRefs(db: Db, b: { roleIds: number[]; skillIds: number[]; certCatalogId?: number | null }) {
   if (b.roleIds.length) {
     const rows = await db`SELECT id FROM roles WHERE id = ANY(${b.roleIds}::int[])`;
     if (rows.length !== new Set(b.roleIds).size) throw badRequest("Unknown role");
+  }
+  if (b.skillIds.length) {
+    const rows = await db`SELECT id FROM skills WHERE id = ANY(${b.skillIds}::int[])`;
+    if (rows.length !== new Set(b.skillIds).size) throw badRequest("Unknown skill");
   }
   if (b.certCatalogId) {
     const [c] = await db`SELECT id FROM cert_catalog WHERE id = ${b.certCatalogId} AND active`;
@@ -70,6 +74,7 @@ export default async function courseAdminRoutes(app: FastifyInstance) {
         VALUES (${b.title}, ${b.summary}, ${b.industry}, ${b.level}, ${b.priceInr}, ${b.coverUrl ?? null}, ${b.passMark}, ${b.questionsDrawn}, ${b.timeLimitMin}, ${b.certCatalogId ?? null}, ${u.id})
         RETURNING id`;
       if (b.roleIds.length) await tx`INSERT INTO course_roles ${tx([...new Set(b.roleIds)].map((role_id) => ({ course_id: c.id, role_id })))}`;
+      if (b.skillIds.length) await tx`INSERT INTO course_skills ${tx([...new Set(b.skillIds)].map((skill_id) => ({ course_id: c.id, skill_id })))}`;
       await attachImages(tx, b.coverUrl);
       await audit(tx, u.id, "course.create", "course", c.id, null, b);
       return c.id as string;
@@ -115,6 +120,8 @@ export default async function courseAdminRoutes(app: FastifyInstance) {
         cert_catalog_id = ${b.certCatalogId ?? null}, updated_at = now() WHERE id = ${id}`;
       await tx`DELETE FROM course_roles WHERE course_id = ${id}`;
       if (b.roleIds.length) await tx`INSERT INTO course_roles ${tx([...new Set(b.roleIds)].map((role_id) => ({ course_id: id, role_id })))}`;
+      await tx`DELETE FROM course_skills WHERE course_id = ${id}`;
+      if (b.skillIds.length) await tx`INSERT INTO course_skills ${tx([...new Set(b.skillIds)].map((skill_id) => ({ course_id: id, skill_id })))}`;
       await attachImages(tx, b.coverUrl);
       await audit(tx, u.id, "course.update", "course", id, courseView(before), b);
     });

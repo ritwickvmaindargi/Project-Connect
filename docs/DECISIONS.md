@@ -263,6 +263,7 @@ Ritwick: "Make sign up age 16 but to apply for jobs you have to be 18."
 - NM3. Migration 017 renames the issuer on course certifications already issued and the platform company row.
 - NM5. Logo: "Circle of people" (Ritwick, 21 Dec): a C made from a ring of dots, the leading dot amber (`components/Logo.tsx`). Browser tab icon `app/icon.svg` uses 7 bigger dots so it reads at 16px; `app/apple-icon.png` is the phone home-screen icon.
 - NM6. Logged-out welcome page reworded as a professional network, not a job portal (Ritwick, 21 Dec): verified work history kept; sharing, learning and colleagues lead; jobs not pitched in the hero. Below it, "What makes Cohort different": 10 short points (verified history, colleague recommendations, recruiters find you, ad-free, 2 posts a day, on-topic posts, messages only between mutual followers, course badges, celebrate together (replaced "pay on every job" at Ritwick's ask), grow with colleagues); "no unanswered applications" is the third top card (Ritwick swapped it), never naming another platform.
+- NM7. Welcome page, 23 Dec (Ritwick: update it once the five hiring features are ready): a section "Your network, when you want your next role" (`components/landing-hiring.tsx`) shows referrals, reply score, rejection reasons, skill fit and job alerts, each with a small made-up example. Guess: it sits below "What makes Cohort different", so the page still leads as a network (NM6). The third top card no longer promises that no application waits more than 30 days, because the live site does not run the timed task that closes them; it now says "See where you stand". The old promise can return once that task runs.
 - NM4. Guess: emails come from `Cohort <no-reply@procohort.com>` once email sending is set up.
 
 ## Privacy policy (21 Dec, Ritwick)
@@ -333,6 +334,65 @@ Ritwick: "send email to thatritwick@gmail.com for reported post and I can take a
 - RE2. Guess: only the first open report on an item sends an email. Repeat reports are listed in the console. After the first is resolved, a new report emails again.
 - RE3. The text of a reported private message is not put in the email; it is shown only in the console.
 - RE4. A post that enough readers flag as off-topic (Q4) also sends an email when it leaves its topic.
+
+## Reply score for companies (23 Dec, Ritwick)
+Ritwick approved "Reply score for companies": each company page shows how often and how fast it answers applicants. The rules below are guesses.
+
+- RP1. **What it shows.** The share of applicants who got an answer and the typical (median) wait for it. It is on the company page, next to Apply on the company's jobs, and as a tag in the job list. Everyone sees it, signed in or not, and companies cannot hide it. The hiring team also sees the numbers behind it on the Manage page.
+- RP2. **What an answer is.** The first time a recruiter shortlists, invites to interview, hires or rejects, or marks the position finalized (applicants are told). Opening an application ("Viewed") is not an answer, and neither is a job that closes by itself after 60 days, an application that expires after 30 days, or a deleted job.
+- RP3. **What counts.** An application counts once it is answered, or once it has gone 14 days without an answer, or once it ended without one. A late answer still turns it into an answered one. Applications withdrawn before any answer are left out.
+- RP4. Only applications sent in the last 6 months count, so a company can recover.
+- RP5. No score until 5 applications count; until then the page says "Not enough applications yet".
+- RP6. **Names.** "Replies quickly": 80% or more answered, typically within 7 days. "Usually replies": 50% or more. "Often doesn't reply": under 50%. The percentage is rounded down, so 100% means everyone.
+- RP7. Jobs listed by Cohort and imported jobs have no score, because people apply on the employer's own site. An agency's score covers its own jobs, not its clients'.
+
+## A reason with every rejection (23 Dec, Ritwick)
+Ritwick approved "A reason with every rejection: recruiters pick one, such as 'needs more experience'. Where a skill is missing, Cohort suggests a matching course."
+
+- RJ1. Rejecting an application, one at a time or several together, needs a reason. The API refuses a rejection without one. Rejecting several gives all of them the same reason.
+- RJ2. Guess: eight fixed reasons: missing skills, needs more experience, overqualified, location or work permit, salary or notice period, not selected after interview, other applicants were a closer match, role filled or on hold. "Not selected after interview" is offered only for people at the Interview stage.
+- RJ3. Guess: there is no free-text box, so nothing hurtful or legally risky can be sent. The recruiter sees the exact sentence the applicant will read before confirming.
+- RJ4. "Missing skills" needs 1 to 5 skills, chosen from the skills on the job, so nobody is rejected for a skill the job never asked for. A job that lists no skills lets the recruiter pick from Cohort's whole list.
+- RJ5. The applicant sees the reason in the notification and email, in My applications and on the job page. Only the applicant and the hiring company's recruiters can see it. It is in the applicant's data download, and the privacy policy mentions it.
+- RJ6. Courses now have "Skills taught" in the course editor (`course_skills`). A missing skill suggests up to 2 published courses that teach it, leaving out ones already passed. With no matching course, only the skills show. Existing courses teach nothing until an admin ticks their skills.
+- RJ7. Applications rejected before this change keep showing "Rejected" with no reason.
+- RJ8. Applications that close because the job was finalized, removed or expired are not rejections and need no reason.
+
+## How well do I fit? (23 Dec, Ritwick)
+Ritwick approved "How well do I fit?" on each job, showing matched and missing skills.
+
+- HF1. **What is compared.** The skills on the job with the skills on the member's profile, by exact name from Cohort's skill list. It shows a count ("4 of 9 skills match") and both lists, not a percentage or a verdict such as "poor fit". Guess: experience, location and pay are not part of it; must-have certifications keep their own box.
+- HF2. **Where.** In full on the job page, and as a short label in the Jobs list and Saved jobs. A member with no skills yet gets one "Add your skills" link above the Jobs list instead of "0 of 9" on every job. Jobs that name no skills show nothing.
+- HF3. **Private.** Guess: only the member sees it. Recruiters, company pages, visitors and admin accounts do not, and it never blocks applying.
+- HF4. **Adding a skill.** Guess: a missing skill can be tapped to add it to the profile (self-declared, like every profile skill, up to the 30 limit). It works for skills of any industry, which the profile editor's list leaves out.
+- HF5. The profile editor now also shows chosen skills from another industry, so they can be removed.
+- HF6. **Imported jobs.** Their skills are read out of the ad (JI5), and the page says so. Lines an employer repeats in ads for many different roles ("About us", benefits) no longer count, nor does the employer's own name, and Excel, Spark, React, Workday and Blender must be capitalised ("you excel at" is not Excel). Skills are worked out again on each daily read, so jobs already imported are corrected too; a job an admin has edited keeps its skills.
+- HF7. On 23 Dec, 655 of the 669 open jobs read from the starter boards had at least one skill after this clean-up.
+
+## Job alerts by email (23 Dec, Ritwick)
+Ritwick: "Job alerts on email", from the idea "an email when a new job matches their role and city".
+
+- JA1. **What matches.** The role and city on the member's profile, plus their Open to work roles and cities while that is on. A role name used in several industries matches in all of them. Guess: remote jobs in the member's country (such as "Remote (India)") and "Remote (Worldwide)" jobs count as their city. Both company jobs and jobs listed by Cohort are included.
+- JA2. **Left out.** Jobs the member applied for (or opened on the employer's site), and jobs of companies they blocked.
+- JA3. **Who.** Guess: on by default for every active member with a verified email who confirmed 18 or over. Members with no listed role or no city get nothing until they add them. Admins and moderators never get them.
+- JA4. **When.** Guess: one email a day at most, and none when nothing new matched. It lists up to 10 jobs, newest first, and counts the rest. A first alert looks back 7 days. Sent from inside the API (`lib/job-alerts.ts`; `JOB_ALERTS=off` turns it off) the first time it is awake after 8 AM India time, and never after 9 PM.
+- JA5. **Daily total.** At most 50 alert emails a day for the whole site (`JOB_ALERTS_DAILY_MAX`), so alerts cannot use up the mail plan's daily limit that sign-up links and password resets need. Members left out come first the next day. Raise it with a paid mail plan. After 3 failed sends in a row the run stops, and jobs that failed to send are in the next day's alert.
+- JA6. **Turning it off.** A link in every email (no sign-in; one click on the page, since mail scanners open links), the mail app's own Unsubscribe button, the Jobs page, and Settings > Notifications ("Job alerts").
+- JA7. A matching entry also appears under the bell; it can be turned off separately in Settings. The privacy policy names job alerts as a use of the profile's role and city.
+
+### 23 Dec: referrals from verified colleagues
+Ritwick approved the flow described in the project chat ("Referrals from verified colleagues"). RF3-RF5 and RF7-RF10 fill gaps in it and are guesses.
+
+- RF1. On an open job, a member can ask someone they follow whose **current job at that company is verified by the company** to refer them. Blocks, suspended accounts and people already at the company are left out.
+- RF2. The referrer agrees (with an optional note) or declines. The member always applies themselves; nothing reaches the company before that. Recruiters then see "Referred by ...", the referrer's title and the note, in the new-application notification, the applicant list and the application. If the member had already applied, the referral is added to that application and the recruiters are told.
+- RF3. Guess: one request or referral at a time per job, up to 5 requests a day, and nobody is asked twice about the same job after declining or not replying.
+- RF4. Guess: a member can ask only for a job they could apply to (18+, verified email, profile ready, must-have certifications).
+- RF5. Guess: the referral counts only while the referrer still works there. If they have left before the member applies, it is not attached.
+- RF6. After a decline, or 7 days without a reply, the member gets the same "isn't available" message, so nobody has to explain. The expiry runs inside the API because the live host has no separate worker (now with the other timed tasks, TT1).
+- RF7. Privacy: the referrer hears only if the person is hired through Cohort. They are not told whether the person applied or was rejected. Guess: the member sees the referrer's note as well as the recruiters.
+- RF8. Listed and imported jobs: employees are found when a verified company on Cohort has the **same name** as the employer (capitals ignored). The referrer uses their company's own process, and the member can press "Mark as referred" for their own record. Cohort does not notify that employer.
+- RF9. Guess: chats need both people to follow each other (DM1), so agreeing to refer someone for a listed job also follows them back. The page says so before they agree.
+- RF10. Guess: for an agency job on behalf of a client, the tagged client's employees can refer; with no tagged client there are no referrals. Deleting an account deletes its referrals.
 
 ### 23 Dec change: timed tasks run on the live site
 The live site had no worker, so applications did not expire, company jobs did not close and reminders were not sent. Ritwick asked for this to be fixed.

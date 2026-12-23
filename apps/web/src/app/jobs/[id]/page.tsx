@@ -9,8 +9,12 @@ import { isStaff, useSession } from "@/lib/session";
 import { Alert, Badge, Button, ButtonLink, Card, ErrorText, ListedByBadge, Loading, TextArea, VerifiedBadge } from "@/components/ui";
 import { AppStatus, label } from "@/components/status";
 import { ReportButton } from "@/components/ReportButton";
+import { RejectionNote } from "@/components/rejection";
 import { SaveJobButton } from "@/components/SaveJobButton";
+import { SkillFitPanel } from "@/components/SkillFit";
 import { CourseSuggestions } from "@/components/courses";
+import { ReplyLine } from "@/components/reply-score";
+import { ReferralCard } from "@/components/referrals";
 import { AgeConfirm } from "@/components/AgeConfirm";
 
 const yn = (v: boolean | null) => (v == null ? "Not stated" : v ? "Yes" : "No");
@@ -106,7 +110,8 @@ export default function JobDetail() {
               <p className="mt-1 text-xs text-muted">Applicants need these on their profile, and not expired.</p>
             </div>
           )}
-          {j.skills.length > 0 && <div className="mt-4 flex flex-wrap gap-1">{j.skills.map((s: any) => <Badge key={s.id} tone="info">{s.name}</Badge>)}</div>}
+          {j.viewerFit ? <SkillFitPanel fit={j.viewerFit} readFromAd={!!j.fromCareerBoard} onChange={reload} />
+          : j.skills.length > 0 && <div className="mt-4 flex flex-wrap gap-1">{j.skills.map((s: any) => <Badge key={s.id} tone="info">{s.name}</Badge>)}</div>}
           <div className="mt-4 whitespace-pre-line text-sm">{j.description}</div>
           {j.detailsLocked && (
             <div className="mt-4 rounded-md border border-brand-100 bg-brand-50 p-4 text-sm">
@@ -148,12 +153,15 @@ export default function JobDetail() {
               <Button busy={busy} onClick={() => run(async () => { await api(`/jobs/${id}/apply`, { body: { note: note || null } }); setApplying(false); reload(); refresh(); })}>Send application</Button>
             </div>
           ) : <div className="mt-3"><Button onClick={() => setApplying(true)} disabled={!me.account.emailVerified}>Apply</Button>{!me.account.emailVerified && <p className="mt-1 text-xs text-muted">Verify your email to apply.</p>}</div>}
+          <ReplyLine score={j.companyReplyScore} companyId={j.company.id} />
         </Card>}
+        <ReferralCard job={j} me={me} />
         {j.myApplications.map((a: any) => (
           <Card key={a.id} title={<span className="flex items-center gap-2">Your application <AppStatus status={a.status} /></span>}>
             <ol className="space-y-1 border-l-2 border-line pl-3 text-sm">
               {a.timeline.map((t: any, i: number) => <li key={i}><b>{label("applicationStatus", t.status)}</b> <span className="text-muted">· {fmtDate(t.at)}</span></li>)}
             </ol>
+            <RejectionNote rejection={a.rejection} />
             {ACTIVE.includes(a.status) && (
               <div className="mt-3 space-y-2">
                 <p className="text-xs text-muted">If the company does not move it forward, it expires on {fmtDate(a.expiresAt)}.</p>

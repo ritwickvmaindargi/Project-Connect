@@ -1,7 +1,7 @@
 import type { CelebrationKind, NotificationType } from "@connect/shared";
 import { config } from "../config.js";
 import type { Db } from "../db/index.js";
-import { sendEmail } from "./mailer.js";
+import { sendEmail, type EmailExtras } from "./mailer.js";
 
 type Payload = Record<string, unknown> & { text: string; link?: string; celebrate?: CelebrationKind };
 
@@ -27,6 +27,10 @@ const EMAIL_DEFAULT: Partial<Record<NotificationType, boolean>> = {
   moderation_outcome: true,
   interview_invite: true,
   interview_invite_answered: true,
+  job_alerts: true,
+  referral_requested: true,
+  referral_answered: true,
+  referral_hired: true,
 };
 
 export function defaultPref(type: NotificationType) {
@@ -41,10 +45,12 @@ function emailText(payload: Payload) {
 /**
  * NOT-01/02: create in-app notifications and send emails according to each user's per-event preferences.
  * Push delivery is recorded as a preference only until the mobile apps ship.
+ * `email` replaces the default email text. Returns false when an email could not be sent.
  */
-export async function notify(db: Db, userIds: string[], type: NotificationType, payload: Payload) {
+export async function notify(db: Db, userIds: string[], type: NotificationType, payload: Payload, email?: EmailExtras & { subject: string; text: string }): Promise<boolean> {
   const ids = [...new Set(userIds)].filter(Boolean);
-  if (!ids.length) return;
+  if (!ids.length) return true;
+  let sent = true;
   const rows = await db<{ id: string; email: string; status: string; in_app: boolean | null; email_pref: boolean | null }[]>`
     SELECT u.id, u.email, u.status, p.in_app, p.email AS email_pref
     FROM users u LEFT JOIN notification_prefs p ON p.user_id = u.id AND p.type = ${type}
@@ -56,10 +62,16 @@ export async function notify(db: Db, userIds: string[], type: NotificationType, 
       await db`INSERT INTO notifications (user_id, type, payload) VALUES (${r.id}, ${type}, ${db.json(payload as any)})`;
     }
     if (r.email_pref ?? def.email) {
+      if (email) {
+        const { subject, text, ...extras } = email;
+        sent = (await sendEmail(db, r.email, subject, text, extras)) && sent;
+        continue;
+      }
       const { subject, body } = emailText(payload);
-      await sendEmail(db, r.email, subject, body);
+      sent = (await sendEmail(db, r.email, subject, body)) && sent;
     }
   }
+  return sent;
 }
 
 /**

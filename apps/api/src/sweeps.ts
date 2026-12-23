@@ -12,6 +12,7 @@ import { audit } from "./lib/audit.js";
 import { endCompanyRoles } from "./lib/employment.js";
 import { sendTimedEmails } from "./lib/timed-emails.js";
 import { companyStaff, notifyQueued } from "./lib/notify.js";
+import { expireReferrals } from "./lib/referrals.js";
 
 const days = (n: number) => n * 864e5;
 const ACTIVE = ["applied", "viewed", "shortlisted", "interview"];
@@ -151,6 +152,7 @@ export async function runAllSweeps(sql: Sql, now = new Date(), mailPauseMs = 0) 
     employment: await sweepEmployment(sql, now),
     applications: await sweepApplications(sql, now),
     jobs: await sweepJobs(sql, now),
+    referrals: await expireReferrals(sql, now),
     emails: await sendTimedEmails(sql, now, mailPauseMs), // last, so it includes what the sweeps above queued
   };
 }

@@ -18,6 +18,7 @@ import { badRequest, conflict, forbidden, HttpError, notFound } from "../lib/err
 import { sendEmail } from "../lib/mailer.js";
 import { companyStaff, notify } from "../lib/notify.js";
 import { assertCanAddExperience } from "../lib/profile.js";
+import { publicReplyScore, replyScores } from "../lib/reply-score.js";
 import { doc, params, parse } from "../lib/validate.js";
 
 const tags = ["companies"];
@@ -106,9 +107,15 @@ export default async function companyRoutes(app: FastifyInstance) {
       SELECT (SELECT count(*)::int FROM follows WHERE target_type = 'company' AND target_id = ${id}) AS followers,
              (SELECT count(DISTINCT user_id)::int FROM employment_entries WHERE company_id = ${id} AND status = 'verified' AND is_current AND exit_status NOT IN ('verified','not_verified')) AS employees,
              (SELECT count(*)::int FROM jobs WHERE company_id = ${id} AND status = 'open') AS open_jobs`;
+    // Reply score (RP1-RP7). The platform's own page has none: its jobs are applied for on the employers' sites.
+    const reply = c.is_platform ? undefined : (await replyScores(db, [id])).get(id);
+    const hiringTeam = !!viewerRole && viewerRole !== "content_editor";
     let viewerFollows = false;
     if (req.user) [viewerFollows] = (await db`SELECT 1 FROM follows WHERE follower_user_id = ${req.user.id} AND target_type = 'company' AND target_id = ${id}`).map(() => true);
-    return { ...companyView(c), policies: policyView(pol), followers: counts.followers, verifiedEmployees: counts.employees, openJobs: counts.open_jobs, viewerRole, viewerFollows: !!viewerFollows };
+    return { ...companyView(c), policies: policyView(pol), followers: counts.followers, verifiedEmployees: counts.employees, openJobs: counts.open_jobs,
+      replyScore: publicReplyScore(reply),
+      replyScoreDetail: reply && hiringTeam ? { counted: reply.counted, answered: reply.answered, waiting: reply.waiting, overdue: reply.overdue } : null,
+      viewerRole, viewerFollows: !!viewerFollows };
   });
 
   app.patch("/companies/:id", { schema: doc({ tags, summary: "Edit company profile (Admin+). Unverified companies can edit too (COM-03)", body: CompanyUpdateSchema }) }, async (req) => {

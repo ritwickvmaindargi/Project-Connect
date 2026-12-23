@@ -6,7 +6,10 @@ import { audit } from "../lib/audit.js";
 import { requireAdult, requireUser } from "../lib/auth.js";
 import { memberRole, requireCompanyRole, requireVerifiedCompany } from "../lib/company.js";
 import { badRequest, notFound, unprocessable } from "../lib/errors.js";
+import { skillFits } from "../lib/fit.js";
 import { companyStaff, notify, notifyQueued } from "../lib/notify.js";
+import { publicReplyScore, replyScores } from "../lib/reply-score.js";
+import { loadRejections } from "../lib/rejections.js";
 import { doc, params, parse } from "../lib/validate.js";
 
 const tags = ["jobs"];
@@ -136,7 +139,7 @@ export function problemsFor(j: any) {
 const CLICK_DAYS = `${LIMITS.applicationExpiryDays} days`;
 
 /** Closes active applications of a job with the given final status and notifies the applicants (JOB-04, JOB-05, A1). */
-export async function closeApplications(db: Db, jobId: string, status: "position_finalized" | "job_removed", actorId: string | null, text: string, type: "job_finalized" | "job_deleted", tell: typeof notifyQueued = notify) {
+export async function closeApplications(db: Db, jobId: string, status: "position_finalized" | "job_removed", actorId: string | null, text: string, type: "job_finalized" | "job_deleted", tell: (...args: Parameters<typeof notifyQueued>) => Promise<unknown> = notify) {
   const apps = await db<{ id: string; user_id: string }[]>`
     UPDATE applications SET status = ${status}, updated_at = now() WHERE job_id = ${jobId} AND status = ANY(${ACTIVE}) RETURNING id, user_id`;
   if (apps.length) {
@@ -297,7 +300,7 @@ export default async function jobRoutes(app: FastifyInstance) {
     const isStaff = j.is_platform ? viewer?.platformRole === "admin" : !!role && role !== "content_editor";
     let myApps: any[] = [];
     if (viewer) {
-      myApps = await db`SELECT id, status, note, submitted_at, expires_at FROM applications WHERE job_id = ${id} AND user_id = ${viewer.id} ORDER BY submitted_at DESC`;
+      myApps = await db`SELECT id, status, note, submitted_at, expires_at, rejection_reason FROM applications WHERE job_id = ${id} AND user_id = ${viewer.id} ORDER BY submitted_at DESC`;
     }
     // Drafts are visible only to staff. Deleted and finalized jobs stay reachable for staff and past applicants (JOB-04/05).
     if (j.status === "draft" && !isStaff) throw notFound("Job");
@@ -309,6 +312,7 @@ export default async function jobRoutes(app: FastifyInstance) {
     const history = myApps.length
       ? await db`SELECT application_id, status, changed_at FROM application_status_history WHERE application_id = ANY(${myApps.map((a) => a.id)}::uuid[]) ORDER BY changed_at`
       : [];
+    const rejections = await loadRejections(db, myApps, viewer?.id);
     await withLists(db, [j]);
     const saved = viewer ? (await db`SELECT 1 FROM saved_jobs WHERE user_id = ${viewer.id} AND job_id = ${id}`).length > 0 : false;
     let listing: Record<string, unknown> = {};
@@ -319,6 +323,7 @@ export default async function jobRoutes(app: FastifyInstance) {
         : [];
       if (!viewer) j.description = j.description.length > 280 ? j.description.slice(0, 280).trimEnd() + "…" : j.description;
       listing = {
+        fromCareerBoard: j.source_id != null,
         detailsLocked: !viewer,
         applyUrl: viewer ? j.apply_url : null,
         myApplyClick: click ? { at: click.last_clicked_at, expiresAt: click.expires_at } : null,
@@ -328,17 +333,21 @@ export default async function jobRoutes(app: FastifyInstance) {
     return jobView(j, {
       ...listing,
       viewerSaved: saved,
+      // Members only: staff accounts cannot apply, and a company's own team manages the job instead.
+      viewerFit: viewer?.platformRole === "user" && !isStaff ? (await skillFits(db, viewer.id, [id])).get(id) ?? null : null,
       viewerMissingCertifications: viewer && j.required_certs.length ? await missingCerts(db, viewer.id, id) : [],
       policies: pol && !j.is_platform ? {
         noticePeriodDays: pol.notice_period_days, buyoutAllowed: pol.buyout_allowed, workMode: pol.work_mode, probationMonths: pol.probation_months,
         relocationSupport: pol.relocation_support,
       } : null,
+      companyReplyScore: j.is_platform ? null : publicReplyScore((await replyScores(db, [j.company_id])).get(j.company_id)),
       counters: { applications: counts.total, reviewed: counts.reviewed }, // JOB-08
       viewerRole: role,
       canManage: isStaff,
       myApplications: myApps.map((a) => ({
         id: a.id, status: a.status, note: a.note, submittedAt: a.submitted_at, expiresAt: a.expires_at,
         timeline: history.filter((h) => h.application_id === a.id).map((h) => ({ status: h.status, at: h.changed_at })),
+        rejection: rejections.get(a.id) ?? null,
       })),
     });
   });
@@ -368,17 +377,19 @@ export default async function jobRoutes(app: FastifyInstance) {
       ORDER BY ${q.sort === "salary" ? db`j.salary_max DESC, j.published_at DESC` : db`j.published_at DESC`}
       LIMIT ${q.pageSize} OFFSET ${offset}`;
     await withLists(db, rows);
+    const replies = await replyScores(db, rows.filter((r) => !r.is_platform).map((r) => r.company_id));
     const savedIds = new Set<string>();
     if (req.user && rows.length) {
       for (const r of await db`SELECT job_id FROM saved_jobs WHERE user_id = ${req.user.id} AND job_id = ANY(${rows.map((r) => r.id)}::uuid[])`) savedIds.add(r.job_id);
     }
+    const fits = req.user?.platformRole === "user" ? await skillFits(db, req.user.id, rows.map((r) => r.id)) : null;
     return {
       total: rows[0]?.total ?? 0,
       page: q.page,
       pageSize: q.pageSize,
       items: rows.map((j) => {
         const v = jobView(j);
-        return { ...v, description: v.description.slice(0, 280), viewerSaved: savedIds.has(j.id) };
+        return { ...v, description: v.description.slice(0, 280), viewerSaved: savedIds.has(j.id), companyReplyScore: publicReplyScore(replies.get(j.company_id)), viewerFit: fits?.get(j.id) ?? null };
       }),
     };
   });
