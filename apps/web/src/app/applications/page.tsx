@@ -3,6 +3,7 @@ import Link from "next/link";
 import { fmtDate } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Alert, Card, Empty, Loading, PageHeader } from "@/components/ui";
+import { ReferredTag } from "@/components/referrals";
 import { AppStatus, label } from "@/components/status";
 import { RejectionNote } from "@/components/rejection";
 
@@ -19,7 +20,7 @@ export default function MyApplications() {
             <li key={a.id} className="py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <Link href={`/jobs/${a.job.id}`} className="font-medium underline">{a.job.title}</Link> <span className="text-sm text-muted">· {a.job.company.name}</span>
+                  <Link href={`/jobs/${a.job.id}`} className="font-medium underline">{a.job.title}</Link> <span className="text-sm text-muted">· {a.job.company.name}</span> {a.referral && <ReferredTag name={a.referral.by.name} />}
                   <div className="text-xs text-muted">{a.timeline.map((t: any) => `${label("applicationStatus", t.status)} ${fmtDate(t.at)}`).join(" → ")}</div>
                 </div>
                 <AppStatus status={a.status} />

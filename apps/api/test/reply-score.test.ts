@@ -22,7 +22,7 @@ async function apply(jobId: string, daysAgo = 0) {
   return { id: r.body.id as string, user: a };
 }
 const visit = async (url: string) => JSON.parse((await ctx.app.inject({ method: "GET", url })).body);
-const setStatus = (c: Client, id: string, status: string) => c.req("POST", `/applications/${id}/status`, { status });
+const setStatus = (c: Client, id: string, status: string) => c.req("POST", `/applications/${id}/status`, { status, ...(status === "rejected" && { reason: "closer_match" }) });
 
 describe("company reply score (RP)", () => {
   it("shows how often and how fast a company answers, on its page, its jobs and the job list", async () => {

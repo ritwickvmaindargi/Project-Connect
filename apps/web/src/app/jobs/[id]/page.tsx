@@ -14,6 +14,7 @@ import { SaveJobButton } from "@/components/SaveJobButton";
 import { SkillFitPanel } from "@/components/SkillFit";
 import { CourseSuggestions } from "@/components/courses";
 import { ReplyLine } from "@/components/reply-score";
+import { ReferralCard } from "@/components/referrals";
 import { AgeConfirm } from "@/components/AgeConfirm";
 
 const yn = (v: boolean | null) => (v == null ? "Not stated" : v ? "Yes" : "No");
@@ -154,6 +155,7 @@ export default function JobDetail() {
           ) : <div className="mt-3"><Button onClick={() => setApplying(true)} disabled={!me.account.emailVerified}>Apply</Button>{!me.account.emailVerified && <p className="mt-1 text-xs text-muted">Verify your email to apply.</p>}</div>}
           <ReplyLine score={j.companyReplyScore} companyId={j.company.id} />
         </Card>}
+        <ReferralCard job={j} me={me} />
         {j.myApplications.map((a: any) => (
           <Card key={a.id} title={<span className="flex items-center gap-2">Your application <AppStatus status={a.status} /></span>}>
             <ol className="space-y-1 border-l-2 border-line pl-3 text-sm">

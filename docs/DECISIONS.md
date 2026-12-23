@@ -379,3 +379,17 @@ Ritwick: "Job alerts on email", from the idea "an email when a new job matches t
 - JA5. **Daily total.** At most 50 alert emails a day for the whole site (`JOB_ALERTS_DAILY_MAX`), so alerts cannot use up the mail plan's daily limit that sign-up links and password resets need. Members left out come first the next day. Raise it with a paid mail plan. After 3 failed sends in a row the run stops, and jobs that failed to send are in the next day's alert.
 - JA6. **Turning it off.** A link in every email (no sign-in; one click on the page, since mail scanners open links), the mail app's own Unsubscribe button, the Jobs page, and Settings > Notifications ("Job alerts").
 - JA7. A matching entry also appears under the bell; it can be turned off separately in Settings. The privacy policy names job alerts as a use of the profile's role and city.
+
+### 23 Dec: referrals from verified colleagues
+Ritwick approved the flow described in the project chat ("Referrals from verified colleagues"). RF3-RF5 and RF7-RF10 fill gaps in it and are guesses.
+
+- RF1. On an open job, a member can ask someone they follow whose **current job at that company is verified by the company** to refer them. Blocks, suspended accounts and people already at the company are left out.
+- RF2. The referrer agrees (with an optional note) or declines. The member always applies themselves; nothing reaches the company before that. Recruiters then see "Referred by ...", the referrer's title and the note, in the new-application notification, the applicant list and the application. If the member had already applied, the referral is added to that application and the recruiters are told.
+- RF3. Guess: one request or referral at a time per job, up to 5 requests a day, and nobody is asked twice about the same job after declining or not replying.
+- RF4. Guess: a member can ask only for a job they could apply to (18+, verified email, profile ready, must-have certifications).
+- RF5. Guess: the referral counts only while the referrer still works there. If they have left before the member applies, it is not attached.
+- RF6. After a decline, or 7 days without a reply, the member gets the same "isn't available" message, so nobody has to explain. The expiry runs inside the API because the live host has no separate worker.
+- RF7. Privacy: the referrer hears only if the person is hired through Cohort. They are not told whether the person applied or was rejected. Guess: the member sees the referrer's note as well as the recruiters.
+- RF8. Listed and imported jobs: employees are found when a verified company on Cohort has the **same name** as the employer (capitals ignored). The referrer uses their company's own process, and the member can press "Mark as referred" for their own record. Cohort does not notify that employer.
+- RF9. Guess: chats need both people to follow each other (DM1), so agreeing to refer someone for a listed job also follows them back. The page says so before they agree.
+- RF10. Guess: for an agency job on behalf of a client, the tagged client's employees can refer; with no tagged client there are no referrals. Deleting an account deletes its referrals.

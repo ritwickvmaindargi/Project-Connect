@@ -6,6 +6,7 @@ import { requireAdult, requireUser, requireVerified } from "../lib/auth.js";
 import { memberRole, requireCompanyRole } from "../lib/company.js";
 import { badRequest, conflict, forbidden, notFound, unprocessable } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
+import { applicationReferrals, notifyReferrerOfHire, referralForApply } from "../lib/referrals.js";
 import { buildProfile, profileGaps } from "../lib/profile.js";
 import { checkRejection, loadRejections, rejectionMessage, saveRejection, type Rejection } from "../lib/rejections.js";
 import { doc, params, parse } from "../lib/validate.js";
@@ -35,6 +36,7 @@ async function setStatus(db: Db, app: { id: string; user_id: string; status: str
     link: `/jobs/${job.id}`, applicationId: app.id, status,
     ...(status === "shortlisted" || status === "interview" || status === "hired" ? { celebrate: status } : {}),
   });
+  if (status === "hired") await notifyReferrerOfHire(db, app.id, job);
 }
 
 /** Applicant-facing wording. Good news (shortlisted, interview, hired) is congratulatory. */
@@ -86,12 +88,13 @@ export default async function applicationRoutes(app: FastifyInstance) {
     const snapshot = await buildProfile(db, u.id, { viewerId: null, includeContact: true });
     try {
       const id = await db.begin(async (tx) => {
+        const referral = await referralForApply(tx, u.id, jobId);
         const [a] = await tx<{ id: string }[]>`
-          INSERT INTO applications (job_id, user_id, note, profile_snapshot, expires_at)
-          VALUES (${jobId}, ${u.id}, ${b.note ?? null}, ${tx.json(snapshot as any)}, now() + ${expiryInterval}::interval) RETURNING id`;
+          INSERT INTO applications (job_id, user_id, note, profile_snapshot, expires_at, referral_id)
+          VALUES (${jobId}, ${u.id}, ${b.note ?? null}, ${tx.json(snapshot as any)}, now() + ${expiryInterval}::interval, ${referral?.id ?? null}) RETURNING id`;
         await tx`INSERT INTO application_status_history (application_id, status, changed_by) VALUES (${a.id}, 'applied', ${u.id})`;
         await notify(tx, await companyStaff(tx, job.company_id, "recruiter"), "application_received", {
-          text: `${snapshot?.name} applied for ${job.title}.`, link: `/companies/${job.company_id}/manage/jobs/${jobId}`, applicationId: a.id, jobId,
+          text: `${snapshot?.name} applied for ${job.title}${referral ? `, referred by ${referral.referrer_name}, a verified employee` : ""}.`, link: `/companies/${job.company_id}/manage/jobs/${jobId}`, applicationId: a.id, jobId,
         });
         return a.id;
       });
@@ -111,8 +114,10 @@ export default async function applicationRoutes(app: FastifyInstance) {
       WHERE a.user_id = ${u.id} ORDER BY a.submitted_at DESC`;
     const history = rows.length ? await db`SELECT application_id, status, changed_at FROM application_status_history WHERE application_id = ANY(${rows.map((r) => r.id)}::uuid[]) ORDER BY changed_at` : [];
     const rejections = await loadRejections(db, rows, u.id);
+    const referrals = await applicationReferrals(db, rows.map((a) => a.id));
     return rows.map((a) => ({
       ...appView(a, history, rejections),
+      referral: referrals.get(a.id) ?? null,
       job: { id: a.job_id, title: a.title, status: a.job_status, company: { id: a.company_id, name: a.company_name, verified: a.verification_status === "verified" } },
     }));
   });
@@ -157,10 +162,11 @@ export default async function applicationRoutes(app: FastifyInstance) {
     const [counts] = await db`
       SELECT count(*) FILTER (WHERE status = ANY(${ACTIVE}))::int AS active, count(*)::int AS total FROM applications WHERE job_id = ${jobId}`;
     const rejections = await loadRejections(db, rows);
+    const referrals = await applicationReferrals(db, rows.map((a) => a.id));
     return {
       counts,
       items: rows.map((a) => ({
-        ...appView(a, [], rejections), name: a.name, headline: a.headline,
+        ...appView(a, [], rejections), referral: referrals.get(a.id) ?? null, name: a.name, headline: a.headline,
         profile: { primaryRole: a.primary_role ?? null, currentJob: a.career_stage === "fresher" ? null : a.current_job ?? null, isFresher: a.career_stage === "fresher" },
       })),
     };
@@ -186,7 +192,8 @@ export default async function applicationRoutes(app: FastifyInstance) {
     const profile = latest && latest.deleted ? { ...latest, contact: null } : latest;
     const rejections = await loadRejections(db, [a], a.user_id === u.id ? u.id : undefined);
     const jobSkills = await db`SELECT s.id, s.name FROM job_skills js JOIN skills s ON s.id = js.skill_id WHERE js.job_id = ${job.id} ORDER BY s.name`;
-    return { ...appView(a, history, rejections), job: { id: job.id, title: job.title, companyId: job.company_id, companyName: job.company_name, status: job.status, skills: jobSkills }, profile };
+    const referral = (await applicationReferrals(db, [a.id])).get(a.id) ?? null;
+    return { ...appView(a, history, rejections), referral, job: { id: job.id, title: job.title, companyId: job.company_id, companyName: job.company_name, status: job.status, skills: jobSkills }, profile };
   });
 
   app.post("/applications/:id/status", { schema: doc({ tags, summary: "Change status (Recruiter+). Shortlisted/Interview restart the 30-day timer. Rejecting needs a reason, which the applicant sees", body: ApplicationStatusChangeSchema }) }, async (req) => {
