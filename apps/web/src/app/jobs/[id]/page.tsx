@@ -9,6 +9,7 @@ import { isStaff, useSession } from "@/lib/session";
 import { Alert, Badge, Button, ButtonLink, Card, ErrorText, ListedByBadge, Loading, TextArea, VerifiedBadge } from "@/components/ui";
 import { AppStatus, label } from "@/components/status";
 import { ReportButton } from "@/components/ReportButton";
+import { RejectionNote } from "@/components/rejection";
 import { SaveJobButton } from "@/components/SaveJobButton";
 import { CourseSuggestions } from "@/components/courses";
 import { AgeConfirm } from "@/components/AgeConfirm";
@@ -154,6 +155,7 @@ export default function JobDetail() {
             <ol className="space-y-1 border-l-2 border-line pl-3 text-sm">
               {a.timeline.map((t: any, i: number) => <li key={i}><b>{label("applicationStatus", t.status)}</b> <span className="text-muted">· {fmtDate(t.at)}</span></li>)}
             </ol>
+            <RejectionNote rejection={a.rejection} />
             {ACTIVE.includes(a.status) && (
               <div className="mt-3 space-y-2">
                 <p className="text-xs text-muted">If the company does not move it forward, it expires on {fmtDate(a.expiresAt)}.</p>

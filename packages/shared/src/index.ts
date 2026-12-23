@@ -40,6 +40,22 @@ export const APPLICATION_STATUSES = [
   "job_removed",
 ] as const;
 export const ACTIVE_APPLICATION_STATUSES = ["applied", "viewed", "shortlisted", "interview"] as const;
+/** 23 Dec: every rejection carries one of these, and the applicant sees it. Keep in step with the CHECK in migration 022. */
+export const REJECTION_REASONS = [
+  "missing_skills", "needs_experience", "overqualified", "location_or_visa", "salary_or_notice", "interview", "closer_match", "role_on_hold",
+] as const;
+export type RejectionReason = (typeof REJECTION_REASONS)[number];
+/** What the applicant reads. The recruiter's short labels are in LABELS.rejectionReason. */
+export const REJECTION_REASON_MESSAGES: Record<RejectionReason, string> = {
+  missing_skills: "The company was looking for skills it did not find in your application.",
+  needs_experience: "The company was looking for more experience for this role.",
+  overqualified: "Your experience goes beyond what this role needs.",
+  location_or_visa: "Your location or work permit did not fit what this role needs.",
+  salary_or_notice: "The salary or notice period did not match for this role.",
+  interview: "The company chose someone else after the interviews.",
+  closer_match: "Other applicants were a closer match for this role.",
+  role_on_hold: "The role was filled or put on hold.",
+};
 export const REPORT_TARGETS = ["user", "company", "job", "post", "comment", "message"] as const;
 export const REPORT_KINDS = ["report", "impersonation"] as const;
 export const REPORT_STATUSES = ["open", "actioned", "dismissed"] as const;
@@ -169,6 +185,8 @@ export const LIMITS = {
   invitesPerDay: 5, // Find candidates: per recruiter, per India calendar day (Ritwick 19 Dec, was 20)
   reinviteAfterDays: 30, // Find candidates: after a "No thanks", the same company waits 30 days (confirmed by Ritwick, 21 Dec)
   candidateCertFiltersMax: 2,
+  rejectionSkillsMax: 5, // 23 Dec (guess): missing skills named with a rejection
+  rejectionCoursesMax: 2,
   offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
 
@@ -488,8 +506,28 @@ export function publishProblems(j: JobPublishFields, opts: { isAgency: boolean; 
 }
 
 export const ApplySchema = z.object({ note: z.string().trim().max(LIMITS.applicationNoteMax).nullable().optional() });
-export const ApplicationStatusChangeSchema = z.object({ status: z.enum(["viewed", "shortlisted", "interview", "hired", "rejected"]) });
-export const BulkRejectSchema = z.object({ applicationIds: z.array(id).min(1).max(200) });
+const rejectionSkillIds = z.array(z.number().int().positive()).max(LIMITS.rejectionSkillsMax).default([]).transform((v) => [...new Set(v)]);
+const skillsProblem = (reason: string | undefined, skillIds: number[]) =>
+  reason === "missing_skills" ? (skillIds.length ? null : "Choose at least one missing skill") : skillIds.length ? "Skills go only with the missing skills reason" : null;
+/** 23 Dec: a rejection needs a reason, and "missing skills" needs the skills. */
+export const ApplicationStatusChangeSchema = z.object({
+  status: z.enum(["viewed", "shortlisted", "interview", "hired", "rejected"]),
+  reason: z.enum(REJECTION_REASONS).optional(),
+  skillIds: rejectionSkillIds,
+}).superRefine((b, ctx) => {
+  if (b.status === "rejected" && !b.reason) ctx.addIssue({ code: "custom", message: "Choose a reason. The applicant will see it.", path: ["reason"] });
+  if (b.status !== "rejected" && b.reason) ctx.addIssue({ code: "custom", message: "A reason goes only with a rejection", path: ["reason"] });
+  const p = skillsProblem(b.reason, b.skillIds);
+  if (p) ctx.addIssue({ code: "custom", message: p, path: ["skillIds"] });
+});
+export const BulkRejectSchema = z.object({
+  applicationIds: z.array(id).min(1).max(200),
+  reason: z.enum(REJECTION_REASONS, { error: "Choose a reason. The applicants will see it." }),
+  skillIds: rejectionSkillIds,
+}).superRefine((b, ctx) => {
+  const p = skillsProblem(b.reason, b.skillIds);
+  if (p) ctx.addIssue({ code: "custom", message: p, path: ["skillIds"] });
+});
 
 export const JobSearchSchema = z.object({
   locationId: z.coerce.number().int().positive().optional(),
@@ -646,6 +684,7 @@ export const CourseSchema = z.object({
   questionsDrawn: z.number().int().min(1).max(100).default(20),
   timeLimitMin: z.number().int().min(1).max(240).default(30),
   roleIds: z.array(z.number().int().positive()).max(20).default([]),
+  skillIds: z.array(z.number().int().positive()).max(20).default([]), // skills taught (23 Dec): suggested when a rejection names one
   certCatalogId: z.number().int().positive().nullable().optional(),
 });
 export const CourseStatusSchema = z.object({ status: z.enum(["draft", "published", "retired"]) });
@@ -688,6 +727,16 @@ export const LABELS = {
     not_verified: "Ended, not verified by company",
     rejected: "Exit rejected",
     disputed: "Exit disputed",
+  },
+  rejectionReason: {
+    missing_skills: "Missing skills",
+    needs_experience: "Needs more experience",
+    overqualified: "Overqualified for this role",
+    location_or_visa: "Location or work permit does not fit",
+    salary_or_notice: "Salary or notice period does not match",
+    interview: "Not selected after interview",
+    closer_match: "Other applicants were a closer match",
+    role_on_hold: "Role filled or on hold",
   },
   applicationStatus: {
     applied: "Applied",

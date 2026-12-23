@@ -67,14 +67,14 @@ function Details({ c, reload }: { c: any; reload: () => void }) {
   const img = useAction();
   useEffect(() => {
     setF({ title: c.title, summary: c.summary, industry: c.industry, level: c.level, free: c.free, priceInr: String(c.priceInr || ""), coverUrl: c.coverUrl ?? "",
-      passMark: String(c.passMark), questionsDrawn: String(c.questionsDrawn), timeLimitMin: String(c.timeLimitMin), roleIds: c.roles.map((r: any) => r.id), certCatalogId: String(c.certification?.id ?? "") });
+      passMark: String(c.passMark), questionsDrawn: String(c.questionsDrawn), timeLimitMin: String(c.timeLimitMin), roleIds: c.roles.map((r: any) => r.id), skillIds: c.skills.map((s: any) => s.id), certCatalogId: String(c.certification?.id ?? "") });
   }, [c]);
   if (!f) return <Loading />;
   const fe = error?.fields ?? {};
   const save = () => run(async () => {
     const r = await api<any>(`/admin/courses/${c.id}`, { method: "PUT", body: {
       title: f.title, summary: f.summary, industry: f.industry, level: f.level, priceInr: f.free ? 0 : Number(f.priceInr) || 0, coverUrl: f.coverUrl || null,
-      passMark: Number(f.passMark), questionsDrawn: Number(f.questionsDrawn), timeLimitMin: Number(f.timeLimitMin), roleIds: f.roleIds, certCatalogId: Number(f.certCatalogId) || null,
+      passMark: Number(f.passMark), questionsDrawn: Number(f.questionsDrawn), timeLimitMin: Number(f.timeLimitMin), roleIds: f.roleIds, skillIds: f.skillIds, certCatalogId: Number(f.certCatalogId) || null,
     } });
     setSaved(r.unpublished ? `Saved, and moved back to draft: ${r.problems[0]}` : "Saved.");
     reload();
@@ -98,6 +98,7 @@ function Details({ c, reload }: { c: any; reload: () => void }) {
           <ErrorText error={img.error} />
         </div>
         <MultiPick label="Suggested for roles" items={(tax?.roles ?? []).filter((r) => !r.industry || r.industry === f.industry)} value={f.roleIds} onChange={(roleIds) => setF({ ...f, roleIds })} hint="The course shows under Suggested for you for people with these roles" />
+        <MultiPick label="Skills taught" items={tax?.skills ?? []} value={f.skillIds} onChange={(skillIds) => setF({ ...f, skillIds })} max={20} hint="Suggested to people whose application was rejected for missing one of these skills" />
         <Select label="Counts as certification (optional)" value={f.certCatalogId} onChange={(e) => setF({ ...f, certCatalogId: e.target.value })}
           options={[{ value: "", label: "None" }, ...(tax?.certifications ?? []).filter((x) => x.active !== false).map((x) => ({ value: x.id, label: `${x.name} · ${x.issuer}` }))]}
           hint="Passing adds it to the profile, so jobs that require it accept the learner." />

@@ -38,7 +38,8 @@ export async function loadCourse(db: Db, id: string) {
     SELECT c.*, cc.name AS cert_name, cc.issuer AS cert_issuer,
       (SELECT count(*)::int FROM course_chapters ch WHERE ch.course_id = c.id) AS chapter_count,
       (SELECT count(*)::int FROM course_questions q WHERE q.course_id = c.id) AS question_count,
-      (SELECT coalesce(json_agg(json_build_object('id', r.id, 'name', r.name) ORDER BY r.name), '[]') FROM course_roles cr JOIN roles r ON r.id = cr.role_id WHERE cr.course_id = c.id) AS roles
+      (SELECT coalesce(json_agg(json_build_object('id', r.id, 'name', r.name) ORDER BY r.name), '[]') FROM course_roles cr JOIN roles r ON r.id = cr.role_id WHERE cr.course_id = c.id) AS roles,
+      (SELECT coalesce(json_agg(json_build_object('id', s.id, 'name', s.name) ORDER BY s.name), '[]') FROM course_skills cs JOIN skills s ON s.id = cs.skill_id WHERE cs.course_id = c.id) AS skills
     FROM courses c LEFT JOIN cert_catalog cc ON cc.id = c.cert_catalog_id WHERE c.id = ${id}`;
   return c ?? null;
 }
@@ -59,6 +60,7 @@ export function courseView(c: any) {
     timeLimitMin: c.time_limit_min,
     chapterCount: c.chapter_count,
     roles: c.roles ?? [],
+    skills: c.skills ?? [],
     certification: c.cert_catalog_id ? { id: c.cert_catalog_id, name: c.cert_name, issuer: c.cert_issuer } : null,
     publishedAt: c.published_at,
   };

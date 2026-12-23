@@ -219,7 +219,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       consents: await db`SELECT kind, version, at FROM consents WHERE user_id = ${u.id}`,
       profile: await buildProfile(db, u.id, { viewerId: u.id, self: true }),
       employmentAuditTrail: await db`SELECT action, before, after, at FROM audit_log WHERE target_type = 'employment_entry' AND target_id IN (SELECT id::text FROM employment_entries WHERE user_id = ${u.id}) ORDER BY at`,
-      applications: await db`SELECT a.id, a.job_id, j.title AS job_title, a.note, a.status, a.submitted_at, a.profile_snapshot FROM applications a JOIN jobs j ON j.id = a.job_id WHERE a.user_id = ${u.id}`,
+      applications: await db`SELECT a.id, a.job_id, j.title AS job_title, a.note, a.status, a.rejection_reason, a.submitted_at, a.profile_snapshot FROM applications a JOIN jobs j ON j.id = a.job_id WHERE a.user_id = ${u.id}`,
       follows: await db`SELECT target_type, target_id, created_at FROM follows WHERE follower_user_id = ${u.id}`,
       blocks: await db`SELECT blocked_type, blocked_id, kind, created_at FROM blocks WHERE blocker_user_id = ${u.id}`,
       companyRoles: await db`SELECT company_id, role, created_at FROM company_members WHERE user_id = ${u.id}`,

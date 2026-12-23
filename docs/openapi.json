@@ -3520,7 +3520,7 @@
     },
     "/applications/{id}/status": {
       "post": {
-        "summary": "Change status (Recruiter+). Shortlisted/Interview restart the 30-day timer",
+        "summary": "Change status (Recruiter+). Shortlisted/Interview restart the 30-day timer. Rejecting needs a reason, which the applicant sees",
         "tags": [
           "applications"
         ],
@@ -3540,6 +3540,29 @@
                       "hired",
                       "rejected"
                     ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "missing_skills",
+                      "needs_experience",
+                      "overqualified",
+                      "location_or_visa",
+                      "salary_or_notice",
+                      "interview",
+                      "closer_match",
+                      "role_on_hold"
+                    ]
+                  },
+                  "skillIds": {
+                    "default": [],
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
                   }
                 },
                 "required": [
@@ -3576,7 +3599,7 @@
     },
     "/jobs/{id}/applications/bulk-reject": {
       "post": {
-        "summary": "Reject several applications at once (APP-06)",
+        "summary": "Reject several applications at once with one reason, which the applicants see (APP-06)",
         "tags": [
           "applications"
         ],
@@ -3596,10 +3619,34 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
+                  },
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "missing_skills",
+                      "needs_experience",
+                      "overqualified",
+                      "location_or_visa",
+                      "salary_or_notice",
+                      "interview",
+                      "closer_match",
+                      "role_on_hold"
+                    ]
+                  },
+                  "skillIds": {
+                    "default": [],
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
                   }
                 },
                 "required": [
-                  "applicationIds"
+                  "applicationIds",
+                  "reason"
                 ]
               }
             }
@@ -6976,6 +7023,16 @@
                       "maximum": 9007199254740991
                     }
                   },
+                  "skillIds": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
                   "certCatalogId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
@@ -7116,6 +7173,16 @@
                     "maximum": 240
                   },
                   "roleIds": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "skillIds": {
                     "default": [],
                     "maxItems": 20,
                     "type": "array",

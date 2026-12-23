@@ -7,6 +7,7 @@ import { requireAdult, requireUser } from "../lib/auth.js";
 import { memberRole, requireCompanyRole, requireVerifiedCompany } from "../lib/company.js";
 import { badRequest, notFound, unprocessable } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
+import { loadRejections } from "../lib/rejections.js";
 import { doc, params, parse } from "../lib/validate.js";
 
 const tags = ["jobs"];
@@ -297,7 +298,7 @@ export default async function jobRoutes(app: FastifyInstance) {
     const isStaff = j.is_platform ? viewer?.platformRole === "admin" : !!role && role !== "content_editor";
     let myApps: any[] = [];
     if (viewer) {
-      myApps = await db`SELECT id, status, note, submitted_at, expires_at FROM applications WHERE job_id = ${id} AND user_id = ${viewer.id} ORDER BY submitted_at DESC`;
+      myApps = await db`SELECT id, status, note, submitted_at, expires_at, rejection_reason FROM applications WHERE job_id = ${id} AND user_id = ${viewer.id} ORDER BY submitted_at DESC`;
     }
     // Drafts are visible only to staff. Deleted and finalized jobs stay reachable for staff and past applicants (JOB-04/05).
     if (j.status === "draft" && !isStaff) throw notFound("Job");
@@ -309,6 +310,7 @@ export default async function jobRoutes(app: FastifyInstance) {
     const history = myApps.length
       ? await db`SELECT application_id, status, changed_at FROM application_status_history WHERE application_id = ANY(${myApps.map((a) => a.id)}::uuid[]) ORDER BY changed_at`
       : [];
+    const rejections = await loadRejections(db, myApps, viewer?.id);
     await withLists(db, [j]);
     const saved = viewer ? (await db`SELECT 1 FROM saved_jobs WHERE user_id = ${viewer.id} AND job_id = ${id}`).length > 0 : false;
     let listing: Record<string, unknown> = {};
@@ -339,6 +341,7 @@ export default async function jobRoutes(app: FastifyInstance) {
       myApplications: myApps.map((a) => ({
         id: a.id, status: a.status, note: a.note, submittedAt: a.submitted_at, expiresAt: a.expires_at,
         timeline: history.filter((h) => h.application_id === a.id).map((h) => ({ status: h.status, at: h.changed_at })),
+        rejection: rejections.get(a.id) ?? null,
       })),
     });
   });
