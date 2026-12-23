@@ -13,6 +13,7 @@ import {
   assertCleanText, assertNoPersonalVideo, assertCompanyQuota, assertDiaryQuota, assertNotDuplicateComment, assertNotDuplicateDiary, companyPostsToday, diariesToday, isCompanyPoster, postFrom, requireCompanyPoster, shapePosts,
   visibleTo, withinEditWindow,
 } from "../lib/posts.js";
+import { emailOffTopic } from "../lib/report-email.js";
 import { doc, params, parse } from "../lib/validate.js";
 import { attachBlogImages } from "./media.js";
 
@@ -465,7 +466,7 @@ export default async function postRoutes(app: FastifyInstance) {
     const p = await visiblePost(params(req.params), u.id);
     if (p.topic_id == null) throw badRequest("Only posts with a topic can be flagged as off-topic");
     if (await ownsPost(db, u.id, p)) throw forbidden("You cannot flag your own post");
-    await db.begin(async (tx) => {
+    const movedFrom = await db.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(hashtext(${"flags:" + p.id}))`;
       await tx`INSERT INTO post_flags (post_id, user_id, topic_id) VALUES (${p.id}, ${u.id}, ${p.topic_id})
                ON CONFLICT (post_id, user_id) DO UPDATE SET topic_id = EXCLUDED.topic_id, created_at = now()`;
@@ -477,8 +478,11 @@ export default async function postRoutes(app: FastifyInstance) {
         await notify(tx, [p.author_user_id], "post_off_topic", {
           text: `Readers said your post is not about ${t.name}. It no longer appears when people browse that topic. A moderator will review it.`, link: `/posts/${p.id}`, postId: p.id,
         });
+        return t.name as string;
       }
+      return null;
     });
+    if (movedFrom) await emailOffTopic(db, p.id, movedFrom);
     return { ok: true };
   });
   app.delete("/posts/:id/off-topic", { schema: doc({ tags, summary: "Take back my off-topic flag" }) }, async (req) => {
