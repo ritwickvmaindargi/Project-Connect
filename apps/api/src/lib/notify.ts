@@ -37,6 +37,11 @@ export function defaultPref(type: NotificationType) {
   return { inApp: true, email: EMAIL_DEFAULT[type] ?? false, push: true };
 }
 
+function emailText(payload: Payload) {
+  const link = payload.link ? `\n\nOpen: ${config.webOrigin}${payload.link}` : "";
+  return { subject: payload.text.slice(0, 120), body: `${payload.text}${link}\n\nYou can change email preferences in Settings.` };
+}
+
 /**
  * NOT-01/02: create in-app notifications and send emails according to each user's per-event preferences.
  * Push delivery is recorded as a preference only until the mobile apps ship.
@@ -62,11 +67,28 @@ export async function notify(db: Db, userIds: string[], type: NotificationType, 
         sent = (await sendEmail(db, r.email, subject, text, extras)) && sent;
         continue;
       }
-      const link = payload.link ? `\n\nOpen: ${config.webOrigin}${payload.link}` : "";
-      sent = (await sendEmail(db, r.email, payload.text.slice(0, 120), `${payload.text}${link}\n\nYou can change email preferences in Settings.`)) && sent;
+      const { subject, body } = emailText(payload);
+      sent = (await sendEmail(db, r.email, subject, body)) && sent;
     }
   }
   return sent;
+}
+
+/**
+ * Like notify(), for the timed tasks: the in-app notification is immediate, but the email joins a queue with a daily
+ * limit (sendTimedEmails), because one closing job can have more applicants than the mail plan allows in a day.
+ */
+export async function notifyQueued(db: Db, userIds: string[], type: NotificationType, payload: Payload) {
+  const ids = [...new Set(userIds)].filter(Boolean);
+  if (!ids.length) return;
+  const def = defaultPref(type);
+  await db`INSERT INTO notifications (user_id, type, payload)
+    SELECT u.id, ${type}::text, ${db.json(payload as any)}::jsonb FROM users u LEFT JOIN notification_prefs p ON p.user_id = u.id AND p.type = ${type}
+    WHERE u.id = ANY(${ids}::uuid[]) AND u.status = 'active' AND coalesce(p.in_app, ${def.inApp})`;
+  const { subject, body } = emailText(payload);
+  await db`INSERT INTO timed_emails (user_id, subject, body)
+    SELECT u.id, ${subject}::text, ${body}::text FROM users u LEFT JOIN notification_prefs p ON p.user_id = u.id AND p.type = ${type}
+    WHERE u.id = ANY(${ids}::uuid[]) AND u.status = 'active' AND coalesce(p.email, ${def.email})`;
 }
 
 /** Members of a company with at least the given role (owner > admin > recruiter). */

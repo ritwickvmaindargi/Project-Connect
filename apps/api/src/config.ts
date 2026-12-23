@@ -25,6 +25,9 @@ export const config = {
   platformAdminEmail: env.PLATFORM_ADMIN_EMAIL ?? "thatritwick@gmail.com",
   // Where new reports are emailed for review (DECISIONS RE1). Set to empty to send none.
   reportsEmail: env.REPORTS_EMAIL ?? "thatritwick@gmail.com",
+  // Most emails the timed tasks (expiry warnings, reminders, auto-closed jobs) send in 24 hours (DECISIONS TT3). The rest
+  // wait for the next day, which leaves room for sign-up links and password resets on Resend's free 100 a day.
+  timedEmailsDailyMax: Number(env.TIMED_EMAILS_DAILY_MAX ?? 25),
   // Most job alert emails sent in one day (DECISIONS JA5). Resend's free plan allows 100 emails a day in all, and
   // sign-up links and password resets need the rest. 0 stops alert emails.
   jobAlertsDailyMax: Number(env.JOB_ALERTS_DAILY_MAX ?? 50),

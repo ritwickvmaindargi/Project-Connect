@@ -1,6 +1,6 @@
 import { LIMITS } from "@connect/shared";
 import type { Db, Sql } from "../db/index.js";
-import { companyStaff, notify } from "./notify.js";
+import { companyStaff, notify, notifyQueued } from "./notify.js";
 
 /**
  * Referrals from verified colleagues (23 Dec 2026, Ritwick). Rules (DECISIONS RF1-RF10):
@@ -117,36 +117,11 @@ export async function expireReferrals(sql: Sql, now = new Date()) {
       n++;
       // A closed job needs no "ask someone else".
       if (r.job_status === "open") {
-        await notify(tx, [r.requester_id], "referral_answered", { text: notAvailableText(r.referrer, r.title), link: `/jobs/${r.job_id}`, jobId: r.job_id });
+        await notifyQueued(tx, [r.requester_id], "referral_answered", { text: notAvailableText(r.referrer, r.title), link: `/jobs/${r.job_id}`, jobId: r.job_id });
       }
     });
   }
   return n;
-}
-
-/**
- * Runs expireReferrals inside the API process, because the live host has no separate worker. It touches the database
- * only when a request is due, or once a day (Neon's free plan bills awake time).
- */
-export function startReferralTimer(sql: Sql) {
-  let running = false;
-  let dueAt = 0;
-  const tick = async () => {
-    if (running || Date.now() < dueAt) return;
-    running = true;
-    try {
-      await expireReferrals(sql);
-      const [r] = await sql<{ at: Date | null }[]>`SELECT min(expires_at) AS at FROM referrals WHERE status = 'pending'`;
-      dueAt = Math.min(r?.at?.getTime() ?? Infinity, Date.now() + 86_400_000);
-    } catch (e) {
-      console.error("referral expiry failed", e);
-      dueAt = Date.now() + 3_600_000;
-    } finally {
-      running = false;
-    }
-  };
-  setTimeout(tick, 60_000).unref();
-  setInterval(tick, 10 * 60_000).unref();
 }
 
 export const referralExpiry = `${LIMITS.referralExpiryDays} days`;
