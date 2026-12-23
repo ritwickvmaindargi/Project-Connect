@@ -7,6 +7,7 @@ import { useAction, useApi } from "@/lib/hooks";
 import { Alert, Badge, Button, Card, Checkbox, Empty, ErrorText, Loading, PageHeader, Select, TextInput } from "@/components/ui";
 import { AppStatus, label } from "@/components/status";
 import { JobForm, jobBody, jobFromApi } from "@/components/JobForm";
+import { RejectForm } from "@/components/rejection";
 
 export default function ManageJob() {
   const { id, jobId } = useParams<{ id: string; jobId: string }>();
@@ -19,11 +20,13 @@ export default function ManageJob() {
   const [selected, setSelected] = useState<string[]>([]);
   const [hired, setHired] = useState("");
   const { busy, error, run } = useAction();
+  const [rejecting, setRejecting] = useState(false);
+  const reject = useAction();
   const edit = useAction();
   if (job.error) return <Alert tone="bad">{job.error.message}</Alert>;
   if (!job.data || !company.data) return <Loading />;
   const j = job.data;
-  const reload = () => { job.reload(); apps.reload(); setSelected([]); };
+  const reload = () => { job.reload(); apps.reload(); setSelected([]); setRejecting(false); };
   const act = (path: string, body?: unknown, method = "POST") => run(async () => { await api(path, { method, body: body ?? {} }); reload(); });
   return (
     <div className="space-y-6">
@@ -57,8 +60,16 @@ export default function ManageJob() {
             { value: "active", label: "Active" }, { value: "all", label: "All" }, { value: "applied", label: "New" }, { value: "shortlisted", label: "Shortlisted" },
             { value: "interview", label: "Interview" }, { value: "hired", label: "Hired" }, { value: "rejected", label: "Rejected" }, { value: "expired", label: "Expired" }]} />
           <TextInput label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or headline" />
-          {selected.length > 0 && <Button variant="danger" busy={busy} onClick={() => act(`/jobs/${jobId}/applications/bulk-reject`, { applicationIds: selected })}>Reject {selected.length} selected</Button>}
+          {selected.length > 0 && <Button variant="danger" onClick={() => setRejecting(true)}>Reject {selected.length} selected</Button>}
         </div>
+        {rejecting && selected.length > 0 && (
+          <div className="mb-3">
+            <RejectForm count={selected.length} jobSkills={j.skills} busy={reject.busy} error={reject.error}
+              afterInterview={!!apps.data && selected.every((x) => apps.data.items.find((a: any) => a.id === x)?.status === "interview")}
+              onSubmit={(r) => reject.run(async () => { await api(`/jobs/${jobId}/applications/bulk-reject`, { body: { applicationIds: selected, ...r } }); reload(); })}
+              onCancel={() => setRejecting(false)} />
+          </div>
+        )}
         {!apps.data ? <Loading /> : (
           <ul className="divide-y divide-line">
             {apps.data.items.map((a: any) => (
@@ -68,7 +79,7 @@ export default function ManageJob() {
                   <div>
                     <Link href={`/companies/${id}/manage/applications/${a.id}`} className="font-medium underline">{a.name}</Link> <span className="text-sm text-muted">{a.headline}</span>
                     <div className="text-xs text-muted">
-                      {a.profile.isFresher ? "Fresher" : a.profile.currentJob ? `${a.profile.currentJob.title} at ${a.profile.currentJob.company.name}` : ""} · applied {fmtDate(a.submittedAt)} · expires {fmtDate(a.expiresAt)}
+                      {a.profile.isFresher ? "Fresher" : a.profile.currentJob ? `${a.profile.currentJob.title} at ${a.profile.currentJob.company.name}` : ""} · applied {fmtDate(a.submittedAt)} {a.rejection ? <> · {label("rejectionReason", a.rejection.reason)}</> : <> · expires {fmtDate(a.expiresAt)}</>}
                     </div>
                   </div>
                 </div>

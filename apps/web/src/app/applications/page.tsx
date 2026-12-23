@@ -4,6 +4,7 @@ import { fmtDate } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { Alert, Card, Empty, Loading, PageHeader } from "@/components/ui";
 import { AppStatus, label } from "@/components/status";
+import { RejectionNote } from "@/components/rejection";
 
 export default function MyApplications() {
   const { data, error } = useApi<any[]>("/me/applications");
@@ -23,6 +24,7 @@ export default function MyApplications() {
                 </div>
                 <AppStatus status={a.status} />
               </div>
+              <RejectionNote rejection={a.rejection} />
             </li>
           ))}
           {!data.length && <Empty>You have not applied to any jobs yet. <Link href="/jobs" className="underline">Find jobs</Link></Empty>}

@@ -345,3 +345,15 @@ Ritwick approved "Reply score for companies": each company page shows how often 
 - RP5. No score until 5 applications count; until then the page says "Not enough applications yet".
 - RP6. **Names.** "Replies quickly": 80% or more answered, typically within 7 days. "Usually replies": 50% or more. "Often doesn't reply": under 50%. The percentage is rounded down, so 100% means everyone.
 - RP7. Jobs listed by Cohort and imported jobs have no score, because people apply on the employer's own site. An agency's score covers its own jobs, not its clients'.
+
+## A reason with every rejection (23 Dec, Ritwick)
+Ritwick approved "A reason with every rejection: recruiters pick one, such as 'needs more experience'. Where a skill is missing, Cohort suggests a matching course."
+
+- RJ1. Rejecting an application, one at a time or several together, needs a reason. The API refuses a rejection without one. Rejecting several gives all of them the same reason.
+- RJ2. Guess: eight fixed reasons: missing skills, needs more experience, overqualified, location or work permit, salary or notice period, not selected after interview, other applicants were a closer match, role filled or on hold. "Not selected after interview" is offered only for people at the Interview stage.
+- RJ3. Guess: there is no free-text box, so nothing hurtful or legally risky can be sent. The recruiter sees the exact sentence the applicant will read before confirming.
+- RJ4. "Missing skills" needs 1 to 5 skills, chosen from the skills on the job, so nobody is rejected for a skill the job never asked for. A job that lists no skills lets the recruiter pick from Cohort's whole list.
+- RJ5. The applicant sees the reason in the notification and email, in My applications and on the job page. Only the applicant and the hiring company's recruiters can see it. It is in the applicant's data download, and the privacy policy mentions it.
+- RJ6. Courses now have "Skills taught" in the course editor (`course_skills`). A missing skill suggests up to 2 published courses that teach it, leaving out ones already passed. With no matching course, only the skills show. Existing courses teach nothing until an admin ticks their skills.
+- RJ7. Applications rejected before this change keep showing "Rejected" with no reason.
+- RJ8. Applications that close because the job was finalized, removed or expired are not rejections and need no reason.
