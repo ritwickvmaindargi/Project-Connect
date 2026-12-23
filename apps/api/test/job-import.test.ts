@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { boardFromInput, guessExperience, htmlToText, loadLists, matchLocations, matchRole, runDueImports, type FetchJson } from "../src/lib/job-import.js";
+import { boardFromInput, boilerplateLines, guessExperience, htmlToText, loadLists, matchLocations, matchRole, matchSkills, runDueImports, type FetchJson } from "../src/lib/job-import.js";
 import { setup, signup, type Client } from "./helpers.js";
 
 // Stand-in career boards: tests never touch the network.
@@ -183,6 +183,44 @@ describe("Real jobs from company career boards (21 Dec, DECISIONS JI1-JI9)", () 
     expect(left[0]).toMatchObject({ status: "finalized", source_id: null });
     const a = await ctx.sql`SELECT action FROM audit_log WHERE action LIKE 'job_source.%' OR action LIKE 'platform_job.import%'`;
     expect(new Set(a.map((x) => x.action))).toEqual(new Set(["job_source.create", "job_source.run", "job_source.update", "job_source.delete", "platform_job.import", "platform_job.import_close", "platform_job.import_reopen"]));
+  });
+});
+
+describe("Skills on imported jobs (HF6)", () => {
+  const URL = "https://boards-api.greenhouse.io/v1/boards/snowflake/jobs?content=true";
+  const ad = (needs: string) => `&lt;p&gt;Snowflake runs payroll and Salesforce tools for thousands of firms.&lt;/p&gt;&lt;p&gt;${needs}&lt;/p&gt;`;
+  const skillsOf = async (sourceId: string) => Object.fromEntries((await ctx.sql`
+    SELECT j.external_id, array(SELECT s.name FROM job_skills js JOIN skills s ON s.id = js.skill_id WHERE js.job_id = j.id ORDER BY s.name) AS skills
+    FROM jobs j WHERE j.source_id = ${sourceId}`).map((r) => [r.external_id, r.skills]));
+
+  it("ignores the employer's standard text and its own name, and leaves jobs an admin edited alone", async () => {
+    boards[URL] = { jobs: [
+      gh(1, "Backend Engineer", "Pune, India", ad("You write Java with Snowflake.")),
+      gh(2, "Data Scientist", "Pune, India", ad("You write Python and excel at your work.")),
+      gh(3, "Accountant", "Pune, India", ad("You keep books in Excel.")),
+    ] };
+    const r = await admin.req("POST", "/admin/job-sources", { ats: "greenhouse", board: "snowflake", employerName: "Snowflake" });
+    const src = r.body.id;
+    expect(await skillsOf(src)).toEqual({ 1: ["Java"], 2: ["Python"], 3: ["Excel"] });
+
+    // The next read corrects skills stored earlier, except on a job an admin has edited.
+    const [aws] = await ctx.sql`SELECT id FROM skills WHERE name = 'AWS'`;
+    const [one, two] = await jobsOf(src);
+    await ctx.sql`INSERT INTO job_skills (job_id, skill_id) VALUES (${one.id}, ${aws.id})`;
+    expect((await admin.req("PATCH", `/admin/platform-jobs/${two.id}`, { skillIds: [aws.id] })).status).toBe(200);
+    expect((await admin.req("POST", `/admin/job-sources/${src}/run`)).body).toMatchObject({ ok: true });
+    expect(await skillsOf(src)).toMatchObject({ 1: ["Java"], 2: ["AWS"] });
+  });
+
+  it("keeps an ad's own text when the same ad is posted many times", () => {
+    expect(boilerplateLines(Array.from({ length: 9 }, () => ({ roleId: 1, description: "Field sales in Excel" }))).size).toBe(0);
+    expect(boilerplateLines([1, 2, 3].map((roleId) => ({ roleId, description: "Field sales in Excel" }))).size).toBe(0);
+  });
+
+  it("does not take everyday words for tools", async () => {
+    const lists = await loadLists(ctx.sql);
+    expect(matchSkills(lists, "You excel under pressure, react fast and spark ideas every workday.")).toEqual([]);
+    expect(matchSkills(lists, "Excel, React and Spark").length).toBe(3);
   });
 });
 

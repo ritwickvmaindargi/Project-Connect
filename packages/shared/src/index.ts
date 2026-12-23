@@ -232,6 +232,7 @@ export const ProfileUpdateSchema = z.object({
   careerStage: z.enum(CAREER_STAGES).optional(),
   phone: z.string().trim().max(30).nullable().optional(),
 });
+export const SkillParam = z.object({ skillId: z.coerce.number().int().positive().max(2147483647) });
 export const OpenToWorkSchema = z.object({
   openToWork: z.boolean(),
   roleIds: z.array(z.number().int().positive()).max(10).default([]),

@@ -1,7 +1,7 @@
 import { sharedCompanies } from "./recommendations.js";
 import { messageBlocker, unreadChats } from "./messages.js";
 import type { FastifyInstance } from "fastify";
-import { CertificationSchema, ConfirmAge18Schema, EducationSchema, OpenToWorkSchema, ProfileUpdateSchema } from "@connect/shared";
+import { CertificationSchema, ConfirmAge18Schema, EducationSchema, LIMITS, OpenToWorkSchema, ProfileUpdateSchema, SkillParam } from "@connect/shared";
 import { config } from "../config.js";
 import { requireAdult, requireUser, type AuthUser } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
@@ -99,6 +99,22 @@ export default async function profileRoutes(app: FastifyInstance) {
       }
     });
     return buildProfile(db, u.id, { viewerId: u.id, self: true });
+  });
+
+  // 23 Dec: "How well do I fit?" on a job offers its missing skills, so someone who has one adds it with one tap (HF4).
+  app.put("/me/skills/:skillId", { schema: doc({ tags, summary: "Add one skill to my profile" }) }, async (req) => {
+    const u = requireUser(req);
+    const { skillId } = parse(SkillParam, req.params);
+    const [s] = await db`SELECT 1 FROM skills WHERE id = ${skillId} AND active`;
+    if (!s) throw notFound("Skill");
+    await db.begin(async (tx) => {
+      // Lock the profile so two quick taps cannot go past the limit.
+      await tx`SELECT 1 FROM employee_profiles WHERE user_id = ${u.id} FOR UPDATE`;
+      const [mine] = await tx<{ n: number }[]>`SELECT count(*)::int AS n FROM profile_skills WHERE user_id = ${u.id} AND skill_id <> ${skillId}`;
+      if (mine.n >= LIMITS.skillsMax) throw badRequest(`Your profile already has ${LIMITS.skillsMax} skills. Remove one first.`);
+      await tx`INSERT INTO profile_skills (user_id, skill_id) VALUES (${u.id}, ${skillId}) ON CONFLICT DO NOTHING`;
+    });
+    return { ok: true };
   });
 
   app.put("/me/open-to-work", { schema: doc({ tags, summary: "Set Open to work and preferences (EMP-06)", body: OpenToWorkSchema }) }, async (req) => {

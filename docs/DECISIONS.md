@@ -333,3 +333,14 @@ Ritwick: "send email to thatritwick@gmail.com for reported post and I can take a
 - RE2. Guess: only the first open report on an item sends an email. Repeat reports are listed in the console. After the first is resolved, a new report emails again.
 - RE3. The text of a reported private message is not put in the email; it is shown only in the console.
 - RE4. A post that enough readers flag as off-topic (Q4) also sends an email when it leaves its topic.
+
+## How well do I fit? (23 Dec, Ritwick)
+Ritwick approved "How well do I fit?" on each job, showing matched and missing skills.
+
+- HF1. **What is compared.** The skills on the job with the skills on the member's profile, by exact name from Cohort's skill list. It shows a count ("4 of 9 skills match") and both lists, not a percentage or a verdict such as "poor fit". Guess: experience, location and pay are not part of it; must-have certifications keep their own box.
+- HF2. **Where.** In full on the job page, and as a short label in the Jobs list and Saved jobs. A member with no skills yet gets one "Add your skills" link above the Jobs list instead of "0 of 9" on every job. Jobs that name no skills show nothing.
+- HF3. **Private.** Guess: only the member sees it. Recruiters, company pages, visitors and admin accounts do not, and it never blocks applying.
+- HF4. **Adding a skill.** Guess: a missing skill can be tapped to add it to the profile (self-declared, like every profile skill, up to the 30 limit). It works for skills of any industry, which the profile editor's list leaves out.
+- HF5. The profile editor now also shows chosen skills from another industry, so they can be removed.
+- HF6. **Imported jobs.** Their skills are read out of the ad (JI5), and the page says so. Lines an employer repeats in ads for many different roles ("About us", benefits) no longer count, nor does the employer's own name, and Excel, Spark, React, Workday and Blender must be capitalised ("you excel at" is not Excel). Skills are worked out again on each daily read, so jobs already imported are corrected too; a job an admin has edited keeps its skills.
+- HF7. On 23 Dec, 655 of the 669 open jobs read from the starter boards had at least one skill after this clean-up.

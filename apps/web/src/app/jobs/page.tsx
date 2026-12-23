@@ -8,6 +8,7 @@ import { locationOptions, roleOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Badge, Button, Card, Empty, ListedByBadge, Loading, PageHeader, Select, TextInput, VerifiedBadge } from "@/components/ui";
 import { label } from "@/components/status";
 import { SaveJobButton } from "@/components/SaveJobButton";
+import { AddSkillsPrompt, SkillFitBadge } from "@/components/SkillFit";
 import { isStaff, useSession } from "@/lib/session";
 import { ButtonLink } from "@/components/ui";
 
@@ -50,6 +51,7 @@ function JobsInner() {
       {!res ? <Loading /> : (
         <div className="space-y-3">
           <p className="text-sm text-muted">{ready ? `${res.total} open job${res.total === 1 ? "" : "s"} match` : `All open jobs (${res.total}), newest first. Choose a location and a role to search.`}</p>
+          <AddSkillsPrompt />
           {res.items.map((j: any) => (
             <Card key={j.id}>
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -68,6 +70,7 @@ function JobsInner() {
                 <Badge>{j.locations.map((l: any) => l.name).join(", ")}</Badge><Badge>{label("workMode", j.workMode)}</Badge><Badge>{j.experience.min}–{j.experience.max} yrs</Badge>
                 {j.visaSponsorship != null && <Badge tone={j.visaSponsorship ? "good" : "neutral"}>Visa sponsorship: {j.visaSponsorship ? "Yes" : "No"}</Badge>}
                 {j.hiringForeigners != null && <Badge tone={j.hiringForeigners ? "good" : "neutral"}>Foreign nationals: {j.hiringForeigners ? "Yes" : "No"}</Badge>}
+                <SkillFitBadge fit={j.viewerFit} />
                 {j.requiredCertifications.length > 0 && <Badge tone="warn">Must have: {j.requiredCertifications.map((c: any) => c.name).join(", ")}</Badge>}
                 <span className="text-muted">Posted {fmtDate(j.publishedAt)}</span>
               </div>

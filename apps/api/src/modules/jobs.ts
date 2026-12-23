@@ -6,6 +6,7 @@ import { audit } from "../lib/audit.js";
 import { requireAdult, requireUser } from "../lib/auth.js";
 import { memberRole, requireCompanyRole, requireVerifiedCompany } from "../lib/company.js";
 import { badRequest, notFound, unprocessable } from "../lib/errors.js";
+import { skillFits } from "../lib/fit.js";
 import { companyStaff, notify } from "../lib/notify.js";
 import { doc, params, parse } from "../lib/validate.js";
 
@@ -319,6 +320,7 @@ export default async function jobRoutes(app: FastifyInstance) {
         : [];
       if (!viewer) j.description = j.description.length > 280 ? j.description.slice(0, 280).trimEnd() + "…" : j.description;
       listing = {
+        fromCareerBoard: j.source_id != null,
         detailsLocked: !viewer,
         applyUrl: viewer ? j.apply_url : null,
         myApplyClick: click ? { at: click.last_clicked_at, expiresAt: click.expires_at } : null,
@@ -328,6 +330,8 @@ export default async function jobRoutes(app: FastifyInstance) {
     return jobView(j, {
       ...listing,
       viewerSaved: saved,
+      // Members only: staff accounts cannot apply, and a company's own team manages the job instead.
+      viewerFit: viewer?.platformRole === "user" && !isStaff ? (await skillFits(db, viewer.id, [id])).get(id) ?? null : null,
       viewerMissingCertifications: viewer && j.required_certs.length ? await missingCerts(db, viewer.id, id) : [],
       policies: pol && !j.is_platform ? {
         noticePeriodDays: pol.notice_period_days, buyoutAllowed: pol.buyout_allowed, workMode: pol.work_mode, probationMonths: pol.probation_months,
@@ -372,13 +376,14 @@ export default async function jobRoutes(app: FastifyInstance) {
     if (req.user && rows.length) {
       for (const r of await db`SELECT job_id FROM saved_jobs WHERE user_id = ${req.user.id} AND job_id = ANY(${rows.map((r) => r.id)}::uuid[])`) savedIds.add(r.job_id);
     }
+    const fits = req.user?.platformRole === "user" ? await skillFits(db, req.user.id, rows.map((r) => r.id)) : null;
     return {
       total: rows[0]?.total ?? 0,
       page: q.page,
       pageSize: q.pageSize,
       items: rows.map((j) => {
         const v = jobView(j);
-        return { ...v, description: v.description.slice(0, 280), viewerSaved: savedIds.has(j.id) };
+        return { ...v, description: v.description.slice(0, 280), viewerSaved: savedIds.has(j.id), viewerFit: fits?.get(j.id) ?? null };
       }),
     };
   });

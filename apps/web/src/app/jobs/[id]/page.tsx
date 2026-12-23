@@ -10,6 +10,7 @@ import { Alert, Badge, Button, ButtonLink, Card, ErrorText, ListedByBadge, Loadi
 import { AppStatus, label } from "@/components/status";
 import { ReportButton } from "@/components/ReportButton";
 import { SaveJobButton } from "@/components/SaveJobButton";
+import { SkillFitPanel } from "@/components/SkillFit";
 import { CourseSuggestions } from "@/components/courses";
 import { AgeConfirm } from "@/components/AgeConfirm";
 
@@ -106,7 +107,8 @@ export default function JobDetail() {
               <p className="mt-1 text-xs text-muted">Applicants need these on their profile, and not expired.</p>
             </div>
           )}
-          {j.skills.length > 0 && <div className="mt-4 flex flex-wrap gap-1">{j.skills.map((s: any) => <Badge key={s.id} tone="info">{s.name}</Badge>)}</div>}
+          {j.viewerFit ? <SkillFitPanel fit={j.viewerFit} readFromAd={!!j.fromCareerBoard} onChange={reload} />
+          : j.skills.length > 0 && <div className="mt-4 flex flex-wrap gap-1">{j.skills.map((s: any) => <Badge key={s.id} tone="info">{s.name}</Badge>)}</div>}
           <div className="mt-4 whitespace-pre-line text-sm">{j.description}</div>
           {j.detailsLocked && (
             <div className="mt-4 rounded-md border border-brand-100 bg-brand-50 p-4 text-sm">
