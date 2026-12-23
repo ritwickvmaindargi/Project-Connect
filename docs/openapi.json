@@ -707,6 +707,37 @@
         }
       }
     },
+    "/me/skills/{skillId}": {
+      "put": {
+        "summary": "Add one skill to my profile",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "skillId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/me/open-to-work": {
       "put": {
         "summary": "Set Open to work and preferences (EMP-06)",

@@ -357,3 +357,14 @@ Ritwick approved "A reason with every rejection: recruiters pick one, such as 'n
 - RJ6. Courses now have "Skills taught" in the course editor (`course_skills`). A missing skill suggests up to 2 published courses that teach it, leaving out ones already passed. With no matching course, only the skills show. Existing courses teach nothing until an admin ticks their skills.
 - RJ7. Applications rejected before this change keep showing "Rejected" with no reason.
 - RJ8. Applications that close because the job was finalized, removed or expired are not rejections and need no reason.
+
+## How well do I fit? (23 Dec, Ritwick)
+Ritwick approved "How well do I fit?" on each job, showing matched and missing skills.
+
+- HF1. **What is compared.** The skills on the job with the skills on the member's profile, by exact name from Cohort's skill list. It shows a count ("4 of 9 skills match") and both lists, not a percentage or a verdict such as "poor fit". Guess: experience, location and pay are not part of it; must-have certifications keep their own box.
+- HF2. **Where.** In full on the job page, and as a short label in the Jobs list and Saved jobs. A member with no skills yet gets one "Add your skills" link above the Jobs list instead of "0 of 9" on every job. Jobs that name no skills show nothing.
+- HF3. **Private.** Guess: only the member sees it. Recruiters, company pages, visitors and admin accounts do not, and it never blocks applying.
+- HF4. **Adding a skill.** Guess: a missing skill can be tapped to add it to the profile (self-declared, like every profile skill, up to the 30 limit). It works for skills of any industry, which the profile editor's list leaves out.
+- HF5. The profile editor now also shows chosen skills from another industry, so they can be removed.
+- HF6. **Imported jobs.** Their skills are read out of the ad (JI5), and the page says so. Lines an employer repeats in ads for many different roles ("About us", benefits) no longer count, nor does the employer's own name, and Excel, Spark, React, Workday and Blender must be capitalised ("you excel at" is not Excel). Skills are worked out again on each daily read, so jobs already imported are corrected too; a job an admin has edited keeps its skills.
+- HF7. On 23 Dec, 655 of the 669 open jobs read from the starter boards had at least one skill after this clean-up.
