@@ -8,6 +8,7 @@ import { Alert, Badge, ButtonLink, Card, Loading, PageHeader, VerifiedBadge } fr
 import { label } from "@/components/status";
 import { BlockButton, FollowButton, ReportButton } from "@/components/ReportButton";
 import { PostList } from "@/components/posts";
+import { ReplyScoreCard } from "@/components/reply-score";
 
 const yn = (v: boolean | null) => (v == null ? "Not stated" : v ? "Yes" : "No");
 
@@ -41,6 +42,7 @@ export default function Company() {
           <div><dt className="text-muted">Visa sponsorship (default)</dt><dd>{yn(p.defaultVisaSponsorship)}</dd></div>
         </dl>
       </Card>
+      <ReplyScoreCard score={c.replyScore} />
       <Card title={`Open jobs (${c.openJobs})`}>
         <ul className="divide-y divide-line">
           {(jobs.data ?? []).filter((j) => j.status === "open").map((j) => (

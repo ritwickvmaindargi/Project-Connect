@@ -10,6 +10,7 @@ import { FindCandidates, SentInvites } from "@/components/talent";
 import { Alert, Avatar, Badge, Button, Card, Empty, ErrorText, ImagePickButton, Loading, PageHeader, Select, Tabs, TextArea, TextInput, VerifiedBadge, YesNo } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
 import { EntryStatus, label } from "@/components/status";
+import { ReplyScoreManageCard } from "@/components/reply-score";
 import { JobForm, jobBody } from "@/components/JobForm";
 
 function WorkEmail({ company, onDone }: { company: any; onDone: () => void }) {
@@ -49,6 +50,7 @@ function Overview({ company, role, reload }: { company: any; role: string; reloa
             </div>
           ) : <Alert tone="warn">An Owner needs to verify the company domain.</Alert>}
       </Card>
+      <ReplyScoreManageCard score={company.replyScore} detail={company.replyScoreDetail} />
       <Card title="Your work email">
         <p className="mb-3 text-sm text-muted">Anyone who holds a company role needs a confirmed work email on {company.domain}. Confirm yours here if you have not already.</p>
         <WorkEmail company={company} onDone={reload} />
@@ -298,7 +300,7 @@ function Manage() {
   if (!role) return <Alert tone="bad">You need a Recruiter, Admin or Owner role here.</Alert>;
   const isAdmin = role === "owner" || role === "admin";
   const tabs = [
-    { id: "overview", label: "Verification" },
+    { id: "overview", label: "Overview" },
     ...(isAdmin ? [{ id: "approvals", label: "Employment requests" }, { id: "members", label: "Members" }, { id: "policies", label: "Policies" }, { id: "profile", label: "Profile" }] : []),
     { id: "jobs", label: "Jobs" },
     { id: "talent", label: "Find candidates" },
