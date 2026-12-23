@@ -24,7 +24,7 @@ Emails (verification links, password resets, work-email codes) go through [Resen
 5. Job alerts go to members once a day, at most 50 emails in all. To change that, set `JOB_ALERTS_DAILY_MAX`; `JOB_ALERTS=off` stops them.
 
 ### Keeping the API awake
-`.github/workflows/keep-api-awake.yml` calls `GET /ping` once an hour from 7 AM to 12 AM India time (18 pings a day). Each ping keeps the API awake for about 15 minutes, so a visitor can still wait about a minute at other times. To keep it awake all the time, change the schedule to every 5 minutes (`*/5 * * * *`).
+`.github/workflows/keep-api-awake.yml` calls `GET /ping` once an hour from 7 AM to 12 AM India time (18 pings a day). Each ping keeps the API awake for about 15 minutes, so a visitor can still wait for it to wake at other times; the site shows "Connecting to Cohort…" meanwhile (DECISIONS SW1-SW4). To keep it awake all the time, change the schedule to every 5 minutes (`*/5 * * * *`).
 - Cost: free (public repository). On a private repository the hourly schedule uses about 560 of the 2,000 free Actions minutes a month.
 - Render hours: at most 750 free hours per workspace a month. The hourly schedule plus real visits stays well under; even awake all month is 744. Adding a second free Render service could run out, and Render then suspends all free services until the next month.
 - Neon: `/ping` and Render's health check (`healthCheckPath: /ping`) skip the database, and the API closes idle database connections after 60 seconds, so Neon still scales to zero when nobody uses the site (Neon free allows 100 compute hours a month; awake all month would need about 186).

@@ -1,6 +1,7 @@
 "use client";
 import { LIMITS } from "@connect/shared";
 import { ApiError } from "./api";
+import { request } from "./request";
 
 /**
  * Shrinks a photo in the browser before upload (long side 2000 px, JPEG) so uploads stay small on phones
@@ -26,17 +27,14 @@ async function shrink(file: File): Promise<Blob> {
 /** Uploads an image as the raw request body. Returns the API's JSON answer. */
 export async function uploadImage<T = any>(path: string, file: File, method: "PUT" | "POST" = "PUT"): Promise<T> {
   const blob = await shrink(file);
-  const res = await fetch(`/api${path}`, {
+  const { ok, status, data } = await request(path, {
     method,
-    credentials: "same-origin",
     headers: { "content-type": blob.type || file.type, "x-connect-csrf": "1" },
     body: blob,
   });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) {
+  if (!ok) {
     const e = data?.error ?? {};
-    throw new ApiError(res.status, e.code ?? "error", e.message ?? (res.status === 413 ? "That image is too large" : `Upload failed (${res.status})`), e.details);
+    throw new ApiError(status, e.code ?? "error", e.message ?? (status === 413 ? "That image is too large" : `Upload failed (${status})`), e.details);
   }
   return data as T;
 }

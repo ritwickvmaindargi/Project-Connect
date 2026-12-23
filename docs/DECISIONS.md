@@ -400,3 +400,11 @@ The live site had no worker, so applications did not expire, company jobs did no
 - TT1. The API runs the timed tasks itself, 90 seconds after it starts and then hourly while awake. It is woken hourly from 7 AM to 12 AM India time, so a task can run up to about 7 hours late overnight. No paid service is needed.
 - TT2. Each change re-checks that the item is still due, so a company's answer given at the same moment wins, and nobody is notified twice.
 - TT3. Guess: emails from timed tasks are limited to 25 in any 24 hours (`TIMED_EMAILS_DAILY_MAX`), because the mail plan allows 100 a day in all. The status change and the in-app notification are immediate; only the email waits. An email that could not go out within 7 days is dropped.
+
+### 23 Dec: a sleeping server no longer shows raw errors
+Ritwick saw "Unexpected token 'A'…" on log in and "NetworkError…" on password reset. The API was asleep on the free host, and each wake-up made about 1,000 separate database calls to re-check the role, skill and city lists before it could answer. The web host's proxy gave up first and answered in plain text.
+
+- SW1. Each list is checked in one database call, so waking takes far less time.
+- SW2. While the site waits for the server it says "Connecting to Cohort…" (after 4 seconds) and keeps trying for up to 4 minutes.
+- SW3. Loading a page is repeated until it works. Actions (posting, applying, sending a message, asking for a reset link) are sent once only, after a check that the server is awake. If the connection drops halfway, the site says it may or may not have gone through instead of repeating it. Log in is the one exception, because repeating it is harmless.
+- SW4. Google and LinkedIn sign-in and downloads open as pages of their own, so they do not wait this way.
