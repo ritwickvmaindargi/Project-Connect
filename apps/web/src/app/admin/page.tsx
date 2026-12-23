@@ -232,7 +232,9 @@ export default function Admin() {
   const setTab = (t: string) => { setTabState(t); window.history.replaceState(null, "", t === "overview" ? "/admin" : `/admin?tab=${t}`); window.scrollTo(0, 0); };
   const counts = useApi<any>(me && me.account.platformRole !== "user" ? "/admin/stats" : null);
   if (loading) return <Loading />;
-  if (!me || me.account.platformRole === "user") return <Alert tone="bad">Platform staff only.</Alert>;
+  // Report emails link here, so someone signed out needs a way in that comes back to the same section.
+  if (!me) return <Alert>Please <Link href={`/login?next=${encodeURIComponent(tab === "overview" ? "/admin" : `/admin?tab=${tab}`)}`} className="underline">log in</Link> to open the admin console.</Alert>;
+  if (me.account.platformRole === "user") return <Alert tone="bad">Platform staff only.</Alert>;
   const isAdmin = me.account.platformRole === "admin";
   const m = counts.data?.moderation;
   const pill = (x?: number) => (x ? <span className="ml-1 rounded-full bg-accent-100 px-1.5 text-xs font-semibold text-accent-700">{x}</span> : null);

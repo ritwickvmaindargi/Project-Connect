@@ -6,6 +6,7 @@ import { audit } from "../lib/audit.js";
 import { requirePlatform, requireVerified } from "../lib/auth.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { companyStaff, notify } from "../lib/notify.js";
+import { emailReport } from "../lib/report-email.js";
 import { doc, params, parse } from "../lib/validate.js";
 
 /** Admin list kinds map to tables; the certification list lives in cert_catalog. */
@@ -104,6 +105,7 @@ export default async function adminRoutes(app: FastifyInstance) {
     if (!exists.length) throw notFound("Reported item");
     const [r] = await db`INSERT INTO reports (reporter_id, target_type, target_id, kind, reason, details)
       VALUES (${u.id}, ${b.targetType}, ${b.targetId}, ${b.kind}, ${b.reason}, ${b.details ?? null}) RETURNING id`;
+    await emailReport(db, r.id);
     reply.code(201);
     return { id: r.id };
   });

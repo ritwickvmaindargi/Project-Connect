@@ -325,3 +325,11 @@ Ritwick: "Remove cv and keep these two buttons [Sign up with LinkedIn, Sign up w
 - SG2. Google and LinkedIn share only name, email and profile photo with other sites, so that is what is filled in; the person adds jobs, education and skills on their profile as before. Both photos become the profile picture.
 - SG3. Each button appears once its keys are set on the API (`GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`, `LINKEDIN_CLIENT_ID` + `LINKEDIN_CLIENT_SECRET`). Redirect URLs: `https://procohort.com/api/auth/google/callback` and `https://procohort.com/api/auth/linkedin/callback`.
 - SG4. "Pending verification" for jobs at companies not on Cohort (CV5, CV6, CV9) is unchanged.
+
+### 23 Dec change: reports are emailed for review
+Ritwick: "send email to thatritwick@gmail.com for reported post and I can take a look on that id."
+
+- RE1. Each new report is emailed to `REPORTS_EMAIL` (default thatritwick@gmail.com; empty turns it off) with who reported it, the reason, the text, and links to the item and the console. Removing or dismissing is still done in the console, so it is logged. Guess: this covers everything with a Report button (posts, comments, profiles, companies, jobs, messages), since they share one queue nobody else watches.
+- RE2. Guess: only the first open report on an item sends an email. Repeat reports are listed in the console. After the first is resolved, a new report emails again.
+- RE3. The text of a reported private message is not put in the email; it is shown only in the console.
+- RE4. A post that enough readers flag as off-topic (Q4) also sends an email when it leaves its topic.
