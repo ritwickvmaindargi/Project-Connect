@@ -9,7 +9,7 @@ const OWNER = {
   grievanceOfficer: "Ritwick, Founder", // name and designation of the Grievance Officer
   privacyEmail: "thatritwick@gmail.com", // until an official address such as privacy@procohort.com exists
 };
-const UPDATED = "21 December 2026";
+const UPDATED = "23 December 2026";
 
 function Blank({ value, label }: { value: string; label: string }) {
   return value ? <>{value}</> : <mark className="rounded bg-amber-100 px-1 text-amber-900">[{label}]</mark>;
@@ -80,6 +80,7 @@ export default function Privacy() {
         <li>To run your account and show your profile, posts and work history to the people you choose.</li>
         <li>To let companies confirm employment, post jobs, review applications and invite candidates.</li>
         <li>To show your feed, suggest people, companies and courses based on your role and industry, and send the notifications you have turned on.</li>
+        <li>To email you new jobs that match the role and city on your profile (and in Open to work, if it is on), at most once a day. Every one of these emails has a link to stop them.</li>
         <li>To run courses, mark exams and issue certificates that others can check.</li>
         <li>To keep the platform safe: stop spam and abusive language, enforce daily posting limits, handle reports, and prevent misuse of accounts.</li>
         <li>To count totals (for example, how many people joined this month) so we can improve the service. These counts do not identify you.</li>

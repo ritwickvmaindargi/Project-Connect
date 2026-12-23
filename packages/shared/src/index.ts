@@ -94,6 +94,7 @@ export const NOTIFICATION_TYPES = [
   "interview_invite",
   "interview_invite_answered",
   "invite_joined",
+  "job_alerts",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -525,6 +526,9 @@ export const BlockSchema = z.object({ targetType: z.enum(["user", "company"]), t
 export const NotificationPrefSchema = z.object({
   prefs: z.array(z.object({ type: z.enum(NOTIFICATION_TYPES), inApp: z.boolean(), email: z.boolean(), push: z.boolean() })),
 });
+
+// Job alerts by email (23 Dec, Ritwick): on or off.
+export const JobAlertSchema = z.object({ email: z.boolean() });
 
 // Direct messages (17 Dec, Ritwick): only between two people who follow each other.
 export const MessageSendSchema = z.object({

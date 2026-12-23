@@ -243,6 +243,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       examAttempts: await db`SELECT e.course_id, a.started_at, a.submitted_at, a.score, a.passed
                              FROM course_exam_attempts a JOIN course_enrolments e ON e.id = a.enrolment_id WHERE e.user_id = ${u.id} ORDER BY a.started_at`,
       courseBadges: await db`SELECT course_id, issued_at, expires_at, score, verify_code, revoked_at FROM course_badges WHERE user_id = ${u.id}`,
+      jobAlerts: await db`SELECT last_checked_at, covered_until, last_email_at FROM job_alerts WHERE user_id = ${u.id}`,
       inviteLinks: await db`SELECT code, created_at, revoked_at FROM invite_links WHERE user_id = ${u.id}`,
     };
     reply.header("content-disposition", `attachment; filename="connect-export.json"`);
@@ -274,6 +275,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       await tx`DELETE FROM post_tags WHERE user_id = ${u.id}`;
       await tx`DELETE FROM post_flags WHERE user_id = ${u.id}`;
       await tx`DELETE FROM saved_jobs WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM job_alerts WHERE user_id = ${u.id}`;
       await tx`DELETE FROM media WHERE owner_user_id = ${u.id} AND purpose = 'avatar'`;
       // Privacy policy: direct messages you sent are removed from the other person's inbox, and your invite link stops working.
       await tx`UPDATE messages SET status = 'removed' WHERE sender_id = ${u.id}`;
