@@ -235,6 +235,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       recommendationsReceived: await db`SELECT author_id, company_id, relationship, body, highlighted, hidden, created_at FROM recommendations WHERE recipient_id = ${u.id}`,
       interviewInvites: await db`SELECT company_id, job_id, message, status, reply, created_at, answered_at FROM interview_invites WHERE candidate_id = ${u.id}`,
       recommendationRequests: await db`SELECT requester_id, recommender_id, company_id, message, status, created_at FROM recommendation_requests WHERE requester_id = ${u.id} OR recommender_id = ${u.id}`,
+      referrals: await db`SELECT job_id, company_id, requester_id, referrer_id, message, note, status, created_at, answered_at FROM referrals WHERE requester_id = ${u.id} OR referrer_id = ${u.id}`,
       reportsFiled: await db`SELECT target_type, target_id, reason, details, status, created_at FROM reports WHERE reporter_id = ${u.id}`,
       messagesSent: await db`SELECT m.conversation_id, CASE WHEN c.user_a = ${u.id} THEN c.user_b ELSE c.user_a END AS to_user_id, m.body, m.status, m.created_at
                              FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.sender_id = ${u.id} ORDER BY m.created_at`,
@@ -274,6 +275,9 @@ export default async function profileRoutes(app: FastifyInstance) {
       await tx`DELETE FROM post_tags WHERE user_id = ${u.id}`;
       await tx`DELETE FROM post_flags WHERE user_id = ${u.id}`;
       await tx`DELETE FROM saved_jobs WHERE user_id = ${u.id}`;
+      // Referrals: mine go, and so do ones I gave; anyone still waiting on me sees "not available".
+      await tx`DELETE FROM referrals WHERE requester_id = ${u.id} OR (referrer_id = ${u.id} AND status <> 'pending')`;
+      await tx`UPDATE referrals SET status = 'declined', answered_at = now() WHERE referrer_id = ${u.id}`;
       await tx`DELETE FROM media WHERE owner_user_id = ${u.id} AND purpose = 'avatar'`;
       // Privacy policy: direct messages you sent are removed from the other person's inbox, and your invite link stops working.
       await tx`UPDATE messages SET status = 'removed' WHERE sender_id = ${u.id}`;

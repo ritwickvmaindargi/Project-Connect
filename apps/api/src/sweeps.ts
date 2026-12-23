@@ -9,6 +9,7 @@ import { entryAuditView } from "./lib/employment.js";
 import { audit } from "./lib/audit.js";
 import { endCompanyRoles } from "./lib/employment.js";
 import { companyStaff, notify } from "./lib/notify.js";
+import { expireReferrals } from "./lib/referrals.js";
 
 const days = (n: number) => n * 864e5;
 const ACTIVE = ["applied", "viewed", "shortlisted", "interview"];
@@ -138,5 +139,6 @@ export async function runAllSweeps(sql: Sql, now = new Date()) {
     employment: await sweepEmployment(sql, now),
     applications: await sweepApplications(sql, now),
     jobs: await sweepJobs(sql, now),
+    referrals: await expireReferrals(sql, now),
   };
 }

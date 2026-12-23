@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { api, fmtDate } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { Alert, Badge, Button, Card, ErrorText, Loading, PageHeader } from "@/components/ui";
+import { ReferredTag } from "@/components/referrals";
 import { AppStatus, EntryStatus, label } from "@/components/status";
 
 const NEXT: Record<string, string[]> = {
@@ -35,6 +36,12 @@ export default function Applicant() {
         <p className="mt-2 text-xs text-muted">Shortlisted and Interview restart the 30-day expiry. The applicant sees every change with its date.</p>
         <ErrorText error={actErr} />
       </Card>
+      {a.referral && (
+        <Card title={<>Referral <ReferredTag /></>}>
+          <p className="text-sm">Referred by <Link href={`/people/${a.referral.by.id}`} className="font-medium underline">{a.referral.by.name}</Link>{a.referral.by.title && `, ${a.referral.by.title}`} at {a.referral.company}, a verified employee when they agreed on {fmtDate(a.referral.at)}.</p>
+          {a.referral.note && <p className="mt-2 whitespace-pre-line rounded-md bg-canvas px-3 py-2 text-sm italic">“{a.referral.note}”</p>}
+        </Card>
+      )}
       {a.note && <Card title="Note from the applicant"><p className="whitespace-pre-line text-sm">{a.note}</p></Card>}
       <Card title="Profile (latest)">
         <p className="text-sm">{p.headline}</p>

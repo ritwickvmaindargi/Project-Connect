@@ -27,6 +27,9 @@ const EMAIL_DEFAULT: Partial<Record<NotificationType, boolean>> = {
   moderation_outcome: true,
   interview_invite: true,
   interview_invite_answered: true,
+  referral_requested: true,
+  referral_answered: true,
+  referral_hired: true,
 };
 
 export function defaultPref(type: NotificationType) {

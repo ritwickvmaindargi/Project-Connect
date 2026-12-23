@@ -94,6 +94,9 @@ export const NOTIFICATION_TYPES = [
   "interview_invite",
   "interview_invite_answered",
   "invite_joined",
+  "referral_requested",
+  "referral_answered",
+  "referral_hired",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -169,6 +172,9 @@ export const LIMITS = {
   invitesPerDay: 5, // Find candidates: per recruiter, per India calendar day (Ritwick 19 Dec, was 20)
   reinviteAfterDays: 30, // Find candidates: after a "No thanks", the same company waits 30 days (confirmed by Ritwick, 21 Dec)
   candidateCertFiltersMax: 2,
+  referralNoteMax: 500, // Referrals (23 Dec): the ask, and the referrer's line for the recruiter
+  referralExpiryDays: 7, // Referrals: no reply after 7 days counts as "not available"
+  referralAsksPerDay: 5, // Referrals (guess): per person, per India calendar day
   offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
 
@@ -746,3 +752,16 @@ export const RecommendationDisplaySchema = z.object({
   highlighted: z.boolean().optional(),
   hidden: z.boolean().optional(),
 });
+
+// ---------------------------------------------------------------------------
+// Referrals from verified colleagues (23 Dec 2026, Ritwick)
+// ---------------------------------------------------------------------------
+export const ReferralAskSchema = z.object({
+  referrerId: id,
+  message: z.string().trim().max(LIMITS.referralNoteMax).nullable().optional(),
+});
+export const ReferralAnswerSchema = z.object({
+  accept: z.boolean(),
+  note: z.string().trim().max(LIMITS.referralNoteMax).nullable().optional(),
+});
+export const ReferralMarkSchema = z.object({ referred: z.boolean() });

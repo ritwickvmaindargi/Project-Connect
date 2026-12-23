@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, fmtDate, salaryText } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { Alert, Badge, Button, Card, Checkbox, Empty, ErrorText, Loading, PageHeader, Select, TextInput } from "@/components/ui";
+import { ReferredTag } from "@/components/referrals";
 import { AppStatus, label } from "@/components/status";
 import { JobForm, jobBody, jobFromApi } from "@/components/JobForm";
 
@@ -66,7 +67,7 @@ export default function ManageJob() {
                 <div className="flex items-start gap-3">
                   <Checkbox label="" aria-label={`Select ${a.name}`} checked={selected.includes(a.id)} onChange={(e) => setSelected(e.target.checked ? [...selected, a.id] : selected.filter((x) => x !== a.id))} />
                   <div>
-                    <Link href={`/companies/${id}/manage/applications/${a.id}`} className="font-medium underline">{a.name}</Link> <span className="text-sm text-muted">{a.headline}</span>
+                    <Link href={`/companies/${id}/manage/applications/${a.id}`} className="font-medium underline">{a.name}</Link> <span className="text-sm text-muted">{a.headline}</span> {a.referral && <ReferredTag name={a.referral.by.name} />}
                     <div className="text-xs text-muted">
                       {a.profile.isFresher ? "Fresher" : a.profile.currentJob ? `${a.profile.currentJob.title} at ${a.profile.currentJob.company.name}` : ""} · applied {fmtDate(a.submittedAt)} · expires {fmtDate(a.expiresAt)}
                     </div>

@@ -67,6 +67,7 @@ export default function Privacy() {
         <li><b>Content and activity:</b> diaries, blogs, achievements, pictures, comments, likes, reshares, people you tag, off-topic flags, follows, blocks, mutes and reports you file.</li>
         <li><b>Direct messages</b> you send to people who follow you back.</li>
         <li><b>Recommendations</b> you write, receive or ask for.</li>
+        <li><b>Referrals</b> you ask for or give, with the notes you add.</li>
         <li><b>Courses:</b> enrolments, chapter progress, exam attempts and scores, badges and certificates.</li>
         <li><b>Invitations:</b> your personal invite link, and who joined through it or whose link you joined through.</li>
         <li><b>Technical data:</b> a session cookie, your browser&apos;s user-agent, sign-in attempts, and the dates of your activity. We do not use advertising trackers or third-party analytics.</li>
@@ -91,7 +92,8 @@ export default function Privacy() {
         <li><b>Public:</b> your name, photo, headline, confirmed work history, education, certifications, course badges, recommendations you have not hidden, and your posts.</li>
         <li><b>Private by default:</b> your email address and phone number. A company&apos;s recruiters see them only when you apply to their job or accept their interview invitation.</li>
         <li><b>Open to work</b> is shown only to recruiters at verified companies, and never to your current employer.</li>
-        <li><b>Applications</b> are seen only by you and the hiring company&apos;s team.</li>
+        <li><b>Applications</b> are seen only by you and the hiring company&apos;s team. If a colleague referred you, they are told only if you are hired.</li>
+        <li><b>Referrals:</b> a request is seen only by you and the person you ask. If they agree, the hiring company&apos;s team sees their name and note on your application.</li>
         <li><b>Direct messages</b> are seen only by you and the other person, and by our team if one of you reports a message.</li>
         <li><b>Our team</b> (administrators) can see account and content data when it is needed to verify companies, review reports, and fix problems. Every administrator action is logged.</li>
       </ul>
