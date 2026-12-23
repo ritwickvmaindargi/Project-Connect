@@ -8,7 +8,12 @@ Three free services, each signed into with GitHub:
 | API (Fastify, `apps/api`) | Render free web service (`render.yaml`) | Sleeps after ~15 idle minutes; a GitHub Actions ping wakes it hourly 7 AM-12 AM IST (see below) |
 | Database | Neon free Postgres | Pooled or direct connection string both work |
 
-Redis is optional and left out: rate limits fall back to memory, and the scheduled sweeps worker does not run.
+Redis is optional and left out: rate limits fall back to memory, and the API runs the timed tasks itself (see below).
+
+### Timed tasks
+The API expires applications after 30 days, closes company jobs after 60, and sends reminders. It does this 90 seconds after each start and then every hour while awake; a sleeping API catches up at its next hourly wake-up. The Render log shows a `"msg":"sweeps"` line with counts for each run.
+- Their emails go out at most 25 in any 24 hours; the rest wait for the next day. To change that, set `TIMED_EMAILS_DAILY_MAX` in Render.
+- `SWEEPS=off` stops the timed tasks. If `REDIS_URL` is set, the API leaves them to the separate worker (`pnpm --filter @connect/api worker`).
 Emails (verification links, password resets, work-email codes) go through [Resend](https://resend.com) when `RESEND_API_KEY` is set in Render. Render's free plan blocks SMTP ports, so `SMTP_URL` does not work there. Without a key, or if a send fails, emails are stored in the `dev_outbox` table and the Render log shows `[mail] ... failed`. The live site has no demo accounts (removed 21 Dec, DECISIONS LV1-LV5).
 
 ### Email with Resend

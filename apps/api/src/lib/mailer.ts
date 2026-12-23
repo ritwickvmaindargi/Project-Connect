@@ -18,13 +18,13 @@ async function sendViaResend(to: string, subject: string, body: string) {
  * Sends a transactional email: through Resend when RESEND_API_KEY is set, else SMTP_URL.
  * With neither, the message is stored in dev_outbox (and logged in development).
  * A failed send is logged and kept in dev_outbox rather than thrown, so sign-up and other
- * writes are not rolled back; the person can ask for the email again.
+ * writes are not rolled back; the person can ask for the email again. Returns false when the send failed.
  */
-export async function sendEmail(db: Db, to: string, subject: string, body: string) {
+export async function sendEmail(db: Db, to: string, subject: string, body: string): Promise<boolean> {
   if (!config.resendApiKey && !config.smtpUrl) {
     await db`INSERT INTO dev_outbox (to_email, subject, body) VALUES (${to}, ${subject}, ${body})`;
     if (config.env === "development") console.log(`[mail] to=${to} subject=${subject}\n${body}\n`);
-    return;
+    return true;
   }
   try {
     if (config.resendApiKey) await sendViaResend(to, subject, body);
@@ -32,8 +32,10 @@ export async function sendEmail(db: Db, to: string, subject: string, body: strin
       transport ??= nodemailer.createTransport(config.smtpUrl);
       await transport.sendMail({ from: config.mailFrom, to, subject, text: body });
     }
+    return true;
   } catch (err) {
     console.error(`[mail] sending "${subject}" failed:`, err instanceof Error ? err.message : err);
     await db`INSERT INTO dev_outbox (to_email, subject, body) VALUES (${to}, ${subject}, ${body})`;
+    return false;
   }
 }

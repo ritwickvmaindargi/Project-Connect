@@ -10,7 +10,7 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 | Monorepo | pnpm workspaces: `apps/api`, `apps/web`, `packages/shared` | Expo app will be `apps/mobile`, sharing `packages/shared`. |
 | API | Node 22, TypeScript, Fastify 5 | Zod schemas in `packages/shared` validate requests and generate the OpenAPI contract (`docs/openapi.json`, live at `/docs`). |
 | Database | PostgreSQL 16, plain SQL migrations, `postgres` (postgres.js) client | No ORM: queries are explicit SQL; full-text and trigram search for MVP (SRCH). |
-| Queues, rate limits | Redis: BullMQ for scheduled sweeps, `@fastify/rate-limit` store | Both fall back to in-process when `REDIS_URL` is empty. |
+| Queues, rate limits | Redis: BullMQ for scheduled sweeps, `@fastify/rate-limit` store | Both fall back to in-process when `REDIS_URL` is empty; the API then runs the sweeps itself (TT1). |
 | Auth | Email + password (argon2id), Google ID token; opaque server-side sessions | Cookie `sid` (httpOnly, SameSite=Lax) for web plus CSRF header; `Authorization: Bearer` for mobile. |
 | Email | Nodemailer over SMTP; without `SMTP_URL` emails go to the `dev_outbox` table | Pick a transactional provider before launch. |
 | Web | Next.js 16 (App Router), React 19, Tailwind 4 | Browser calls the API via `/api/*` rewrite so cookies stay first-party. |
@@ -333,3 +333,10 @@ Ritwick: "send email to thatritwick@gmail.com for reported post and I can take a
 - RE2. Guess: only the first open report on an item sends an email. Repeat reports are listed in the console. After the first is resolved, a new report emails again.
 - RE3. The text of a reported private message is not put in the email; it is shown only in the console.
 - RE4. A post that enough readers flag as off-topic (Q4) also sends an email when it leaves its topic.
+
+### 23 Dec change: timed tasks run on the live site
+The live site had no worker, so applications did not expire, company jobs did not close and reminders were not sent. Ritwick asked for this to be fixed.
+
+- TT1. The API runs the timed tasks itself, 90 seconds after it starts and then hourly while awake. It is woken hourly from 7 AM to 12 AM India time, so a task can run up to about 7 hours late overnight. No paid service is needed.
+- TT2. Each change re-checks that the item is still due, so a company's answer given at the same moment wins, and nobody is notified twice.
+- TT3. Guess: emails from timed tasks are limited to 25 in any 24 hours (`TIMED_EMAILS_DAILY_MAX`), because the mail plan allows 100 a day in all. The status change and the in-app notification are immediate; only the email waits. An email that could not go out within 7 days is dropped.

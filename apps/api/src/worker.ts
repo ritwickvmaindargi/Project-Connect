@@ -2,13 +2,13 @@
 import { Queue, Worker } from "bullmq";
 import { config } from "./config.js";
 import { createDb } from "./db/index.js";
-import { runAllSweeps } from "./sweeps.js";
+import { MAIL_PAUSE_MS, runAllSweeps } from "./sweeps.js";
 
 const sql = createDb();
 const EVERY_MS = 5 * 60_000;
 
 async function tick() {
-  const r = await runAllSweeps(sql);
+  const r = await runAllSweeps(sql, new Date(), MAIL_PAUSE_MS);
   console.log(JSON.stringify({ msg: "sweeps", at: new Date().toISOString(), ...r }));
 }
 
