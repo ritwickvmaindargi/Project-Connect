@@ -8,6 +8,7 @@ import { locationOptions, roleOptions, useTaxonomy } from "@/lib/taxonomy";
 import { Badge, Button, Card, Empty, ListedByBadge, Loading, PageHeader, Select, TextInput, VerifiedBadge } from "@/components/ui";
 import { label } from "@/components/status";
 import { ReplyBadge } from "@/components/reply-score";
+import { JobAlertsCard } from "@/components/JobAlerts";
 import { SaveJobButton } from "@/components/SaveJobButton";
 import { AddSkillsPrompt, SkillFitBadge } from "@/components/SkillFit";
 import { isStaff, useSession } from "@/lib/session";
@@ -49,6 +50,7 @@ function JobsInner() {
           <div className="flex items-end"><Button type="submit" disabled={!f.locationId || !f.roleId}>Search</Button></div>
         </form>
       </Card>
+      {me && !isStaff(me) && <JobAlertsCard />}
       {!res ? <Loading /> : (
         <div className="space-y-3">
           <p className="text-sm text-muted">{ready ? `${res.total} open job${res.total === 1 ? "" : "s"} match` : `All open jobs (${res.total}), newest first. Choose a location and a role to search.`}</p>

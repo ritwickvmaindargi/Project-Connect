@@ -80,9 +80,9 @@ export const isStaff = (u: Pick<AuthUser, "platformRole"> | null | undefined) =>
 
 // What a staff account may still do outside /admin: sign in and out, manage its password and sessions, and read notifications.
 const STAFF_WRITE_PREFIXES = ["/admin/", "/auth/", "/notifications"];
-const STAFF_WRITE_ROUTES = new Set(["PUT /me/notification-prefs"]);
+const STAFF_WRITE_ROUTES = new Set(["PUT /me/notification-prefs", "POST /job-alerts/unsubscribe"]);
 // Personal pages that only make sense for members (feed, applications, suggestions, saved jobs, posting quota and so on).
-const STAFF_BLOCKED_READS = ["/feed/", "/me/applications", "/me/suggestions", "/me/saved-jobs", "/me/post-quota", "/me/taggable", "/me/work-emails", "/me/export", "/me/topic-mutes", "/me/blocks", "/messages", "/me/recommendation", "/me/invites", "/me/invite-link"];
+const STAFF_BLOCKED_READS = ["/feed/", "/me/applications", "/me/suggestions", "/me/saved-jobs", "/me/job-alerts", "/me/post-quota", "/me/taggable", "/me/work-emails", "/me/export", "/me/topic-mutes", "/me/blocks", "/messages", "/me/recommendation", "/me/invites", "/me/invite-link"];
 
 /** Returns true when a staff account may call this route (method + route pattern, e.g. "POST /posts"). */
 export function staffMayCall(method: string, route: string): boolean {

@@ -368,3 +368,14 @@ Ritwick approved "How well do I fit?" on each job, showing matched and missing s
 - HF5. The profile editor now also shows chosen skills from another industry, so they can be removed.
 - HF6. **Imported jobs.** Their skills are read out of the ad (JI5), and the page says so. Lines an employer repeats in ads for many different roles ("About us", benefits) no longer count, nor does the employer's own name, and Excel, Spark, React, Workday and Blender must be capitalised ("you excel at" is not Excel). Skills are worked out again on each daily read, so jobs already imported are corrected too; a job an admin has edited keeps its skills.
 - HF7. On 23 Dec, 655 of the 669 open jobs read from the starter boards had at least one skill after this clean-up.
+
+## Job alerts by email (23 Dec, Ritwick)
+Ritwick: "Job alerts on email", from the idea "an email when a new job matches their role and city".
+
+- JA1. **What matches.** The role and city on the member's profile, plus their Open to work roles and cities while that is on. A role name used in several industries matches in all of them. Guess: remote jobs in the member's country (such as "Remote (India)") and "Remote (Worldwide)" jobs count as their city. Both company jobs and jobs listed by Cohort are included.
+- JA2. **Left out.** Jobs the member applied for (or opened on the employer's site), and jobs of companies they blocked.
+- JA3. **Who.** Guess: on by default for every active member with a verified email who confirmed 18 or over. Members with no listed role or no city get nothing until they add them. Admins and moderators never get them.
+- JA4. **When.** Guess: one email a day at most, and none when nothing new matched. It lists up to 10 jobs, newest first, and counts the rest. A first alert looks back 7 days. Sent from inside the API (`lib/job-alerts.ts`; `JOB_ALERTS=off` turns it off) the first time it is awake after 8 AM India time, and never after 9 PM.
+- JA5. **Daily total.** At most 50 alert emails a day for the whole site (`JOB_ALERTS_DAILY_MAX`), so alerts cannot use up the mail plan's daily limit that sign-up links and password resets need. Members left out come first the next day. Raise it with a paid mail plan. After 3 failed sends in a row the run stops, and jobs that failed to send are in the next day's alert.
+- JA6. **Turning it off.** A link in every email (no sign-in; one click on the page, since mail scanners open links), the mail app's own Unsubscribe button, the Jobs page, and Settings > Notifications ("Job alerts").
+- JA7. A matching entry also appears under the bell; it can be turned off separately in Settings. The privacy policy names job alerts as a use of the profile's role and city.
