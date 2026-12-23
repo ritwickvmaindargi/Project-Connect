@@ -1,3 +1,5 @@
+import { request } from "./request";
+
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public details?: any) {
     super(message);
@@ -10,22 +12,20 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Calls the API. `repeatable` marks a write that is harmless to send twice (see lib/request.ts). */
+export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; repeatable?: boolean } = {}): Promise<T> {
   const method = opts.method ?? (opts.body !== undefined ? "POST" : "GET");
-  const res = await fetch(`/api${path}`, {
+  const { ok, status, data } = await request(path, {
     method,
-    credentials: "same-origin",
     headers: {
       ...(opts.body !== undefined ? { "content-type": "application/json" } : {}),
       ...(method !== "GET" ? { "x-connect-csrf": "1" } : {}),
     },
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-  });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) {
+  }, opts.repeatable);
+  if (!ok) {
     const e = data?.error ?? {};
-    throw new ApiError(res.status, e.code ?? "error", e.message ?? `Request failed (${res.status})`, e.details);
+    throw new ApiError(status, e.code ?? "error", e.message ?? `Request failed (${status})`, e.details);
   }
   return data as T;
 }

@@ -11,15 +11,21 @@ import { createDb, type Sql } from "./index.js";
 import { ensurePlatformAdmin, removeDemoData } from "./remove-demo.js";
 import { CERTIFICATIONS, LOCATIONS, ROLES, SHARED_SKILLS, SKILLS, TOPICS } from "./taxonomy.js";
 
+/**
+ * Adds missing list entries. This runs on every start of the live API, before it can answer anyone, so each list is one
+ * statement: a statement per name is about 1,000 round trips, which took minutes with the database in another region.
+ */
 export async function seedTaxonomy(sql: Sql) {
-  for (const industry of INDUSTRIES) {
-    for (const name of ROLES[industry]) await sql`INSERT INTO roles (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
-    for (const name of SKILLS[industry]) await sql`INSERT INTO skills (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
-    for (const name of TOPICS[industry]) await sql`INSERT INTO topics (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
-  }
-  for (const name of SHARED_SKILLS) await sql`INSERT INTO skills (name, industry) VALUES (${name}, NULL) ON CONFLICT DO NOTHING`;
-  for (const [name, issuer, industry] of CERTIFICATIONS) await sql`INSERT INTO cert_catalog (name, issuer, industry) VALUES (${name}, ${issuer}, ${industry}) ON CONFLICT DO NOTHING`;
-  for (const [name, state, country] of LOCATIONS) await sql`INSERT INTO locations (name, state, country) VALUES (${name}, ${state}, ${country}) ON CONFLICT DO NOTHING`;
+  const byIndustry = (lists: Record<string, readonly string[]>) => INDUSTRIES.flatMap((industry) => lists[industry].map((name) => ({ name, industry: industry as string | null })));
+  const skills = [...byIndustry(SKILLS), ...SHARED_SKILLS.map((name) => ({ name, industry: null }))];
+  const certs = CERTIFICATIONS.map(([name, issuer, industry]) => ({ name, issuer, industry }));
+  const locations = LOCATIONS.map(([name, state, country]) => ({ name, state, country }));
+  // ORDER BY n keeps the list order: when a name appears twice, the first one wins.
+  await sql`INSERT INTO roles (name, industry) SELECT x->>'name', x->>'industry' FROM jsonb_array_elements(${sql.json(byIndustry(ROLES))}) WITH ORDINALITY t(x, n) ORDER BY n ON CONFLICT DO NOTHING`;
+  await sql`INSERT INTO skills (name, industry) SELECT x->>'name', x->>'industry' FROM jsonb_array_elements(${sql.json(skills)}) WITH ORDINALITY t(x, n) ORDER BY n ON CONFLICT DO NOTHING`;
+  await sql`INSERT INTO topics (name, industry) SELECT x->>'name', x->>'industry' FROM jsonb_array_elements(${sql.json(byIndustry(TOPICS))}) WITH ORDINALITY t(x, n) ORDER BY n ON CONFLICT DO NOTHING`;
+  await sql`INSERT INTO cert_catalog (name, issuer, industry) SELECT x->>'name', x->>'issuer', x->>'industry' FROM jsonb_array_elements(${sql.json(certs)}) WITH ORDINALITY t(x, n) ORDER BY n ON CONFLICT DO NOTHING`;
+  await sql`INSERT INTO locations (name, state, country) SELECT x->>'name', x->>'state', x->>'country' FROM jsonb_array_elements(${sql.json(locations)}) WITH ORDINALITY t(x, n) ORDER BY n ON CONFLICT DO NOTHING`;
 }
 
 async function user(sql: Sql, email: string, name: string, stage: "working" | "fresher", pw: string, extra: Record<string, unknown> = {}) {

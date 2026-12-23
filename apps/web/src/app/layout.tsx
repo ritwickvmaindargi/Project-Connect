@@ -3,6 +3,7 @@ import "./globals.css";
 import "./prose.css";
 import { CelebrationPopup } from "@/components/Celebration";
 import { Nav } from "@/components/Nav";
+import { ServerWait } from "@/components/ServerWait";
 import { SessionProvider } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Cohort", description: "The verified professional network." };
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <a href="/terms" className="underline hover:text-brand-700">Terms</a> · <a href="/privacy" className="underline hover:text-brand-700">Privacy</a> · Cohort
             </div>
           </footer>
+          <ServerWait />
         </SessionProvider>
       </body>
     </html>
