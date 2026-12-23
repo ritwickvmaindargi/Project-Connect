@@ -34,7 +34,7 @@ function Basics() {
   const fe = error?.fields ?? {};
   if (!tax) return <Loading />;
   const roles = tax.roles.filter((r) => !f.industry || r.industry === f.industry);
-  const skills = tax.skills.filter((s) => !f.industry || !s.industry || s.industry === f.industry);
+  const skills = tax.skills.filter((s) => !f.industry || !s.industry || s.industry === f.industry || f.skillIds.includes(s.id)); // chosen ones stay removable
   const save = () => run(async () => {
     await api("/me/profile", { method: "PATCH", body: {
       name: f.name, headline: f.headline || null, summary: f.summary || null, phone: f.phone || null, careerStage: f.careerStage,

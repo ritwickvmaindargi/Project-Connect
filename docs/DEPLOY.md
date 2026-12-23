@@ -16,6 +16,7 @@ Emails (verification links, password resets, work-email codes) go through [Resen
 2. In Resend > API Keys, create a key with Sending access.
 3. In Render > connect-api > Environment, add `RESEND_API_KEY` = that key. `MAIL_FROM` defaults to `Cohort <no-reply@procohort.com>`.
 4. Reported posts are emailed to thatritwick@gmail.com. To change the address, set `REPORTS_EMAIL` in the same place (set it to empty to stop these emails).
+5. Job alerts go to members once a day, at most 50 emails in all. To change that, set `JOB_ALERTS_DAILY_MAX`; `JOB_ALERTS=off` stops them.
 
 ### Keeping the API awake
 `.github/workflows/keep-api-awake.yml` calls `GET /ping` once an hour from 7 AM to 12 AM India time (18 pings a day). Each ping keeps the API awake for about 15 minutes, so a visitor can still wait about a minute at other times. To keep it awake all the time, change the schedule to every 5 minutes (`*/5 * * * *`).

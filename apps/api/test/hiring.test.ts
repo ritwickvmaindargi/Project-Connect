@@ -172,7 +172,7 @@ describe("applications (APP)", () => {
     await addMember(ctx.app, ctx.sql, owner, companyId, "a7.test", editor, "content_editor");
     expect((await editor.req("GET", `/jobs/${jobId}/applications`)).status).toBe(403);
     expect((await a1.req("GET", `/applications/${id2}`)).status).toBe(403);
-    const r = await recruiter.req("POST", `/jobs/${jobId}/applications/bulk-reject`, { applicationIds: [id1, id2] });
+    const r = await recruiter.req("POST", `/jobs/${jobId}/applications/bulk-reject`, { applicationIds: [id1, id2], reason: "closer_match" });
     expect(r.body.rejected).toBe(2);
   });
 });

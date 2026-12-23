@@ -25,6 +25,9 @@ export const config = {
   platformAdminEmail: env.PLATFORM_ADMIN_EMAIL ?? "thatritwick@gmail.com",
   // Where new reports are emailed for review (DECISIONS RE1). Set to empty to send none.
   reportsEmail: env.REPORTS_EMAIL ?? "thatritwick@gmail.com",
+  // Most job alert emails sent in one day (DECISIONS JA5). Resend's free plan allows 100 emails a day in all, and
+  // sign-up links and password resets need the rest. 0 stops alert emails.
+  jobAlertsDailyMax: Number(env.JOB_ALERTS_DAILY_MAX ?? 50),
   salaryMaxRatio: Number(env.SALARY_MAX_RATIO ?? 2),
   sessionDays: 30,
   lockout: { maxFailures: 5, minutes: 15 },

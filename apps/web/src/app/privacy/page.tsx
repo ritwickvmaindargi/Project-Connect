@@ -9,7 +9,7 @@ const OWNER = {
   grievanceOfficer: "Ritwick, Founder", // name and designation of the Grievance Officer
   privacyEmail: "thatritwick@gmail.com", // until an official address such as privacy@procohort.com exists
 };
-const UPDATED = "21 December 2026";
+const UPDATED = "23 December 2026";
 
 function Blank({ value, label }: { value: string; label: string }) {
   return value ? <>{value}</> : <mark className="rounded bg-amber-100 px-1 text-amber-900">[{label}]</mark>;
@@ -63,10 +63,11 @@ export default function Privacy() {
         <li><b>Account:</b> email address, password (stored only as a one-way hash), or your Google or LinkedIn account ID if you sign in with one of them (from them we receive only your name, email address and profile photo); your confirmation that you are 18 or over, and that you accepted our terms and this policy, with the date.</li>
         <li><b>Profile:</b> name, photo, headline, location, industry and role, summary, skills, education, certifications, career stage (for example Student or Fresher), and an optional phone number.</li>
         <li><b>Work history:</b> the employment entries you add (jobs at companies not on Cohort are shown as Pending verification), the company&apos;s decision to confirm or reject them, and a history of every change. If you verify a work email to join a company page, we keep that work email.</li>
-        <li><b>Jobs:</b> your applications, the note you send with them, a copy of your profile at the time you applied, status updates, saved jobs, your Open to work settings, interview invitations and your replies, and when you click to apply on an employer&apos;s own site for a job Cohort lists.</li>
+        <li><b>Jobs:</b> your applications, the note you send with them, a copy of your profile at the time you applied, status updates, the reason a company gives if it rejects your application, saved jobs, your Open to work settings, interview invitations and your replies, and when you click to apply on an employer&apos;s own site for a job Cohort lists.</li>
         <li><b>Content and activity:</b> diaries, blogs, achievements, pictures, comments, likes, reshares, people you tag, off-topic flags, follows, blocks, mutes and reports you file.</li>
         <li><b>Direct messages</b> you send to people who follow you back.</li>
         <li><b>Recommendations</b> you write, receive or ask for.</li>
+        <li><b>Referrals</b> you ask for or give, with the notes you add.</li>
         <li><b>Courses:</b> enrolments, chapter progress, exam attempts and scores, badges and certificates.</li>
         <li><b>Invitations:</b> your personal invite link, and who joined through it or whose link you joined through.</li>
         <li><b>Technical data:</b> a session cookie, your browser&apos;s user-agent, sign-in attempts, and the dates of your activity. We do not use advertising trackers or third-party analytics.</li>
@@ -80,6 +81,7 @@ export default function Privacy() {
         <li>To run your account and show your profile, posts and work history to the people you choose.</li>
         <li>To let companies confirm employment, post jobs, review applications and invite candidates.</li>
         <li>To show your feed, suggest people, companies and courses based on your role and industry, and send the notifications you have turned on.</li>
+        <li>To email you new jobs that match the role and city on your profile (and in Open to work, if it is on), at most once a day. Every one of these emails has a link to stop them.</li>
         <li>To run courses, mark exams and issue certificates that others can check.</li>
         <li>To keep the platform safe: stop spam and abusive language, enforce daily posting limits, handle reports, and prevent misuse of accounts.</li>
         <li>To count totals (for example, how many people joined this month) so we can improve the service. These counts do not identify you.</li>
@@ -91,7 +93,8 @@ export default function Privacy() {
         <li><b>Public:</b> your name, photo, headline, confirmed work history, education, certifications, course badges, recommendations you have not hidden, and your posts.</li>
         <li><b>Private by default:</b> your email address and phone number. A company&apos;s recruiters see them only when you apply to their job or accept their interview invitation.</li>
         <li><b>Open to work</b> is shown only to recruiters at verified companies, and never to your current employer.</li>
-        <li><b>Applications</b> are seen only by you and the hiring company&apos;s team.</li>
+        <li><b>Applications</b> are seen only by you and the hiring company&apos;s team. If a colleague referred you, they are told only if you are hired.</li>
+        <li><b>Referrals:</b> a request is seen only by you and the person you ask. If they agree, the hiring company&apos;s team sees their name and note on your application.</li>
         <li><b>Direct messages</b> are seen only by you and the other person, and by our team if one of you reports a message.</li>
         <li><b>Our team</b> (administrators) can see account and content data when it is needed to verify companies, review reports, and fix problems. Every administrator action is logged.</li>
       </ul>

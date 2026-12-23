@@ -143,6 +143,7 @@ export default function Terms() {
       <ul className="list-disc space-y-1 pl-5">
         <li>Direct messages are only possible between people who follow each other. Do not use them for spam, sales or anything the community rules forbid. Sending is rate-limited, and filters may block abusive messages.</li>
         <li>Recommendations must be honest and based on real work together. You may hide recommendations you receive.</li>
+        <li>Refer only people you can honestly vouch for. A referral does not guarantee an interview or a job, and you may not charge or pay for one on Cohort.</li>
         <li>Your personal invite link is for inviting people you know. Do not post it in bulk or offer anything in exchange for sign-ups.</li>
       </ul>
 

@@ -196,12 +196,15 @@ export interface Lists {
   remoteIndiaId: number | null;
   roles: { id: number; name: string; industry: string; re: RegExp }[];
   roleByName: Map<string, number>;
-  skills: { id: number; re: RegExp }[];
+  skills: { id: number; name: string; re: RegExp }[];
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const word = (s: string, flags = "i") => new RegExp(`(?<![A-Za-z0-9])${escapeRe(s)}(?![A-Za-z0-9])`, flags);
 const INDUSTRY_ORDER = ["it", "marketing", "sales", "hr", "finance", "operations", "consulting", "media", "legal", "education", "engineering", "healthcare"];
+
+/** Tools whose names are also ordinary words. */
+const WORDLIKE_SKILLS = new Set(["Excel", "Spark", "React", "Workday", "Blender"]);
 
 export async function loadLists(db: Db): Promise<Lists> {
   const locations = await db<{ id: number; name: string }[]>`SELECT id, name FROM locations WHERE country = 'IN' AND active`;
@@ -209,10 +212,11 @@ export async function loadLists(db: Db): Promise<Lists> {
   roles.sort((a, b) => INDUSTRY_ORDER.indexOf(a.industry) - INDUSTRY_ORDER.indexOf(b.industry));
   const roleByName = new Map<string, number>();
   for (const r of roles) if (!roleByName.has(r.name.toLowerCase())) roleByName.set(r.name.toLowerCase(), r.id);
-  // Short skill names (SQL, AWS, Git) must match in capitals; one- and two-letter ones (C, Go, R) are too ambiguous to look for.
+  // Short skill names (SQL, AWS, Git) and tools that are also everyday words ("you excel at") must match in capitals;
+  // one- and two-letter ones (C, Go, R) are too ambiguous to look for.
   const skills = (await db<{ id: number; name: string }[]>`SELECT id, name FROM skills WHERE active`)
     .filter((s) => s.name.length >= 3)
-    .map((s) => ({ id: s.id, re: word(s.name, s.name.length <= 4 ? "" : "i") }));
+    .map((s) => ({ id: s.id, name: s.name, re: word(s.name, s.name.length <= 4 || WORDLIKE_SKILLS.has(s.name) ? "" : "i") }));
   return {
     locations, remoteIndiaId: locations.find((l) => l.name === "Remote (India)")?.id ?? null,
     roles: roles.map((r) => ({ ...r, re: word(r.name) })), roleByName, skills,
@@ -273,9 +277,48 @@ export function matchRole(lists: Lists, title: string): number | null {
   return best?.id ?? null;
 }
 
-export function matchSkills(lists: Lists, text: string): number[] {
+/**
+ * Lines an employer pastes into most of its ads ("About us", benefits, legal notes). They name skills the job does not need,
+ * so they are left out of skill matching (HF6). Counted per role and per distinct ad, because one ad is often posted many times.
+ */
+export function boilerplateLines(ads: { roleId: number; description: string }[]): Set<string> {
+  const rolesByLine = new Map<string, Set<number>>();
+  for (const ad of new Map(ads.map((a) => [a.description, a])).values()) {
+    for (const line of ad.description.split("\n").map((l) => l.trim()).filter(Boolean)) {
+      if (!rolesByLine.has(line)) rolesByLine.set(line, new Set());
+      rolesByLine.get(line)!.add(ad.roleId);
+    }
+  }
+  const needed = Math.max(3, new Set(ads.map((a) => a.roleId)).size / 3);
+  return new Set([...rolesByLine].filter(([, roles]) => roles.size >= needed).map(([line]) => line));
+}
+
+/** Sets the skills of one board's open jobs from their ads. Jobs an admin has edited keep the skills they have. */
+async function refreshSkills(db: Sql, source: { id: string; employer_name: string }, lists: Lists) {
+  const jobs = await db<{ id: string; title: string; description: string; role_id: number; edited: boolean; skill_ids: number[] }[]>`
+    SELECT j.id, j.title, j.description, j.role_id,
+      EXISTS (SELECT 1 FROM audit_log a WHERE a.target_type = 'job' AND a.target_id = j.id::text AND a.action = 'platform_job.update') AS edited,
+      ARRAY(SELECT js.skill_id FROM job_skills js WHERE js.job_id = j.id) AS skill_ids
+    FROM jobs j WHERE j.source_id = ${source.id} AND j.status = 'open'`;
+  const common = boilerplateLines(jobs.map((j) => ({ roleId: j.role_id, description: j.description })));
+  // The employer's own name is in every ad, so it says nothing about the job (MongoDB, Databricks).
+  const own = lists.skills.find((s) => s.name.toLowerCase() === source.employer_name.toLowerCase())?.id;
+  for (const j of jobs) {
+    if (j.edited) continue;
+    const text = j.description.split("\n").filter((l) => !common.has(l.trim())).join("\n");
+    const ids = matchSkills(lists, `${j.title}\n${text}`, own);
+    if (ids.length === j.skill_ids.length && ids.every((id) => j.skill_ids.includes(id))) continue;
+    await db.begin(async (tx) => {
+      await tx`DELETE FROM job_skills WHERE job_id = ${j.id}`;
+      if (ids.length) await tx`INSERT INTO job_skills ${tx(ids.map((skill_id) => ({ job_id: j.id, skill_id })))}`;
+    });
+  }
+}
+
+export function matchSkills(lists: Lists, text: string, except?: number): number[] {
   const hits: { id: number; at: number }[] = [];
   for (const s of lists.skills) {
+    if (s.id === except) continue;
     const m = s.re.exec(text);
     if (m) hits.push({ id: s.id, at: m.index });
   }
@@ -357,7 +400,6 @@ export async function importSource(db: Sql, sourceId: string, get: FetchJson = d
       let description = (await p.description()).slice(0, 20000);
       if (description.length < 30) description = `${p.title} at ${src.employer_name}. Read the full job description on ${src.employer_name}'s site.`;
       const [expMin, expMax] = guessExperience(p.title, description, p.level);
-      const skillIds = matchSkills(lists, `${p.title}\n${description}`);
       await db.begin(async (tx) => {
         const [j] = await tx<{ id: string }[]>`
           INSERT INTO jobs (company_id, created_by, title, role_id, description, work_mode, employment_type, exp_min, exp_max, openings,
@@ -369,11 +411,12 @@ export async function importSource(db: Sql, sourceId: string, get: FetchJson = d
           ON CONFLICT DO NOTHING RETURNING id`;
         if (!j) return;
         await tx`INSERT INTO job_locations ${tx(locationIds.map((location_id) => ({ job_id: j.id, location_id })))}`;
-        if (skillIds.length) await tx`INSERT INTO job_skills ${tx(skillIds.map((skill_id) => ({ job_id: j.id, skill_id })))}`;
         await audit(tx, null, "platform_job.import", "job", j.id, null, { source: src.employer_name, board: `${src.ats}/${src.board}`, externalId: p.externalId, url: p.url });
         r.added++;
       });
     }
+
+    await refreshSkills(db, { id: src.id, employer_name: src.employer_name }, lists);
 
     // Taken down by the employer: close it here too (JI7).
     for (const [ext, j] of existing) {

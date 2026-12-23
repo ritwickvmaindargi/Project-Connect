@@ -1,7 +1,7 @@
 import { sharedCompanies } from "./recommendations.js";
 import { messageBlocker, unreadChats } from "./messages.js";
 import type { FastifyInstance } from "fastify";
-import { CertificationSchema, ConfirmAge18Schema, EducationSchema, OpenToWorkSchema, ProfileUpdateSchema } from "@connect/shared";
+import { CertificationSchema, ConfirmAge18Schema, EducationSchema, LIMITS, OpenToWorkSchema, ProfileUpdateSchema, SkillParam } from "@connect/shared";
 import { config } from "../config.js";
 import { requireAdult, requireUser, type AuthUser } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
@@ -99,6 +99,22 @@ export default async function profileRoutes(app: FastifyInstance) {
       }
     });
     return buildProfile(db, u.id, { viewerId: u.id, self: true });
+  });
+
+  // 23 Dec: "How well do I fit?" on a job offers its missing skills, so someone who has one adds it with one tap (HF4).
+  app.put("/me/skills/:skillId", { schema: doc({ tags, summary: "Add one skill to my profile" }) }, async (req) => {
+    const u = requireUser(req);
+    const { skillId } = parse(SkillParam, req.params);
+    const [s] = await db`SELECT 1 FROM skills WHERE id = ${skillId} AND active`;
+    if (!s) throw notFound("Skill");
+    await db.begin(async (tx) => {
+      // Lock the profile so two quick taps cannot go past the limit.
+      await tx`SELECT 1 FROM employee_profiles WHERE user_id = ${u.id} FOR UPDATE`;
+      const [mine] = await tx<{ n: number }[]>`SELECT count(*)::int AS n FROM profile_skills WHERE user_id = ${u.id} AND skill_id <> ${skillId}`;
+      if (mine.n >= LIMITS.skillsMax) throw badRequest(`Your profile already has ${LIMITS.skillsMax} skills. Remove one first.`);
+      await tx`INSERT INTO profile_skills (user_id, skill_id) VALUES (${u.id}, ${skillId}) ON CONFLICT DO NOTHING`;
+    });
+    return { ok: true };
   });
 
   app.put("/me/open-to-work", { schema: doc({ tags, summary: "Set Open to work and preferences (EMP-06)", body: OpenToWorkSchema }) }, async (req) => {
@@ -219,7 +235,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       consents: await db`SELECT kind, version, at FROM consents WHERE user_id = ${u.id}`,
       profile: await buildProfile(db, u.id, { viewerId: u.id, self: true }),
       employmentAuditTrail: await db`SELECT action, before, after, at FROM audit_log WHERE target_type = 'employment_entry' AND target_id IN (SELECT id::text FROM employment_entries WHERE user_id = ${u.id}) ORDER BY at`,
-      applications: await db`SELECT a.id, a.job_id, j.title AS job_title, a.note, a.status, a.submitted_at, a.profile_snapshot FROM applications a JOIN jobs j ON j.id = a.job_id WHERE a.user_id = ${u.id}`,
+      applications: await db`SELECT a.id, a.job_id, j.title AS job_title, a.note, a.status, a.rejection_reason, a.submitted_at, a.profile_snapshot FROM applications a JOIN jobs j ON j.id = a.job_id WHERE a.user_id = ${u.id}`,
       follows: await db`SELECT target_type, target_id, created_at FROM follows WHERE follower_user_id = ${u.id}`,
       blocks: await db`SELECT blocked_type, blocked_id, kind, created_at FROM blocks WHERE blocker_user_id = ${u.id}`,
       companyRoles: await db`SELECT company_id, role, created_at FROM company_members WHERE user_id = ${u.id}`,
@@ -235,6 +251,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       recommendationsReceived: await db`SELECT author_id, company_id, relationship, body, highlighted, hidden, created_at FROM recommendations WHERE recipient_id = ${u.id}`,
       interviewInvites: await db`SELECT company_id, job_id, message, status, reply, created_at, answered_at FROM interview_invites WHERE candidate_id = ${u.id}`,
       recommendationRequests: await db`SELECT requester_id, recommender_id, company_id, message, status, created_at FROM recommendation_requests WHERE requester_id = ${u.id} OR recommender_id = ${u.id}`,
+      referrals: await db`SELECT job_id, company_id, requester_id, referrer_id, message, note, status, created_at, answered_at FROM referrals WHERE requester_id = ${u.id} OR referrer_id = ${u.id}`,
       reportsFiled: await db`SELECT target_type, target_id, reason, details, status, created_at FROM reports WHERE reporter_id = ${u.id}`,
       messagesSent: await db`SELECT m.conversation_id, CASE WHEN c.user_a = ${u.id} THEN c.user_b ELSE c.user_a END AS to_user_id, m.body, m.status, m.created_at
                              FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE m.sender_id = ${u.id} ORDER BY m.created_at`,
@@ -243,6 +260,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       examAttempts: await db`SELECT e.course_id, a.started_at, a.submitted_at, a.score, a.passed
                              FROM course_exam_attempts a JOIN course_enrolments e ON e.id = a.enrolment_id WHERE e.user_id = ${u.id} ORDER BY a.started_at`,
       courseBadges: await db`SELECT course_id, issued_at, expires_at, score, verify_code, revoked_at FROM course_badges WHERE user_id = ${u.id}`,
+      jobAlerts: await db`SELECT last_checked_at, covered_until, last_email_at FROM job_alerts WHERE user_id = ${u.id}`,
       inviteLinks: await db`SELECT code, created_at, revoked_at FROM invite_links WHERE user_id = ${u.id}`,
     };
     reply.header("content-disposition", `attachment; filename="connect-export.json"`);
@@ -274,6 +292,10 @@ export default async function profileRoutes(app: FastifyInstance) {
       await tx`DELETE FROM post_tags WHERE user_id = ${u.id}`;
       await tx`DELETE FROM post_flags WHERE user_id = ${u.id}`;
       await tx`DELETE FROM saved_jobs WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM job_alerts WHERE user_id = ${u.id}`;
+      // Referrals: mine go, and so do ones I gave; anyone still waiting on me sees "not available".
+      await tx`DELETE FROM referrals WHERE requester_id = ${u.id} OR (referrer_id = ${u.id} AND status <> 'pending')`;
+      await tx`UPDATE referrals SET status = 'declined', answered_at = now() WHERE referrer_id = ${u.id}`;
       await tx`DELETE FROM media WHERE owner_user_id = ${u.id} AND purpose = 'avatar'`;
       // Privacy policy: direct messages you sent are removed from the other person's inbox, and your invite link stops working.
       await tx`UPDATE messages SET status = 'removed' WHERE sender_id = ${u.id}`;

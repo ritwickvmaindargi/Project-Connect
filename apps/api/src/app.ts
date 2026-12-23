@@ -30,6 +30,8 @@ import talentRoutes from "./modules/talent.js";
 import inviteFriendRoutes from "./modules/invite-friends.js";
 import jobSourceRoutes from "./modules/job-sources.js";
 import type { FetchJson } from "./lib/job-import.js";
+import jobAlertRoutes from "./modules/job-alerts.js";
+import referralRoutes from "./modules/referrals.js";
 import outsideEmploymentRoutes from "./modules/outside-employment.js";
 
 declare module "fastify" {
@@ -120,7 +122,7 @@ export async function buildApp(opts: AppOptions) {
     return { ok: true };
   });
 
-  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes, platformJobRoutes, inviteFriendRoutes, jobSourceRoutes, outsideEmploymentRoutes]) {
+  for (const r of [authRoutes, profileRoutes, companyRoutes, employmentRoutes, jobRoutes, applicationRoutes, socialRoutes, notificationRoutes, adminRoutes, postRoutes, mediaRoutes, discoveryRoutes, courseRoutes, courseAdminRoutes, messageRoutes, recommendationRoutes, talentRoutes, platformJobRoutes, inviteFriendRoutes, jobSourceRoutes, outsideEmploymentRoutes, jobAlertRoutes, referralRoutes]) {
     await app.register(r);
   }
   return app;
