@@ -400,3 +400,15 @@ The live site had no worker, so applications did not expire, company jobs did no
 - TT1. The API runs the timed tasks itself, 90 seconds after it starts and then hourly while awake. It is woken hourly from 7 AM to 12 AM India time, so a task can run up to about 7 hours late overnight. No paid service is needed.
 - TT2. Each change re-checks that the item is still due, so a company's answer given at the same moment wins, and nobody is notified twice.
 - TT3. Guess: emails from timed tasks are limited to 25 in any 24 hours (`TIMED_EMAILS_DAILY_MAX`), because the mail plan allows 100 a day in all. The status change and the in-app notification are immediate; only the email waits. An email that could not go out within 7 days is dropped.
+
+## Who viewed your profile (26 Dec, Ritwick)
+Ritwick asked for "Who viewed your profile for users". PV1-PV8 fill in how it works and are guesses.
+
+- PV1. **What is shown.** Name, photo, headline and the date of the latest visit. Each visitor appears once, newest first, up to 100. It is on its own page (`/me/viewers`), linked from the member's profile and a card on Home.
+- PV2. **Asked first.** The privacy policy promises to tell members before a change in how their data is used. So the first time a member opens someone's profile, they choose "Show my visits" or "Keep them private". Nothing is recorded until they choose, and nothing from before launch appears.
+- PV3. **Private means not recorded.** Making visits private also deletes past ones. It can be changed at any time in Settings.
+- PV4. **Both ways.** Members who keep their visits private see how many people viewed them, but not who. The same goes for the data download.
+- PV5. Visits are shown for 90 days, then deleted.
+- PV6. Not recorded: people who are not signed in, admin and moderator accounts, a member's own visits, and visits between people who blocked each other. A recruiter opening an application or a Find candidates result is recorded only if they open the full profile page.
+- PV7. No notification or email for each visit.
+- PV8. It is free for everyone. The privacy policy describes it, and visits are in the data download and removed with the account.

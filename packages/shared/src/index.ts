@@ -197,6 +197,7 @@ export const LIMITS = {
   referralNoteMax: 500, // Referrals (23 Dec): the ask, and the referrer's line for the recruiter
   referralExpiryDays: 7, // Referrals: no reply after 7 days counts as "not available"
   referralAsksPerDay: 5, // Referrals (guess): per person, per India calendar day
+  profileViewDays: 90, // Who viewed your profile (26 Dec, guess): visits are shown, and kept, this long
   offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
 
@@ -577,6 +578,9 @@ export const NotificationPrefSchema = z.object({
 
 // Job alerts by email (23 Dec, Ritwick): on or off.
 export const JobAlertSchema = z.object({ email: z.boolean() });
+
+// Who viewed your profile (26 Dec, Ritwick): whether my visits to other profiles are shown.
+export const ProfileVisitsSchema = z.object({ showMyVisits: z.boolean() });
 
 // Direct messages (17 Dec, Ritwick): only between two people who follow each other.
 export const MessageSendSchema = z.object({

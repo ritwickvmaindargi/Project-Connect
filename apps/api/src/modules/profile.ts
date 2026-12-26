@@ -229,6 +229,7 @@ export default async function profileRoutes(app: FastifyInstance) {
   app.get("/me/export", { schema: doc({ tags, summary: "Download all personal data as JSON (ACC-04)" }) }, async (req, reply) => {
     const u = requireUser(req);
     const [account] = await db`SELECT id, email, platform_role, email_verified_at, terms_accepted_at, age_confirmed_at, created_at FROM users WHERE id = ${u.id}`;
+    const [visits] = await db<{ show: boolean | null }[]>`SELECT show_profile_visits AS show FROM users WHERE id = ${u.id}`;
     const data = {
       exportedAt: new Date().toISOString(),
       account,
@@ -261,6 +262,10 @@ export default async function profileRoutes(app: FastifyInstance) {
                              FROM course_exam_attempts a JOIN course_enrolments e ON e.id = a.enrolment_id WHERE e.user_id = ${u.id} ORDER BY a.started_at`,
       courseBadges: await db`SELECT course_id, issued_at, expires_at, score, verify_code, revoked_at FROM course_badges WHERE user_id = ${u.id}`,
       jobAlerts: await db`SELECT last_checked_at, covered_until, last_email_at FROM job_alerts WHERE user_id = ${u.id}`,
+      showProfileVisits: visits.show,
+      profileVisitsMade: await db`SELECT viewed_user_id AS profile_user_id, viewed_at FROM profile_views WHERE viewer_user_id = ${u.id} ORDER BY viewed_at DESC`,
+      // PV4: like the page itself, names no one while the member keeps their own visits private.
+      profileVisitsReceived: await db`SELECT ${visits.show ? db`viewer_user_id` : db`NULL`} AS viewer_user_id, viewed_at FROM profile_views WHERE viewed_user_id = ${u.id} ORDER BY viewed_at DESC`,
       inviteLinks: await db`SELECT code, created_at, revoked_at FROM invite_links WHERE user_id = ${u.id}`,
     };
     reply.header("content-disposition", `attachment; filename="connect-export.json"`);
@@ -293,6 +298,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       await tx`DELETE FROM post_flags WHERE user_id = ${u.id}`;
       await tx`DELETE FROM saved_jobs WHERE user_id = ${u.id}`;
       await tx`DELETE FROM job_alerts WHERE user_id = ${u.id}`;
+      await tx`DELETE FROM profile_views WHERE viewer_user_id = ${u.id} OR viewed_user_id = ${u.id}`;
       // Referrals: mine go, and so do ones I gave; anyone still waiting on me sees "not available".
       await tx`DELETE FROM referrals WHERE requester_id = ${u.id} OR (referrer_id = ${u.id} AND status <> 'pending')`;
       await tx`UPDATE referrals SET status = 'declined', answered_at = now() WHERE referrer_id = ${u.id}`;

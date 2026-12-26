@@ -146,9 +146,16 @@ export async function sweepMedia(sql: Sql, now = new Date()) {
   return r.count;
 }
 
+/** PV5: visits to profiles are deleted after 90 days, as the privacy policy says. */
+export async function sweepProfileViews(sql: Sql, now = new Date()) {
+  const r = await sql`DELETE FROM profile_views WHERE viewed_at < ${new Date(now.getTime() - days(LIMITS.profileViewDays))}`;
+  return r.count;
+}
+
 export async function runAllSweeps(sql: Sql, now = new Date(), mailPauseMs = 0) {
   return {
     media: await sweepMedia(sql, now),
+    profileViews: await sweepProfileViews(sql, now),
     employment: await sweepEmployment(sql, now),
     applications: await sweepApplications(sql, now),
     jobs: await sweepJobs(sql, now),
