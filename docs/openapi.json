@@ -10140,6 +10140,95 @@
           }
         }
       }
+    },
+    "/users/{id}/view": {
+      "post": {
+        "summary": "Record that I opened this profile. Recorded only if I chose to show my visits; showMyVisits is null until I choose.",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/me/profile-views": {
+      "get": {
+        "summary": "Who viewed my profile: the number, and names if I show my own visits",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Show or hide my visits to other profiles. Hiding also deletes my past visits.",
+        "tags": [
+          "profile"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "showMyVisits": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "showMyVisits"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
     }
   }
 }

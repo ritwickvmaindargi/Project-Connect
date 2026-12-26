@@ -407,3 +407,15 @@ Ritwick: "Platform Admin should not be shown in users" and "Search tab should no
 - SS1. With nothing typed and no role or skill picked, People search shows only current colleagues and people the member follows (colleagues first, each with the reason). The API enforces it, so the full member list cannot be read that way. Typing, or picking a role or skill, still finds every member. Reading chosen: "people users follow" = people this member follows, not their followers.
 - SS2. Guess: "same organisation" = both list the same company as a **current** job. Entries still waiting for approval count, as they do on profiles; rejected ones and past jobs do not. Employers not on Cohort match by name (capitals ignored). Members with neither, and visitors who are not signed in, see a hint to type a search. Companies and Posts tabs are unchanged.
 - SS3. S2 already kept admins and moderators out of search and suggestions. A member who later became staff was still visible through what they did before: they are now also left out of follower and following lists and counts, feeds, posts, comments, tags, tag pickers, recommendations and the invite list. Nothing is deleted; it returns if they are demoted. An old direct chat stays readable for the other person, and a company's own Members page still lists everyone with access.
+
+## Who viewed your profile (26 Dec, Ritwick)
+Ritwick asked for "Who viewed your profile for users". PV1-PV8 fill in how it works and are guesses.
+
+- PV1. **What is shown.** Name, photo, headline and the date of the latest visit. Each visitor appears once, newest first, up to 100. It is on its own page (`/me/viewers`), linked from the member's profile and a card on Home.
+- PV2. **Asked first.** The privacy policy promises to tell members before a change in how their data is used. So the first time a member opens someone's profile, they choose "Show my visits" or "Keep them private". Nothing is recorded until they choose, and nothing from before launch appears.
+- PV3. **Private means not recorded.** Making visits private also deletes past ones. It can be changed at any time in Settings.
+- PV4. **Both ways.** Members who keep their visits private see how many people viewed them, but not who. The same goes for the data download.
+- PV5. Visits are shown for 90 days, then deleted.
+- PV6. Not recorded: people who are not signed in, admin and moderator accounts, a member's own visits, and visits between people who blocked each other. A recruiter opening an application or a Find candidates result is recorded only if they open the full profile page.
+- PV7. No notification or email for each visit.
+- PV8. It is free for everyone. The privacy policy describes it, and visits are in the data download and removed with the account.
