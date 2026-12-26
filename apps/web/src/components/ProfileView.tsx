@@ -8,6 +8,7 @@ import { fmtDate } from "@/lib/api";
 import { Alert, Avatar, Badge, Button, ButtonLink, Card, Loading, VerifiedBadge } from "@/components/ui";
 import { EntryStatus, label } from "@/components/status";
 import { BlockButton, FollowButton, ReportButton } from "@/components/ReportButton";
+import { ProfileViewsLink, ProfileVisit } from "@/components/profile-views";
 import { PostList } from "@/components/posts";
 import { useState } from "react";
 import { AskRecommendation, RecommendationItem, WriteRecommendation } from "@/components/recommendations";
@@ -29,6 +30,7 @@ export function ProfileView({ id }: { id: string }) {
   const self = me?.account.id === p.id;
   return (
     <div className="space-y-6">
+      {!self && <ProfileVisit id={p.id} name={p.name} />}
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-4">
@@ -39,6 +41,7 @@ export function ProfileView({ id }: { id: string }) {
             <p className="mt-1 text-sm text-muted">{[p.primaryRole?.name, p.location?.name, industryLabel(p.industry)].filter(Boolean).join(" · ")}</p>
             <p className="mt-1 text-sm text-muted">Verified work history: {p.verifiedWorkHistory.verified} of {p.verifiedWorkHistory.total}</p>
             <CountTabs p={p} value={panel} onChange={(v) => setPanel(panel === v ? "" : v)} />
+            {self && <ProfileViewsLink />}
           </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

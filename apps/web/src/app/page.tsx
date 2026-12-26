@@ -10,6 +10,7 @@ import { Alert, Avatar, Button, ButtonLink, Card, ErrorText, Loading, Tabs } fro
 import { FollowButton } from "@/components/ReportButton";
 import { AppStatus } from "@/components/status";
 import { CourseSuggestions } from "@/components/courses";
+import { ProfileViewsCard } from "@/components/profile-views";
 import { InviteCard } from "@/components/invite";
 import { HiringFeatures } from "@/components/landing-hiring";
 
@@ -182,6 +183,7 @@ function Dashboard() {
               </ul>
             ) : <p className="text-sm text-muted">No active applications. <Link href="/jobs" className="underline">Find jobs</Link></p>}
           </Card>
+          <ProfileViewsCard />
           <Suggestions />
           <CourseSuggestions />
           <InviteCard />
