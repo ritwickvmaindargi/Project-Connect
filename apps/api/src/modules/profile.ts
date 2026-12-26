@@ -46,6 +46,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       SELECT m.company_id, m.role, c.name, c.verification_status, c.type FROM company_members m JOIN companies c ON c.id = m.company_id
       WHERE m.user_id = ${u.id} ORDER BY c.name`;
     const [unread] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM notifications WHERE user_id = ${u.id} AND read_at IS NULL`;
+    const [told] = await db<{ at: Date | null }[]>`SELECT profile_views_told_at AS at FROM users WHERE id = ${u.id}`;
     const unreadMessages = u.platformRole === "user" ? await unreadChats(db, u.id) : 0;
     return {
       account: { id: u.id, email: u.email, emailVerified: u.emailVerified, adultConfirmed: u.adultConfirmed, platformRole: u.platformRole },
@@ -54,6 +55,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       memberships: memberships.map((m) => ({ companyId: m.company_id, role: m.role, name: m.name, verificationStatus: m.verification_status, type: m.type })),
       unreadNotifications: unread.n,
       unreadMessages,
+      profileViewsNotice: u.platformRole === "user" && !told.at, // not told yet that profile visits are shown (PV2)
     };
   });
 
@@ -229,7 +231,6 @@ export default async function profileRoutes(app: FastifyInstance) {
   app.get("/me/export", { schema: doc({ tags, summary: "Download all personal data as JSON (ACC-04)" }) }, async (req, reply) => {
     const u = requireUser(req);
     const [account] = await db`SELECT id, email, platform_role, email_verified_at, terms_accepted_at, age_confirmed_at, created_at FROM users WHERE id = ${u.id}`;
-    const [visits] = await db<{ show: boolean | null }[]>`SELECT show_profile_visits AS show FROM users WHERE id = ${u.id}`;
     const data = {
       exportedAt: new Date().toISOString(),
       account,
@@ -262,10 +263,8 @@ export default async function profileRoutes(app: FastifyInstance) {
                              FROM course_exam_attempts a JOIN course_enrolments e ON e.id = a.enrolment_id WHERE e.user_id = ${u.id} ORDER BY a.started_at`,
       courseBadges: await db`SELECT course_id, issued_at, expires_at, score, verify_code, revoked_at FROM course_badges WHERE user_id = ${u.id}`,
       jobAlerts: await db`SELECT last_checked_at, covered_until, last_email_at FROM job_alerts WHERE user_id = ${u.id}`,
-      showProfileVisits: visits.show,
       profileVisitsMade: await db`SELECT viewed_user_id AS profile_user_id, viewed_at FROM profile_views WHERE viewer_user_id = ${u.id} ORDER BY viewed_at DESC`,
-      // PV4: like the page itself, names no one while the member keeps their own visits private.
-      profileVisitsReceived: await db`SELECT ${visits.show ? db`viewer_user_id` : db`NULL`} AS viewer_user_id, viewed_at FROM profile_views WHERE viewed_user_id = ${u.id} ORDER BY viewed_at DESC`,
+      profileVisitsReceived: await db`SELECT viewer_user_id, viewed_at FROM profile_views WHERE viewed_user_id = ${u.id} ORDER BY viewed_at DESC`,
       inviteLinks: await db`SELECT code, created_at, revoked_at FROM invite_links WHERE user_id = ${u.id}`,
     };
     reply.header("content-disposition", `attachment; filename="connect-export.json"`);

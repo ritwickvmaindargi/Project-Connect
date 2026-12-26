@@ -30,7 +30,7 @@ export function ProfileView({ id }: { id: string }) {
   const self = me?.account.id === p.id;
   return (
     <div className="space-y-6">
-      {!self && <ProfileVisit id={p.id} name={p.name} />}
+      {!self && <ProfileVisit id={p.id} />}
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-4">
