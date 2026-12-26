@@ -95,13 +95,14 @@ export const withinEditWindow = (from: Date | null) => !!from && Date.now() - fr
 /**
  * Feed visibility for a viewer, as a SQL fragment on alias `p` (posts), `au` (author user), `co` (company):
  * published, author and company active, nothing from accounts the viewer blocked or muted, nothing from
- * people who blocked the viewer, and nothing in topics the viewer muted (FEED-02).
+ * people who blocked the viewer, and nothing in topics the viewer muted (FEED-02). Personal posts of admin and
+ * moderator accounts, written before they became staff, are hidden too (SS3).
  * A reshare is visible only while the post it reshares is visible to the same viewer under the same rules.
  */
 export function visibleTo(db: Db, viewerId: string | null, opts: { includeMutes?: boolean; nested?: boolean } = {}): PendingQuery<Row[]> {
   const mutes = opts.includeMutes !== false;
   return db`
-    p.status = 'published' AND au.status = 'active' AND (co.id IS NULL OR co.status = 'active')
+    p.status = 'published' AND au.status = 'active' AND (co.status = 'active' OR (co.id IS NULL AND au.platform_role = 'user'))
     ${viewerId ? db`
       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = ${viewerId} ${mutes ? db`` : db`AND b.kind = 'block'`}
         AND ((p.author_company_id IS NULL AND b.blocked_type = 'user' AND b.blocked_id = p.author_user_id)
@@ -179,7 +180,7 @@ export async function shapePosts(db: Db, ids: string[], viewerId: string | null,
   if (taggable.length) {
     for (const t of await db`SELECT pt.post_id, pt.user_id, ep.name, ep.avatar_url FROM post_tags pt JOIN users u ON u.id = pt.user_id
                              JOIN employee_profiles ep ON ep.user_id = pt.user_id
-                             WHERE pt.post_id = ANY(${taggable}::uuid[]) AND pt.removed_at IS NULL AND u.status = 'active' ORDER BY ep.name`) {
+                             WHERE pt.post_id = ANY(${taggable}::uuid[]) AND pt.removed_at IS NULL AND u.status = 'active' AND u.platform_role = 'user' ORDER BY ep.name`) {
       if (!tags.has(t.post_id)) tags.set(t.post_id, []);
       tags.get(t.post_id)!.push({ id: t.user_id, name: t.name, avatarUrl: t.avatar_url });
     }

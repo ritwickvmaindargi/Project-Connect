@@ -45,7 +45,7 @@ async function blockedEitherWay(db: Db, a: string, b: string) {
 /** Number of recommendations shown on a person's profile, and the highlighted ones (at most 4). */
 export async function profileRecommendations(db: Db, userId: string) {
   const [c] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM recommendations r JOIN users au ON au.id = r.author_id
-    WHERE r.recipient_id = ${userId} AND NOT r.hidden AND au.status = 'active'`;
+    WHERE r.recipient_id = ${userId} AND NOT r.hidden AND au.status = 'active' AND au.platform_role = 'user'`;
   const highlighted = await listFor(db, userId, { highlightedOnly: true });
   return { count: c.n, highlighted };
 }
@@ -55,7 +55,7 @@ async function listFor(db: Db, recipientId: string, opts: { highlightedOnly?: bo
     SELECT r.*, ap.name AS author_name, ap.headline AS author_headline, ap.avatar_url AS author_avatar, c.name AS company_name
     FROM recommendations r JOIN users au ON au.id = r.author_id JOIN employee_profiles ap ON ap.user_id = r.author_id
     JOIN companies c ON c.id = r.company_id
-    WHERE r.recipient_id = ${recipientId} AND au.status = 'active'
+    WHERE r.recipient_id = ${recipientId} AND au.status = 'active' AND au.platform_role = 'user'
       ${opts.includeHidden ? db`` : db`AND NOT r.hidden`} ${opts.highlightedOnly ? db`AND r.highlighted` : db``}
     ORDER BY r.highlighted DESC, r.highlighted_at ASC NULLS LAST, r.created_at DESC LIMIT 200`;
   return rows.map(view);
@@ -135,17 +135,17 @@ export default async function recommendationRoutes(app: FastifyInstance) {
     const received = await listFor(db, u.id, { includeHidden: true });
     const given = (await db`
       SELECT r.*, rp.name AS recipient_name, rp.headline AS recipient_headline, rp.avatar_url AS recipient_avatar, c.name AS company_name
-      FROM recommendations r JOIN employee_profiles rp ON rp.user_id = r.recipient_id JOIN users ru ON ru.id = r.recipient_id AND ru.status = 'active'
+      FROM recommendations r JOIN employee_profiles rp ON rp.user_id = r.recipient_id JOIN users ru ON ru.id = r.recipient_id AND ru.status = 'active' AND ru.platform_role = 'user'
       JOIN companies c ON c.id = r.company_id WHERE r.author_id = ${u.id} ORDER BY r.created_at DESC LIMIT 200`).map(view);
     const requestsToMe = await db`
       SELECT rq.id, rq.message, rq.created_at AS "createdAt", c.id AS "companyId", c.name AS "companyName",
         p.user_id AS "userId", p.name, p.headline, p.avatar_url AS "avatarUrl"
-      FROM recommendation_requests rq JOIN employee_profiles p ON p.user_id = rq.requester_id JOIN users ru ON ru.id = rq.requester_id AND ru.status = 'active'
+      FROM recommendation_requests rq JOIN employee_profiles p ON p.user_id = rq.requester_id JOIN users ru ON ru.id = rq.requester_id AND ru.status = 'active' AND ru.platform_role = 'user'
       JOIN companies c ON c.id = rq.company_id WHERE rq.recommender_id = ${u.id} AND rq.status = 'pending' ORDER BY rq.created_at DESC`;
     const myRequests = await db`
       SELECT rq.id, rq.message, rq.status, rq.created_at AS "createdAt", c.name AS "companyName",
         p.user_id AS "userId", p.name, p.headline, p.avatar_url AS "avatarUrl"
-      FROM recommendation_requests rq JOIN employee_profiles p ON p.user_id = rq.recommender_id
+      FROM recommendation_requests rq JOIN employee_profiles p ON p.user_id = rq.recommender_id JOIN users ru ON ru.id = rq.recommender_id AND ru.platform_role = 'user'
       JOIN companies c ON c.id = rq.company_id WHERE rq.requester_id = ${u.id} AND rq.status IN ('pending','declined')
       ORDER BY rq.created_at DESC LIMIT 100`;
     return { received, given, requestsToMe, myRequests, maxHighlighted: LIMITS.highlightedRecommendations };
