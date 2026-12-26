@@ -65,7 +65,7 @@ export default function Privacy() {
         <li><b>Work history:</b> the employment entries you add (jobs at companies not on Cohort are shown as Pending verification), the company&apos;s decision to confirm or reject them, and a history of every change. If you verify a work email to join a company page, we keep that work email.</li>
         <li><b>Jobs:</b> your applications, the note you send with them, a copy of your profile at the time you applied, status updates, the reason a company gives if it rejects your application, saved jobs, your Open to work settings, interview invitations and your replies, and when you click to apply on an employer&apos;s own site for a job Cohort lists.</li>
         <li><b>Content and activity:</b> diaries, blogs, achievements, pictures, comments, likes, reshares, people you tag, off-topic flags, follows, blocks, mutes and reports you file.</li>
-        <li><b>Profile visits:</b> which member profiles you open and the date of your latest visit to each, only if you choose to show your visits. We ask you once, and record nothing before you choose.</li>
+        <li><b>Profile visits:</b> which member profiles you open and the date of your latest visit to each.</li>
         <li><b>Direct messages</b> you send to people who follow you back.</li>
         <li><b>Recommendations</b> you write, receive or ask for.</li>
         <li><b>Referrals</b> you ask for or give, with the notes you add.</li>
@@ -83,7 +83,7 @@ export default function Privacy() {
         <li>To let companies confirm employment, post jobs, review applications and invite candidates.</li>
         <li>To show your feed, suggest people, companies and courses based on your role and industry, and send the notifications you have turned on.</li>
         <li>To email you new jobs that match the role and city on your profile (and in Open to work, if it is on), at most once a day. Every one of these emails has a link to stop them.</li>
-        <li>To show members who viewed their profile, if the visitor chose to show their visits.</li>
+        <li>To show members who viewed their profile.</li>
         <li>To run courses, mark exams and issue certificates that others can check.</li>
         <li>To keep the platform safe: stop spam and abusive language, enforce daily posting limits, handle reports, and prevent misuse of accounts.</li>
         <li>To count totals (for example, how many people joined this month) so we can improve the service. These counts do not identify you.</li>
@@ -97,7 +97,7 @@ export default function Privacy() {
         <li><b>Open to work</b> is shown only to recruiters at verified companies, and never to your current employer.</li>
         <li><b>Applications</b> are seen only by you and the hiring company&apos;s team. If a colleague referred you, they are told only if you are hired.</li>
         <li><b>Referrals:</b> a request is seen only by you and the person you ask. If they agree, the hiring company&apos;s team sees their name and note on your application.</li>
-        <li><b>Profile visits:</b> if you choose to show your visits, the person whose profile you open sees your name, photo, headline and the date. If you keep them private, they are not recorded, and you see only how many people viewed your profile, not who. Visits by people who are not signed in are never recorded.</li>
+        <li><b>Profile visits:</b> when you open a member&apos;s profile while signed in, that member sees your name, photo, headline and the date of your latest visit, and you see the same about people who open yours. This cannot be turned off, except that people who have blocked each other do not see each other&apos;s visits. Visits by people who are not signed in are not recorded.</li>
         <li><b>Direct messages</b> are seen only by you and the other person, and by our team if one of you reports a message.</li>
         <li><b>Our team</b> (administrators) can see account and content data when it is needed to verify companies, review reports, and fix problems. Every administrator action is logged.</li>
       </ul>
@@ -117,7 +117,7 @@ export default function Privacy() {
       <H2 id="keep">6. How long we keep it</H2>
       <ul className="list-disc space-y-1 pl-5">
         <li>We keep your data while your account is open.</li>
-        <li>Profile visits are deleted 90 days after your latest visit to that profile, or straight away if you make your visits private.</li>
+        <li>Profile visits are deleted 90 days after your latest visit to that profile.</li>
         <li>When you delete your account we remove your profile details, photo, contact details, skills, education, certifications, follows, profile visits, likes, saved jobs, notifications, personal posts and comments, and the direct messages you sent. Your active applications are withdrawn and your invite link stops working.</li>
         <li>Some records stay, without your contact details: past applications remain with the hiring company as &quot;Deleted user&quot;; blogs you wrote for a company stay on that company&apos;s page; recommendations you wrote stay with the person you wrote them for, unless they hide them; and our audit log keeps a record of the deletion and of changes to employment entries, to prevent fraud.</li>
         <li>We may keep data longer where the law requires it, and then delete it.</li>
@@ -129,7 +129,7 @@ export default function Privacy() {
         <li><b>Access</b> your data: use <a href="/settings" className="underline">Settings → Download my data</a> to get a copy of everything we hold about you.</li>
         <li><b>Correct and update</b> it: edit your profile at any time. A company-confirmed employment entry can be changed by asking the company again.</li>
         <li><b>Erase</b> it and <b>withdraw consent</b>: use <a href="/settings" className="underline">Settings → Delete my account</a>. Withdrawing consent does not affect what we did before you withdrew it.</li>
-        <li><b>Control notifications</b>, show or hide your profile visits, mute topics, block people and turn off Open to work in Settings.</li>
+        <li><b>Control notifications</b>, mute topics, block people and turn off Open to work in Settings.</li>
         <li><b>Nominate</b> someone to use these rights for you if you die or become unable to: email us at {email}.</li>
         <li><b>Complain</b> to our Grievance Officer (section 13) and, if you are not satisfied, to the Data Protection Board of India.</li>
       </ul>

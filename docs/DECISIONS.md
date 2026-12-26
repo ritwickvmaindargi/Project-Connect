@@ -402,12 +402,12 @@ The live site had no worker, so applications did not expire, company jobs did no
 - TT3. Guess: emails from timed tasks are limited to 25 in any 24 hours (`TIMED_EMAILS_DAILY_MAX`), because the mail plan allows 100 a day in all. The status change and the in-app notification are immediate; only the email waits. An email that could not go out within 7 days is dropped.
 
 ## Who viewed your profile (26 Dec, Ritwick)
-Ritwick asked for "Who viewed your profile for users". PV1-PV8 fill in how it works and are guesses.
+Ritwick asked for "Who viewed your profile for users". Later the same day: "No need to ask user. Update privacy policy accordingly. dont give option to keep private." PV1 and PV4-PV8 are guesses.
 
 - PV1. **What is shown.** Name, photo, headline and the date of the latest visit. Each visitor appears once, newest first, up to 100. It is on its own page (`/me/viewers`), linked from the member's profile and a card on Home.
-- PV2. **Asked first.** The privacy policy promises to tell members before a change in how their data is used. So the first time a member opens someone's profile, they choose "Show my visits" or "Keep them private". Nothing is recorded until they choose, and nothing from before launch appears.
-- PV3. **Private means not recorded.** Making visits private also deletes past ones. It can be changed at any time in Settings.
-- PV4. **Both ways.** Members who keep their visits private see how many people viewed them, but not who. The same goes for the data download.
+- PV2. **Told, not asked.** The privacy policy promises to tell members before a change in how their data is used, so members who joined earlier see a one-time notice at the top of the site. Their visits are recorded from after it appears. People who join from now on accept the policy that says so. The notice is a guess; Ritwick ruled out a question, not a notice.
+- PV3. **No private option** (Ritwick). Every member's visits show. The first version, live for a short time on 26 Dec, asked members to choose; those choices were dropped.
+- PV4. Everyone sees the names of the people who viewed their profile.
 - PV5. Visits are shown for 90 days, then deleted.
 - PV6. Not recorded: people who are not signed in, admin and moderator accounts, a member's own visits, and visits between people who blocked each other. A recruiter opening an application or a Find candidates result is recorded only if they open the full profile page.
 - PV7. No notification or email for each visit.

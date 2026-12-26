@@ -10143,7 +10143,7 @@
     },
     "/users/{id}/view": {
       "post": {
-        "summary": "Record that I opened this profile. Recorded only if I chose to show my visits; showMyVisits is null until I choose.",
+        "summary": "Record that I opened this profile, so its owner sees my name",
         "tags": [
           "profile"
         ],
@@ -10174,7 +10174,7 @@
     },
     "/me/profile-views": {
       "get": {
-        "summary": "Who viewed my profile: the number, and names if I show my own visits",
+        "summary": "Who viewed my profile, latest first",
         "tags": [
           "profile"
         ],
@@ -10191,30 +10191,14 @@
             "description": "Default Response"
           }
         }
-      },
-      "put": {
-        "summary": "Show or hide my visits to other profiles. Hiding also deletes my past visits.",
+      }
+    },
+    "/me/profile-views/notice-shown": {
+      "post": {
+        "summary": "I have seen the notice that members can see who viewed their profile",
         "tags": [
           "profile"
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "showMyVisits": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "showMyVisits"
-                ]
-              }
-            }
-          }
-        },
         "security": [
           {
             "session": []
