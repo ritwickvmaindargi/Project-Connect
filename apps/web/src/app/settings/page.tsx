@@ -5,7 +5,6 @@ import { api } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { useTaxonomy } from "@/lib/taxonomy";
 import { isStaff, useSession } from "@/lib/session";
-import { ProfileVisitSettings } from "@/components/profile-views";
 import { Alert, Button, Card, ErrorText, Loading, PageHeader, TextInput } from "@/components/ui";
 
 const nice = (t: string) => t.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
@@ -112,7 +111,6 @@ export default function Settings() {
     <div className="space-y-6">
       <PageHeader title="Settings" subtitle={me.account.email} />
       <Prefs />
-      {!isStaff(me) && <ProfileVisitSettings />}
       {!isStaff(me) && <Topics />}
       <Security />
       {!isStaff(me) && <Data />}

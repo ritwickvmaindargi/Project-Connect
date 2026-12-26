@@ -10,6 +10,8 @@ export interface Me {
   unreadNotifications: number;
   /** Chats with unread direct messages. */
   unreadMessages: number;
+  /** Not told yet that members see who viewed their profile. */
+  profileViewsNotice: boolean;
 }
 interface Session {
   me: Me | null;

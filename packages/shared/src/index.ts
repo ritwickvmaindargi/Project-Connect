@@ -579,9 +579,6 @@ export const NotificationPrefSchema = z.object({
 // Job alerts by email (23 Dec, Ritwick): on or off.
 export const JobAlertSchema = z.object({ email: z.boolean() });
 
-// Who viewed your profile (26 Dec, Ritwick): whether my visits to other profiles are shown.
-export const ProfileVisitsSchema = z.object({ showMyVisits: z.boolean() });
-
 // Direct messages (17 Dec, Ritwick): only between two people who follow each other.
 export const MessageSendSchema = z.object({
   body: z.string().trim().min(1, "Write a message first").max(LIMITS.messageMax, `Keep it under ${LIMITS.messageMax.toLocaleString("en")} characters`),
