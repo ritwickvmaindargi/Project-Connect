@@ -19,8 +19,8 @@ export default async function inviteFriendRoutes(app: FastifyInstance) {
       SELECT u.id, p.name, p.headline, p.avatar_url AS "avatarUrl", u.created_at AS "joinedAt",
         EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = ${userId} AND f.target_type = 'user' AND f.target_id = u.id) AS "followingBack"
       FROM users u JOIN employee_profiles p ON p.user_id = u.id
-      WHERE u.invited_by = ${userId} AND u.status = 'active' ORDER BY u.created_at DESC LIMIT 200`;
-    const [{ n }] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE invited_by = ${userId} AND status <> 'deleted'`;
+      WHERE u.invited_by = ${userId} AND u.status = 'active' AND u.platform_role = 'user' ORDER BY u.created_at DESC LIMIT 200`;
+    const [{ n }] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE invited_by = ${userId} AND status <> 'deleted' AND platform_role = 'user'`;
     return { code, url: `${config.webOrigin}/signup?invite=${code}`, joined: n, people };
   }
 

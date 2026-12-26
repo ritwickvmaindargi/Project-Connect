@@ -57,6 +57,32 @@ describe("Admin accounts are console-only (17 Dec feedback)", () => {
     expect(sug.find((x: any) => x.id === admin.id || x.user_id === admin.id)).toBeUndefined();
   });
 
+  it("a member who became staff disappears from everything they did as a member (26 Dec)", async () => {
+    const t = await topic();
+    const exMember = await signup(ctx.app, ctx.sql, { name: "Soon Admin" });
+    const pal = await signup(ctx.app, ctx.sql, { name: "Pal Person" });
+    for (const [a, b] of [[exMember, pal], [pal, exMember]]) await a.req("POST", "/follows", { targetType: "user", targetId: b.id });
+    const post = (await exMember.req("POST", "/posts", { type: "diary", body: "My post before the console", topicId: t })).body.id;
+    const palPost = (await pal.req("POST", "/posts", { type: "diary", body: "Hello from a friend of the admin", topicId: t, taggedUserIds: [exMember.id] })).body.id;
+    expect((await exMember.req("POST", `/posts/${palPost}/comments`, { body: "Nice one" })).status).toBe(201);
+    const seen = async () => ({
+      followers: (await pal.req("GET", `/follows/user/${pal.id}/followers`)).body.length,
+      following: (await pal.req("GET", `/users/${pal.id}/following`)).body.length,
+      counts: await pal.req("GET", `/users/${pal.id}`).then((r) => [r.body.followers, r.body.following]),
+      feed: (await pal.req("GET", "/feed/following")).body.items.filter((x: any) => x.post?.id === post).length,
+      post: (await pal.req("GET", `/posts/${post}`)).status,
+      comments: (await pal.req("GET", `/posts/${palPost}/comments`)).body.length,
+      tagged: (await pal.req("GET", `/posts/${palPost}`)).body.tagged.length,
+      taggable: (await pal.req("GET", "/me/taggable")).body.people.length,
+      suggested: (await pal.req("GET", "/search?type=people")).body.items.length,
+    });
+    expect(await seen()).toEqual({ followers: 1, following: 1, counts: [1, 1], feed: 1, post: 200, comments: 1, tagged: 1, taggable: 1, suggested: 1 });
+    await ctx.sql`UPDATE users SET platform_role = 'admin' WHERE id = ${exMember.id}`;
+    expect(await seen()).toEqual({ followers: 0, following: 0, counts: [0, 0], feed: 0, post: 404, comments: 0, tagged: 0, taggable: 0, suggested: 0 });
+    // Leave the totals below as they were.
+    await ctx.sql`DELETE FROM users WHERE id IN (${exMember.id}, ${pal.id})`;
+  });
+
   it("members are not affected", async () => {
     const r = await member.req("POST", "/posts", { type: "diary", body: "Shipped a release today", topicId: await topic() });
     expect(r.status).toBe(201);

@@ -3977,7 +3977,7 @@
     },
     "/search": {
       "get": {
-        "summary": "Search people and companies",
+        "summary": "Search people and companies. People search with no filters returns only current colleagues and people you follow (suggested: true)",
         "tags": [
           "search"
         ],

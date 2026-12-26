@@ -104,7 +104,7 @@ export default async function companyRoutes(app: FastifyInstance) {
     if (c.status === "suspended" && !viewerRole && req.user?.platformRole === "user") throw notFound("Company");
     const [pol] = await db`SELECT * FROM company_policies WHERE company_id = ${id}`;
     const [counts] = await db<{ followers: number; employees: number; open_jobs: number }[]>`
-      SELECT (SELECT count(*)::int FROM follows WHERE target_type = 'company' AND target_id = ${id}) AS followers,
+      SELECT (SELECT count(*)::int FROM follows f JOIN users fu ON fu.id = f.follower_user_id WHERE f.target_type = 'company' AND f.target_id = ${id} AND fu.platform_role = 'user') AS followers,
              (SELECT count(DISTINCT user_id)::int FROM employment_entries WHERE company_id = ${id} AND status = 'verified' AND is_current AND exit_status NOT IN ('verified','not_verified')) AS employees,
              (SELECT count(*)::int FROM jobs WHERE company_id = ${id} AND status = 'open') AS open_jobs`;
     // Reply score (RP1-RP7). The platform's own page has none: its jobs are applied for on the employers' sites.
@@ -223,7 +223,7 @@ export default async function companyRoutes(app: FastifyInstance) {
       WHERE m.company_id = ${id} ORDER BY m.role, p.name`;
     const eligible = await db`
       SELECT DISTINCT p.user_id, p.name, p.headline, e.title, (w.user_id IS NOT NULL) AS has_work_email
-      FROM employment_entries e JOIN employee_profiles p ON p.user_id = e.user_id
+      FROM employment_entries e JOIN employee_profiles p ON p.user_id = e.user_id JOIN users u ON u.id = e.user_id AND u.platform_role = 'user'
       LEFT JOIN work_emails w ON w.user_id = e.user_id AND w.company_id = e.company_id
       WHERE e.company_id = ${id} AND e.status = 'verified' AND e.is_current AND e.exit_status NOT IN ('verified','not_verified')
         AND NOT EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = ${id} AND m.user_id = e.user_id)

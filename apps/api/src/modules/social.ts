@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { PendingQuery, Row } from "postgres";
 import { z } from "zod";
 import { BlockSchema, DirectorySearchSchema, FollowSchema } from "@connect/shared";
 import { requireUser, requireVerified } from "../lib/auth.js";
@@ -41,7 +42,7 @@ export default async function socialRoutes(app: FastifyInstance) {
   app.get("/follows/:targetType/:targetId/followers", { schema: doc({ tags: ["follow"], summary: "Followers of a person or company", auth: false }) }, async (req) => {
     const p = parse(TargetParams, req.params);
     return db`SELECT p.user_id AS id, p.name, p.headline FROM follows f JOIN employee_profiles p ON p.user_id = f.follower_user_id
-              JOIN users u ON u.id = p.user_id WHERE f.target_type = ${p.targetType} AND f.target_id = ${p.targetId} AND u.status = 'active'
+              JOIN users u ON u.id = p.user_id WHERE f.target_type = ${p.targetType} AND f.target_id = ${p.targetId} AND u.status = 'active' AND u.platform_role = 'user'
               ORDER BY f.created_at DESC LIMIT 200`;
   });
   app.get("/users/:targetId/following", { schema: doc({ tags: ["follow"], summary: "Who a person follows", auth: false }) }, async (req) => {
@@ -50,7 +51,9 @@ export default async function socialRoutes(app: FastifyInstance) {
       SELECT f.target_type AS "type", f.target_id AS id, coalesce(p.name, c.name) AS name, p.headline
       FROM follows f LEFT JOIN employee_profiles p ON f.target_type = 'user' AND p.user_id = f.target_id
       LEFT JOIN companies c ON f.target_type = 'company' AND c.id = f.target_id
-      WHERE f.follower_user_id = ${targetId} ORDER BY f.created_at DESC LIMIT 200`;
+      WHERE f.follower_user_id = ${targetId}
+        AND NOT EXISTS (SELECT 1 FROM users u WHERE f.target_type = 'user' AND u.id = f.target_id AND u.platform_role <> 'user')
+      ORDER BY f.created_at DESC LIMIT 200`;
   });
 
   // FOL-02: block and mute. A block also removes follows in both directions.
@@ -82,7 +85,9 @@ export default async function socialRoutes(app: FastifyInstance) {
   });
 
   // SRCH-03: people and companies by name, role, skills and company. Blocked accounts are left out.
-  app.get("/search", { schema: doc({ tags: ["search"], summary: "Search people and companies", query: DirectorySearchSchema, auth: false }) }, async (req) => {
+  // SS1 (26 Dec): with nothing typed or picked, people search never lists every member. It suggests current
+  // colleagues and people the viewer follows; visitors who are not signed in get an empty list.
+  app.get("/search", { schema: doc({ tags: ["search"], summary: "Search people and companies. People search with no filters returns only current colleagues and people you follow (suggested: true)", query: DirectorySearchSchema, auth: false }) }, async (req) => {
     const q = parse(DirectorySearchSchema, req.query);
     const offset = (q.page - 1) * q.pageSize;
     const viewer = req.user?.id ?? null;
@@ -95,13 +100,25 @@ export default async function socialRoutes(app: FastifyInstance) {
         ORDER BY (c.verification_status = 'verified') DESC, similarity(c.name, ${q.q}) DESC, c.name LIMIT ${q.pageSize} OFFSET ${offset}`;
       return { total: rows[0]?.total ?? 0, page: q.page, items: rows.map((c) => ({ id: c.id, name: c.name, type: c.type, industry: c.industry, sizeBand: c.size_band, verified: c.verification_status === "verified", logoUrl: c.logo_url })) };
     }
+    const suggested = !q.q && !q.roleId && !q.skillId && !q.companyId;
+    if (suggested && !viewer) return { total: 0, page: q.page, suggested, items: [] };
+    // Current workplaces of the person in `userId`: companies on Cohort by id, other employers by name.
+    const workplaces = (userId: string | PendingQuery<Row[]>) => db`
+      SELECT e.company_id, lower(btrim(c.name)) AS name FROM employment_entries e JOIN companies c ON c.id = e.company_id
+        WHERE e.user_id = ${userId} AND e.is_current AND e.status <> 'rejected' AND e.exit_status NOT IN ('verified','not_verified')
+      UNION ALL SELECT NULL, lower(btrim(o.company_name)) FROM outside_employment o WHERE o.user_id = ${userId} AND o.is_current`;
+    const follows = viewer ? db`EXISTS (SELECT 1 FROM follows f WHERE f.follower_user_id = ${viewer} AND f.target_type = 'user' AND f.target_id = p.user_id)` : db`false`;
+    const colleague = viewer ? db`EXISTS (SELECT 1 FROM (${workplaces(viewer)}) mine JOIN (${workplaces(db`p.user_id`)}) theirs
+      ON CASE WHEN mine.company_id IS NOT NULL AND theirs.company_id IS NOT NULL THEN mine.company_id = theirs.company_id ELSE mine.name = theirs.name END)` : db`false`;
     const rows = await db`
       SELECT p.user_id AS id, p.name, p.headline, p.career_stage, coalesce(r.name, p.custom_role) AS role_name, l.name AS location_name, count(*) OVER()::int AS total,
         (SELECT c.name FROM employment_entries e JOIN companies c ON c.id = e.company_id WHERE e.user_id = p.user_id AND e.is_current
            AND e.status <> 'rejected' AND e.exit_status NOT IN ('verified','not_verified') ORDER BY (e.status = 'verified') DESC LIMIT 1) AS current_company
+        ${suggested ? db`, ${colleague} AS colleague, ${follows} AS following` : db``}
       FROM employee_profiles p JOIN users u ON u.id = p.user_id
       LEFT JOIN roles r ON r.id = p.primary_role_id LEFT JOIN locations l ON l.id = p.location_id
       WHERE u.status = 'active' AND u.platform_role = 'user'
+      ${suggested ? db`AND p.user_id <> ${viewer} AND (${colleague} OR ${follows})` : db``}
       ${q.q ? db`AND (p.name ILIKE ${like} OR p.headline ILIKE ${like} OR r.name ILIKE ${like} OR p.custom_role ILIKE ${like}
                  OR EXISTS (SELECT 1 FROM profile_skills ps JOIN skills s ON s.id = ps.skill_id WHERE ps.user_id = p.user_id AND s.name ILIKE ${like}))` : db``}
       ${q.roleId ? db`AND p.primary_role_id = ${q.roleId}` : db``}
@@ -109,10 +126,10 @@ export default async function socialRoutes(app: FastifyInstance) {
       ${q.companyId ? db`AND EXISTS (SELECT 1 FROM employment_entries e WHERE e.user_id = p.user_id AND e.company_id = ${q.companyId} AND e.status = 'verified')` : db``}
       ${viewer ? db`AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocked_type = 'user' AND b.kind = 'block'
                    AND ((b.blocker_user_id = ${viewer} AND b.blocked_id = p.user_id) OR (b.blocker_user_id = p.user_id AND b.blocked_id = ${viewer})))` : db``}
-      ORDER BY similarity(p.name, ${q.q}) DESC, p.name LIMIT ${q.pageSize} OFFSET ${offset}`;
+      ORDER BY ${suggested ? db`colleague DESC,` : db``} similarity(p.name, ${q.q}) DESC, p.name LIMIT ${q.pageSize} OFFSET ${offset}`;
     return {
-      total: rows[0]?.total ?? 0, page: q.page,
-      items: rows.map((p) => ({ id: p.id, name: p.name, headline: p.headline, isFresher: p.career_stage === "fresher", isStudent: p.career_stage === "student", role: p.role_name, location: p.location_name, currentCompany: p.current_company })),
+      total: rows[0]?.total ?? 0, page: q.page, suggested,
+      items: rows.map((p) => ({ id: p.id, name: p.name, headline: p.headline, isFresher: p.career_stage === "fresher", isStudent: p.career_stage === "student", role: p.role_name, location: p.location_name, currentCompany: p.current_company, ...(suggested ? { colleague: p.colleague, following: p.following } : {}) })),
     };
   });
 }
