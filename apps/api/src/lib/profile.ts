@@ -117,8 +117,10 @@ export async function buildProfile(db: Db, userId: string, opts: { viewerId: str
       cb.id AS badge_id, cb.course_id, cb.verify_code, cb.score
     FROM certifications ce LEFT JOIN course_badges cb ON cb.id = ce.course_badge_id WHERE ce.user_id = ${userId} ORDER BY ce.issued_on DESC`;
   const [counts] = await db<{ followers: number; following: number }[]>`
-    SELECT (SELECT count(*)::int FROM follows WHERE target_type = 'user' AND target_id = ${userId}) AS followers,
-           (SELECT count(*)::int FROM follows WHERE follower_user_id = ${userId}) AS following`;
+    SELECT (SELECT count(*)::int FROM follows f JOIN users fu ON fu.id = f.follower_user_id
+             WHERE f.target_type = 'user' AND f.target_id = ${userId} AND fu.platform_role = 'user') AS followers,
+           (SELECT count(*)::int FROM follows f WHERE f.follower_user_id = ${userId}
+             AND NOT EXISTS (SELECT 1 FROM users fu WHERE f.target_type = 'user' AND fu.id = f.target_id AND fu.platform_role <> 'user')) AS following`;
 
   const recs = await profileRecommendations(db, userId);
   const fresher = p.career_stage === "fresher";

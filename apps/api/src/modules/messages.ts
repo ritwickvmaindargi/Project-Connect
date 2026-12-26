@@ -75,7 +75,7 @@ export default async function messageRoutes(app: FastifyInstance) {
   app.get("/messages", { schema: doc({ tags, summary: "My chats, most recent first, with unread counts" }) }, async (req) => {
     const u = requireUser(req);
     const rows = await db`
-      SELECT c.id, c.last_message_at, o.user_id AS other_id, o.name, o.headline, o.avatar_url, ou.status AS other_status,
+      SELECT c.id, c.last_message_at, o.user_id AS other_id, o.name, o.headline, o.avatar_url, ou.status AS other_status, ou.platform_role AS other_role,
         last.body AS last_body, last.sender_id AS last_sender,
         (SELECT count(*)::int FROM messages m WHERE m.conversation_id = c.id AND m.sender_id <> ${u.id} AND m.status = 'active'
            AND m.created_at > coalesce(CASE WHEN c.user_a = ${u.id} THEN c.a_read_at ELSE c.b_read_at END, '-infinity')) AS unread,
@@ -91,7 +91,7 @@ export default async function messageRoutes(app: FastifyInstance) {
       id: r.id, lastMessageAt: r.last_message_at, unread: r.unread,
       other: { id: r.other_id, name: r.name, headline: r.headline, avatarUrl: r.avatar_url },
       lastMessage: { body: (r.last_body as string).slice(0, 140), mine: r.last_sender === u.id },
-      canMessage: r.mutual && r.other_status === "active",
+      canMessage: r.mutual && r.other_status === "active" && r.other_role === "user",
     }));
   });
 

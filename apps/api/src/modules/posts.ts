@@ -60,7 +60,7 @@ export default async function postRoutes(app: FastifyInstance) {
   const db = app.db;
   /** FROM clause of verified current employees of a company (POST-03 tagging rule), aliased `ep`. */
   const currentStaff = (companyId: string) => db`employment_entries e JOIN users tu ON tu.id = e.user_id JOIN employee_profiles ep ON ep.user_id = e.user_id
-    WHERE e.company_id = ${companyId} AND e.status = 'verified' AND e.is_current AND e.exit_status NOT IN ('verified','not_verified') AND tu.status = 'active'`;
+    WHERE e.company_id = ${companyId} AND e.status = 'verified' AND e.is_current AND e.exit_status NOT IN ('verified','not_verified') AND tu.status = 'active' AND tu.platform_role = 'user'`;
   const postLimit = { rateLimit: { max: 30, timeWindow: "1 hour" } }; // MOD-04, on top of the daily limits
 
   // ---- Tagging in your own posts (17 Dec, Ritwick) ---------------------------------------------
@@ -76,7 +76,7 @@ export default async function postRoutes(app: FastifyInstance) {
         WHERE e2.company_id IN (${myVerifiedJobs(userId)}) AND e2.status = 'verified' AND e2.is_current AND e2.exit_status NOT IN ('verified','not_verified')
       UNION ALL
       SELECT f.follower_user_id, 'follower'::text FROM follows f WHERE f.target_type = 'user' AND f.target_id = ${userId}
-    ) s JOIN users tu ON tu.id = s.user_id AND tu.status = 'active' JOIN employee_profiles ep ON ep.user_id = s.user_id
+    ) s JOIN users tu ON tu.id = s.user_id AND tu.status = 'active' AND tu.platform_role = 'user' JOIN employee_profiles ep ON ep.user_id = s.user_id
     WHERE s.user_id <> ${userId}
       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.kind = 'block' AND b.blocked_type = 'user'
         AND ((b.blocker_user_id = ${userId} AND b.blocked_id = s.user_id) OR (b.blocker_user_id = s.user_id AND b.blocked_id = ${userId})))
@@ -283,7 +283,7 @@ export default async function postRoutes(app: FastifyInstance) {
     if (p.status === "deleted" || p.status === "removed") throw notFound("Post");
     if (p.status === "draft" && !(await isCompanyPoster(db, viewer, p.author_company_id))) throw notFound("Post");
     const [active] = await db`SELECT 1 FROM users u LEFT JOIN companies c ON c.id = ${p.author_company_id}
-                              WHERE u.id = ${p.author_user_id} AND u.status = 'active' AND (c.id IS NULL OR c.status = 'active')`;
+                              WHERE u.id = ${p.author_user_id} AND u.status = 'active' AND (c.status = 'active' OR (c.id IS NULL AND u.platform_role = 'user'))`;
     if (!active || (await blockedByAuthor(db, p, viewer))) throw notFound("Post");
     return (await shapePosts(db, [p.id], viewer, { full: true }))[0];
   });
@@ -535,7 +535,7 @@ export default async function postRoutes(app: FastifyInstance) {
         ${viewer ? db`EXISTS (SELECT 1 FROM reactions r WHERE r.target_type = 'comment' AND r.target_id = c.id AND r.user_id = ${viewer})` : db`false`} AS viewer_liked
       FROM comments c JOIN users u ON u.id = c.author_user_id JOIN employee_profiles ap ON ap.user_id = c.author_user_id
       LEFT JOIN companies co ON co.id = c.as_company_id
-      WHERE c.post_id = ${p.id} AND u.status = 'active'
+      WHERE c.post_id = ${p.id} AND u.status = 'active' AND (c.as_company_id IS NOT NULL OR u.platform_role = 'user')
       ${viewer ? db`AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_user_id = ${viewer} AND b.kind = 'block'
         AND ((c.as_company_id IS NULL AND b.blocked_type = 'user' AND b.blocked_id = c.author_user_id) OR (b.blocked_type = 'company' AND b.blocked_id = c.as_company_id)))` : db``}
       ORDER BY c.created_at`;
