@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { PendingQuery, Row } from "postgres";
 import { z } from "zod";
 import { BlockSchema, DirectorySearchSchema, FollowSchema } from "@connect/shared";
+import { config } from "../config.js";
 import { requireUser, requireVerified } from "../lib/auth.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { notify } from "../lib/notify.js";
@@ -87,6 +88,7 @@ export default async function socialRoutes(app: FastifyInstance) {
   // SRCH-03: people and companies by name, role, skills and company. Blocked accounts are left out.
   // SS1 (26 Dec): with nothing typed or picked, people search never lists every member. It suggests current
   // colleagues and people the viewer follows; visitors who are not signed in get an empty list.
+  // SS4 (27 Dec): the site's own "Cohort Admin" member account stays active but is never found here.
   app.get("/search", { schema: doc({ tags: ["search"], summary: "Search people and companies. People search with no filters returns only current colleagues and people you follow (suggested: true)", query: DirectorySearchSchema, auth: false }) }, async (req) => {
     const q = parse(DirectorySearchSchema, req.query);
     const offset = (q.page - 1) * q.pageSize;
@@ -117,7 +119,7 @@ export default async function socialRoutes(app: FastifyInstance) {
         ${suggested ? db`, ${colleague} AS colleague, ${follows} AS following` : db``}
       FROM employee_profiles p JOIN users u ON u.id = p.user_id
       LEFT JOIN roles r ON r.id = p.primary_role_id LEFT JOIN locations l ON l.id = p.location_id
-      WHERE u.status = 'active' AND u.platform_role = 'user'
+      WHERE u.status = 'active' AND u.platform_role = 'user' AND lower(btrim(p.name)) <> ${`${config.platformName} admin`.toLowerCase()}
       ${suggested ? db`AND p.user_id <> ${viewer} AND (${colleague} OR ${follows})` : db``}
       ${q.q ? db`AND (p.name ILIKE ${like} OR p.headline ILIKE ${like} OR r.name ILIKE ${like} OR p.custom_role ILIKE ${like}
                  OR EXISTS (SELECT 1 FROM profile_skills ps JOIN skills s ON s.id = ps.skill_id WHERE ps.user_id = p.user_id AND s.name ILIKE ${like}))` : db``}

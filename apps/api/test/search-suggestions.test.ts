@@ -58,4 +58,17 @@ describe("People search with nothing typed (26 Dec)", () => {
     expect(anon.json()).toMatchObject({ total: 0, suggested: true, items: [] });
     expect((await ctx.app.inject({ method: "GET", url: "/search?type=people&q=New" })).json().items).toHaveLength(1);
   });
+
+  it("never finds the Cohort Admin member account, which stays active (27 Dec)", async () => {
+    const { app, sql } = ctx;
+    const admin = await signup(app, sql, { name: "Cohort Admin" });
+    const other = await signup(app, sql, { name: "Cohort Administrator Fan" });
+    const me = await signup(app, sql, { name: "Curious Member" });
+    await me.req("POST", "/follows", { targetType: "user", targetId: admin.id });
+    expect((await me.req("GET", "/search?type=people&q=cohort%20admin")).body.items.map((x: any) => x.id)).toEqual([other.id]);
+    expect((await me.req("GET", "/search?type=people")).body.items).toHaveLength(0);
+    expect((await app.inject({ method: "GET", url: "/search?type=people&q=cohort%20admin" })).json().items.map((x: any) => x.id)).toEqual([other.id]);
+    expect((await admin.req("GET", "/me")).status).toBe(200);
+    expect((await me.req("GET", `/users/${admin.id}`)).status).toBe(200);
+  });
 });
