@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
+import { TopicPicker } from "@/components/topic-picker";
 import { useTaxonomy } from "@/lib/taxonomy";
 import { isStaff, useSession } from "@/lib/session";
 import { Alert, Button, Card, ErrorText, Loading, PageHeader, TextInput } from "@/components/ui";
@@ -85,19 +86,22 @@ function Topics() {
   const { run } = useAction();
   if (!tax || !data) return <Loading />;
   const muted = new Set(data.map((t) => t.id));
+  const set = (id: number, mute: boolean) => run(async () => { await api(`/me/topic-mutes/${id}`, { method: mute ? "PUT" : "DELETE" }); reload(); });
   return (
     <div id="topics">
       <Card title="Muted topics">
         <p className="mb-3 text-sm text-muted">Posts in muted topics are hidden from your feed.</p>
-        <div className="flex flex-wrap gap-2">
-          {tax.topics.map((t) => (
-            <button key={t.id} type="button" aria-pressed={muted.has(t.id)}
-              onClick={() => run(async () => { await api(`/me/topic-mutes/${t.id}`, { method: muted.has(t.id) ? "DELETE" : "PUT" }); reload(); })}
-              className={muted.has(t.id) ? "rounded-full border border-line bg-gray-100 px-3 py-1 text-sm text-muted line-through" : "rounded-full border border-line bg-white px-3 py-1 text-sm hover:bg-canvas"}>
-              {t.name}
-            </button>
-          ))}
-        </div>
+        <TopicPicker topics={tax.topics.filter((t) => !muted.has(t.id))} topicId="" onChange={(id) => id && set(Number(id), true)} placeholder="Mute a topic…" />
+        {data.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {data.map((t) => (
+              <button key={t.id} type="button" aria-label={`Unmute ${t.name}`} onClick={() => set(t.id, false)}
+                className="rounded-full border border-line bg-gray-100 px-3 py-1 text-sm text-muted hover:bg-canvas">
+                {t.name} <span aria-hidden>×</span>
+              </button>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );

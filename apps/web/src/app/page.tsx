@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
 import { industryOptions, useTaxonomy } from "@/lib/taxonomy";
-import { DiaryComposer, JobFeedCard, PostCard, TopicOptions } from "@/components/posts";
+import { DiaryComposer, JobFeedCard, PostCard } from "@/components/posts";
+import { TopicPicker } from "@/components/topic-picker";
 import { isStaff, useSession } from "@/lib/session";
 import { Alert, Avatar, Button, ButtonLink, Card, ErrorText, Loading, Tabs } from "@/components/ui";
 import { FollowButton } from "@/components/ReportButton";
@@ -103,10 +104,7 @@ function Feed() {
           <select aria-label="Industry" value={industry} onChange={(e) => { setIndustry(e.target.value); setTopicId(""); }} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
             <option value="">All industries</option>{industryOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <select aria-label="Topic" value={topicId} onChange={(e) => setTopicId(e.target.value)} className="rounded-md border border-line bg-white px-2 py-1.5 text-sm">
-            <option value="">All topics</option>
-            <TopicOptions topics={tax?.topics} first={me?.profile?.industry} industry={industry || null} />
-          </select>
+          <TopicPicker topics={tax?.topics.filter((t) => !industry || t.industry === industry)} topicId={topicId} onChange={setTopicId} placeholder="All topics" />
         </div>
       )}
       <ErrorText error={error} />

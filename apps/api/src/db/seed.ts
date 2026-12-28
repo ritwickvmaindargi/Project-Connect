@@ -15,7 +15,8 @@ export async function seedTaxonomy(sql: Sql) {
   for (const industry of INDUSTRIES) {
     for (const name of ROLES[industry]) await sql`INSERT INTO roles (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
     for (const name of SKILLS[industry]) await sql`INSERT INTO skills (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
-    for (const name of TOPICS[industry]) await sql`INSERT INTO topics (name, industry) VALUES (${name}, ${industry}) ON CONFLICT DO NOTHING`;
+    // One statement per industry: there are hundreds of topics and this runs on every API start.
+    await sql`INSERT INTO topics (name, industry) SELECT name, ${industry} FROM unnest(${TOPICS[industry]}::text[]) AS name ON CONFLICT DO NOTHING`;
   }
   for (const name of SHARED_SKILLS) await sql`INSERT INTO skills (name, industry) VALUES (${name}, NULL) ON CONFLICT DO NOTHING`;
   for (const [name, issuer, industry] of CERTIFICATIONS) await sql`INSERT INTO cert_catalog (name, issuer, industry) VALUES (${name}, ${issuer}, ${industry}) ON CONFLICT DO NOTHING`;
