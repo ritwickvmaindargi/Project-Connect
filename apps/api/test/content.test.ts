@@ -1,3 +1,4 @@
+import { TOPICS } from "../src/db/taxonomy.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addMember, ids, setup, signup, validJob, verifiedCompany } from "./helpers.js";
 
@@ -347,7 +348,10 @@ describe("Automated text filters (MOD-02, MOD-04, R1-R3)", () => {
 describe("Posting topics are about the industry only (17 Dec)", () => {
   it("every active topic has an industry; retired general topics cannot be used", async () => {
     const tax = (await ctx.app.inject({ method: "GET", url: "/taxonomy" })).json();
-    expect(tax.topics.length).toBeGreaterThan(10);
+    // Every topic in the list reaches the database under its own industry: a name used twice would be dropped silently.
+    for (const [industry, names] of Object.entries(TOPICS)) {
+      expect(tax.topics.filter((t: any) => t.industry === industry).map((t: any) => t.name)).toEqual(expect.arrayContaining(names));
+    }
     expect(tax.topics.every((t: any) => typeof t.industry === "string" && t.industry.length > 0)).toBe(true);
     expect(tax.topics.map((t: any) => t.name)).not.toContain("Career growth");
 
@@ -370,7 +374,7 @@ describe("Posting topics are about the industry only (17 Dec)", () => {
     const none = await admin.req("POST", "/admin/taxonomy/topics", { name: "Life lessons" });
     expect(none.status).toBe(400);
     expect(none.body.error.message).toMatch(/industry/);
-    const added = await admin.req("POST", "/admin/taxonomy/topics", { name: "Web performance", industry: "it" });
+    const added = await admin.req("POST", "/admin/taxonomy/topics", { name: "Test-only topic", industry: "it" });
     expect(added.status).toBe(201);
     expect((await admin.req("PATCH", `/admin/taxonomy/topics/${added.body.id}`, { industry: null })).status).toBe(400);
     expect((await admin.req("PATCH", `/admin/taxonomy/topics/${added.body.id}`, { active: false, industry: null })).status).toBe(200);

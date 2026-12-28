@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
-import { industryLabel, roleOptions, topicLabel, useTaxonomy } from "@/lib/taxonomy";
+import { TopicPicker } from "@/components/topic-picker";
+import { industryLabel, roleOptions, useTaxonomy } from "@/lib/taxonomy";
 import { PostCard } from "@/components/posts";
 import { Badge, Card, Empty, PageHeader, Select, Tabs, TextInput, VerifiedBadge } from "@/components/ui";
 
@@ -26,7 +27,10 @@ export default function Search() {
       <Tabs tabs={[{ id: "people", label: "People" }, { id: "companies", label: "Companies" }, { id: "posts", label: "Posts" }]} value={type} onChange={(t) => setType(t as any)} />
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <TextInput label="Search" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} placeholder={type === "people" ? "Name, headline, role or skill" : type === "posts" ? "Keywords in diaries and blogs" : "Company name or domain"} />
-        {type === "posts" && tax && <Select label="Topic" value={f.topicId} onChange={(e) => setF({ ...f, topicId: e.target.value })} placeholder="Any" options={tax.topics.map((r) => ({ value: r.id, label: topicLabel(r) }))} />}
+        {type === "posts" && tax && <div className="space-y-1">
+          <span className="block text-sm font-medium">Topic</span>
+          <TopicPicker topics={tax.topics} topicId={f.topicId} onChange={(topicId) => setF({ ...f, topicId })} placeholder="Any" className="w-full" />
+        </div>}
         {type === "people" && tax && <>
           <Select label="Role" value={f.roleId} onChange={(e) => setF({ ...f, roleId: e.target.value })} placeholder="Any" options={roleOptions(tax.roles).map((r) => ({ value: r.id, label: r.name }))} />
           <Select label="Skill" value={f.skillId} onChange={(e) => setF({ ...f, skillId: e.target.value })} placeholder="Any" options={tax.skills.map((r) => ({ value: r.id, label: r.name }))} />
