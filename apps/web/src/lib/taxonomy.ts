@@ -21,15 +21,14 @@ export const INDUSTRY_LABEL: Record<string, string> = LABELS.industry;
 export const industryLabel = (i?: string | null) => (i ? INDUSTRY_LABEL[i] ?? i : null);
 export const industryOptions = INDUSTRIES.map((i) => ({ value: i, label: INDUSTRY_LABEL[i] }));
 
-/** Posting topics are industry topics only (17 Dec). Groups them by industry, the reader's own industry first. */
-export function topicGroups(topics: Item[], first?: string | null, industry?: string | null) {
-  const order = first ? [first, ...INDUSTRIES.filter((i) => i !== first)] : [...INDUSTRIES];
-  return order
-    .filter((ind) => !industry || ind === industry)
-    .map((ind) => ({ industry: ind, label: INDUSTRY_LABEL[ind] ?? ind, topics: topics.filter((t) => t.industry === ind) }))
-    .filter((g) => g.topics.length);
+/** One topic list with no industry step (28 Dec): the member's own industry first, the rest A to Z, narrowed by typed text. */
+export function topicChoices(topics: Item[], industry?: string | null, query = "") {
+  const q = query.trim().toLowerCase();
+  const starts = (t: Item) => (q && t.name.toLowerCase().startsWith(q) ? 0 : 1);
+  const found = topics.filter((t) => t.name.toLowerCase().includes(q)).sort((a, b) => starts(a) - starts(b) || a.name.localeCompare(b.name));
+  const isOwn = (t: Item) => !!industry && t.industry === industry;
+  return { own: found.filter(isOwn), others: found.filter((t) => !isOwn(t)) };
 }
-export const topicLabel = (t: Item) => (t.industry ? `${t.name} (${INDUSTRY_LABEL[t.industry] ?? t.industry})` : t.name);
 
 /**
  * Role pickers that list every industry: a name used in more than one industry (Project Manager) shows its industry,
