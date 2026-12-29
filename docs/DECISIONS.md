@@ -7,14 +7,14 @@ Items marked **Guess** were not in the BRD and need the product owner's confirma
 
 | Area | Choice | Notes |
 |---|---|---|
-| Monorepo | pnpm workspaces: `apps/api`, `apps/web`, `packages/shared` | Expo app will be `apps/mobile`, sharing `packages/shared`. |
+| Monorepo | pnpm workspaces: `apps/api`, `apps/web`, `packages/shared` | The Android app is `apps/android` (AP1). |
 | API | Node 22, TypeScript, Fastify 5 | Zod schemas in `packages/shared` validate requests and generate the OpenAPI contract (`docs/openapi.json`, live at `/docs`). |
 | Database | PostgreSQL 16, plain SQL migrations, `postgres` (postgres.js) client | No ORM: queries are explicit SQL; full-text and trigram search for MVP (SRCH). |
 | Queues, rate limits | Redis: BullMQ for scheduled sweeps, `@fastify/rate-limit` store | Both fall back to in-process when `REDIS_URL` is empty; the API then runs the sweeps itself (TT1). |
 | Auth | Email + password (argon2id), Google ID token; opaque server-side sessions | Cookie `sid` (httpOnly, SameSite=Lax) for web plus CSRF header; `Authorization: Bearer` for mobile. |
 | Email | Nodemailer over SMTP; without `SMTP_URL` emails go to the `dev_outbox` table | Pick a transactional provider before launch. |
 | Web | Next.js 16 (App Router), React 19, Tailwind 4 | Browser calls the API via `/api/*` rewrite so cookies stay first-party. |
-| Mobile | Deferred until after Phase 1 web | Same API; push notifications arrive with it. |
+| Mobile | Android app that opens the website (AP1-AP8); no iPhone app yet | Push notifications not built. |
 
 ## BRD open items (s.13)
 
@@ -447,3 +447,15 @@ Ritwick asked to build everything on the "Getting Cohort found on Google" list t
 - GS9. The blog (`/blog`) stays hidden until the first article has a publish date in `apps/web/src/content/articles.ts`. Articles need real experience added and Ritwick's OK. No bulk writing.
 - GS10. Members can copy a link or website code for their profile, and a link for a certificate. Certificate pages stay off Google.
 - Dates on the site are shown in India time for everyone, so the server and the browser print the same date.
+
+## Android app (29 Dec, Ritwick)
+Ritwick: "Lets work on android mobile app. Create one." The rest are guesses.
+
+- AP1. **The website as an app.** `apps/android` opens procohort.com full screen through the phone's Chrome (a Trusted Web Activity). It is not a separate native app, so it has every feature of the site and updates with it. This replaces the Expo plan in the stack table. An embedded web page (WebView) was not used because Google blocks its sign-in there.
+- AP2. App id `com.procohort.app`, name "Cohort", Android 7 and newer, built for Android 16 (Google Play's rule for new apps since 31 August 2026).
+- AP3. The repository is public, so the signing key is kept in the project's private files and GitHub builds unsigned files only.
+- AP4. Links to procohort.com, such as those in emails, open in the app when it is installed.
+- AP5. Phones get a tab bar at the bottom (Feed, Jobs, Courses, Search, Profile) for signed-in members, in the app and in mobile browsers. It is hidden during a course exam and while typing.
+- AP6. Without a connection the site shows a short "You are offline" page. Nothing else is stored on the phone.
+- AP7. `/delete-account` explains how to delete an account without signing in, because Google Play requires such a page.
+- AP8. Not built yet: push notifications. If paid courses are sold inside the app, Google Play's payment rules must be checked first.

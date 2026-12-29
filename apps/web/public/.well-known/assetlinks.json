@@ -1,0 +1,6 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": { "namespace": "android_app", "package_name": "com.procohort.app", "sha256_cert_fingerprints": ["5C:A6:3B:3C:E4:C7:1C:E1:13:72:78:14:09:56:19:E4:6B:15:B4:35:C8:3C:AB:DD:70:94:FC:72:FE:65:FC:74"] }
+  }
+]

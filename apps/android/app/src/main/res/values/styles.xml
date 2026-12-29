@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="header">#0F3B3A</color>
+    <color name="white">#FFFFFF</color>
+    <style name="Theme.Cohort" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/header</item>
+        <item name="colorAccent">@color/header</item>
+    </style>
+    <style name="Theme.Cohort.Launcher">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@color/white</item>
+        <item name="android:statusBarColor">@color/header</item>
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+</resources>

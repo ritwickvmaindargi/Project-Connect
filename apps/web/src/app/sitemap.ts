@@ -14,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const page = (path: string, at?: string | null) => ({ url: abs(path), ...(at ? { lastModified: at } : {}) });
   const articles = ARTICLES.filter((a) => a.publishedOn);
   return [
-    ...["/", "/jobs", "/jobs/explore", "/courses", "/signup", "/privacy", "/terms", ...(articles.length ? ["/blog"] : [])].map((p) => page(p)),
+    ...["/", "/jobs", "/jobs/explore", "/courses", "/signup", "/privacy", "/terms", "/delete-account", ...(articles.length ? ["/blog"] : [])].map((p) => page(p)),
     ...articles.map((a) => page(`/blog/${a.slug}`, a.publishedOn)),
     ...d.jobPages.pairs.map((p: any) => page(jobPagePath(p.role.slug, p.city.slug))),
     ...d.jobPages.roles.map((p: any) => page(jobPagePath(p.slug))),

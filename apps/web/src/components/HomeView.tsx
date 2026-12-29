@@ -167,7 +167,7 @@ function Dashboard() {
           Finish your profile to apply for jobs: {me.applyReadiness.join("; ")}. <Link href="/me?edit=1" className="underline">Edit profile</Link>
         </Alert>
       )}
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <Feed />
         <aside className="space-y-4">
           <Card title="Active applications" actions={<Link href="/applications" className="text-sm text-brand-700 underline">All</Link>}>

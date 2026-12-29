@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#0f3b3a">
+<title>You are offline · Cohort</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f3f7f6; color: #15211f; font-family: system-ui, Roboto, "Segoe UI", sans-serif; text-align: center; }
+main { padding: 24px; max-width: 20rem; }
+h1 { font-size: 1.25rem; color: #134e4a; }
+p { color: #52625f; line-height: 1.5; }
+button { font: inherit; font-weight: 600; color: #fff; background: #0f766e; border: 0; border-radius: 8px; padding: 12px 24px; }
+</style>
+</head>
+<body>
+<main>
+<h1>You are offline</h1>
+<p>Cohort needs an internet connection. Check your Wi-Fi or mobile data, then try again.</p>
+<button type="button" id="retry">Try again</button>
+</main>
+<script>
+document.getElementById("retry").addEventListener("click", function () { location.reload(); });
+window.addEventListener("online", function () { location.reload(); });
+</script>
+</body>
+</html>
