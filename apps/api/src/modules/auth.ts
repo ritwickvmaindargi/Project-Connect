@@ -11,7 +11,7 @@ import {
   TokenSchema,
 } from "@connect/shared";
 import { config } from "../config.js";
-import type { Db } from "../db/index.js";
+import type { Db, Sql } from "../db/index.js";
 import { createSession, requireUser, SESSION_COOKIE, setSessionCookie } from "../lib/auth.js";
 import { hashPassword, newToken, sha256, verifyPassword } from "../lib/crypto.js";
 import { badRequest, conflict, HttpError, notFound, unauthorized } from "../lib/errors.js";
@@ -28,7 +28,32 @@ async function sendVerifyEmail(db: Db, userId: string, email: string) {
   await db`UPDATE one_time_codes SET used_at = now() WHERE user_id = ${userId} AND purpose = 'verify_email' AND used_at IS NULL`;
   await db`INSERT INTO one_time_codes (user_id, purpose, code_hash, email, expires_at)
            VALUES (${userId}, 'verify_email', ${sha256(token)}, ${email}, now() + interval '48 hours')`;
-  await sendEmail(db, email, "Verify your email", `Confirm your email address to start using Cohort:\n${config.webOrigin}/verify-email?token=${token}\n\nThis link expires in 48 hours.`);
+  await sendEmail(db, email, "Verify your email", `Confirm your email address to start using Cohort:\n${config.webOrigin}/verify-email?token=${token}\n\nThis link expires in 48 hours. If you did not sign up for Cohort, do not open it: someone else may have used your address.`);
+}
+
+/**
+ * Links Google or LinkedIn to the account that already has this email; the provider has verified the email (29 Dec,
+ * DECISIONS SF1). If the account never verified its email, whoever created it may be someone else, so every way in that
+ * they had stops working: password, sessions, unused links and another provider's sign-in.
+ */
+async function linkByVerifiedEmail(db: Sql, userId: string, column: "google_sub" | "linkedin_sub", sub: string) {
+  const removed = await db.begin(async (tx) => {
+    const [u] = await tx<{ email: string; email_verified_at: Date | null; password_hash: string | null }[]>`
+      SELECT email, email_verified_at, password_hash FROM users WHERE id = ${userId} FOR UPDATE`;
+    if (u.email_verified_at) {
+      await tx`UPDATE users SET ${tx(column)} = ${sub} WHERE id = ${userId} AND ${tx(column)} IS NULL`;
+      return null;
+    }
+    await tx`UPDATE users SET password_hash = NULL, google_sub = NULL, linkedin_sub = NULL, failed_logins = 0, locked_until = NULL WHERE id = ${userId}`;
+    await tx`UPDATE users SET ${tx(column)} = ${sub}, email_verified_at = now() WHERE id = ${userId}`;
+    await tx`UPDATE sessions SET revoked_at = now() WHERE user_id = ${userId} AND revoked_at IS NULL`;
+    await tx`UPDATE one_time_codes SET used_at = now() WHERE user_id = ${userId} AND used_at IS NULL`;
+    return u.password_hash ? u.email : null;
+  });
+  if (removed) {
+    const name = column === "google_sub" ? "Google" : "LinkedIn";
+    await sendEmail(db, removed, "Your Cohort password was removed", `You signed in to Cohort with ${name}. This email address had a Cohort account with a password, but the address was never confirmed, so we removed that password and signed out every other device.\n\nPlease check that the details on your profile are yours:\n${config.webOrigin}/me\n\nKeep signing in with ${name}, or set a new password with "Forgot password" on the login page:\n${config.webOrigin}/forgot-password`);
+  }
 }
 
 async function recordConsents(db: Db, userId: string) {
@@ -154,7 +179,7 @@ export default async function authRoutes(app: FastifyInstance) {
       ORDER BY (${col} = ${pu.sub}) DESC NULLS LAST LIMIT 1`;
     if (u) {
       if (u.status !== "active") return fail("suspended");
-      if (!u.sub) await db`UPDATE users SET ${col} = ${pu.sub}, email_verified_at = coalesce(email_verified_at, now()) WHERE id = ${u.id}`;
+      if (u.sub !== pu.sub) await linkByVerifiedEmail(db, u.id, P.column, pu.sub);
       const s = await createSession(db, u.id, req.headers["user-agent"]);
       setSessionCookie(reply, s.token, s.expires);
       return reply.redirect(`${config.webOrigin}${saved.next ?? "/"}`);
@@ -253,7 +278,7 @@ export default async function authRoutes(app: FastifyInstance) {
     const p = ticket?.getPayload();
     if (!p?.sub || !p.email || !p.email_verified) throw unauthorized("Google sign-in failed");
     const email = p.email.toLowerCase();
-    let [u] = await db<{ id: string; status: string; google_sub: string | null }[]>`SELECT id, status, google_sub FROM users WHERE google_sub = ${p.sub} OR email = ${email} ORDER BY (google_sub = ${p.sub}) DESC LIMIT 1`;
+    let [u] = await db<{ id: string; status: string; google_sub: string | null }[]>`SELECT id, status, google_sub FROM users WHERE google_sub = ${p.sub} OR email = ${email} ORDER BY (google_sub = ${p.sub}) DESC NULLS LAST LIMIT 1`;
     if (!u) {
       // New account: the client must collect career stage, age and terms first (ACC-01/02).
       if (!b.careerStage || b.confirmAge18 !== true || b.acceptTerms !== true)
@@ -267,10 +292,9 @@ export default async function authRoutes(app: FastifyInstance) {
         await acceptInvite(tx, n.id, b.inviteCode);
         return n;
       });
-    } else if (!u.google_sub) {
-      await db`UPDATE users SET google_sub = ${p.sub}, email_verified_at = coalesce(email_verified_at, now()) WHERE id = ${u.id}`;
     }
     if (u.status !== "active") throw new HttpError(403, "suspended", "This account is not active");
+    if (u.google_sub !== p.sub) await linkByVerifiedEmail(db, u.id, "google_sub", p.sub);
     const s = await createSession(db, u.id, req.headers["user-agent"]);
     setSessionCookie(reply, s.token, s.expires);
     return { userId: u.id, token: s.token };
@@ -329,7 +353,9 @@ export default async function authRoutes(app: FastifyInstance) {
     const pw = await hashPassword(b.password);
     await db.begin(async (tx) => {
       await tx`UPDATE one_time_codes SET used_at = now() WHERE id = ${c.id}`;
-      // A reset link proves control of the mailbox, so it also verifies the email.
+      // A reset link proves control of the mailbox, so it also verifies the email. If the email was not verified before,
+      // a Google or LinkedIn sign-in on the account may be someone else's, so it is removed (SF1).
+      await tx`UPDATE users SET google_sub = NULL, linkedin_sub = NULL WHERE id = ${c.user_id} AND email_verified_at IS NULL`;
       await tx`UPDATE users SET password_hash = ${pw}, failed_logins = 0, locked_until = NULL, email_verified_at = coalesce(email_verified_at, now()) WHERE id = ${c.user_id}`;
       await tx`UPDATE sessions SET revoked_at = now() WHERE user_id = ${c.user_id} AND revoked_at IS NULL`;
     });

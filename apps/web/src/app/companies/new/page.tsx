@@ -29,7 +29,7 @@ export default function NewCompany() {
           <Select label="Industry" value={f.industry} onChange={set("industry")} options={industryOptions} />
           <Select label="Size" value={f.sizeBand} onChange={set("sizeBand")} options={SIZE_BANDS.map((s) => ({ value: s, label: `${s} employees` }))} />
           <TextInput label="Website" value={f.website} onChange={set("website")} error={fe.website} />
-          <TextInput label="Email domain" value={f.domain} onChange={set("domain")} error={fe.domain} placeholder="example.com" hint="One profile per domain" />
+          <TextInput label="Email domain" value={f.domain} onChange={set("domain")} error={fe.domain} placeholder="example.com" hint="Your company's own domain, not Gmail or similar. The website must be on it too. One profile per domain." />
           <Select label="Headquarters" value={f.hqLocationId} onChange={set("hqLocationId")} placeholder="Choose…" options={locationOptions(tax?.locations ?? []).map((l) => ({ value: l.id, label: l.name }))} />
         </div>
         <div className="mt-4"><TextArea label="About" value={f.about} onChange={set("about")} /></div>

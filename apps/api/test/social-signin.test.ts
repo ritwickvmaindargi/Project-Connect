@@ -1,6 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { config } from "../src/config.js";
 import { sha256 } from "../src/lib/crypto.js";
-import { setup, signup, verifiedCompany } from "./helpers.js";
+import { lastEmail, setup, signup, verifiedCompany } from "./helpers.js";
 
 let ctx: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => { ctx = await setup(); });
@@ -91,5 +93,83 @@ describe("continue with Google or LinkedIn (21-22 Dec)", () => {
   it("an expired sign-up cannot be finished", async () => {
     await pending("google-expired-0123456789abcdef", "google", "g-sub-2", "old@example.com", true, -1);
     expect((await complete("google-expired-0123456789abcdef")).statusCode).toBe(400);
+  });
+});
+
+describe("an email that was never confirmed (Ritwick, 29 Dec; SF1, SF2)", () => {
+  const linkedin = async (sub: string, email: string, verified = true) => {
+    Object.assign(config, { linkedinClientId: "id", linkedinClientSecret: "secret" });
+    vi.stubGlobal("fetch", async (url: unknown) => new Response(JSON.stringify(String(url).includes("accessToken") ? { access_token: "t" } : { sub, name: "Real Owner", email, email_verified: verified })));
+    try {
+      return await ctx.app.inject({ method: "GET", url: "/auth/linkedin/callback?code=c&state=s", cookies: { social_state: JSON.stringify({ state: "s", provider: "linkedin" }) } });
+    } finally {
+      vi.unstubAllGlobals();
+      Object.assign(config, { linkedinClientId: "", linkedinClientSecret: "" });
+    }
+  };
+  const login = async (email: string) => (await ctx.app.inject({ method: "POST", url: "/auth/login", payload: { email, password: "correct horse battery" } })).statusCode;
+  const sid = (r: any) => r.cookies.find((c: any) => c.name === "sid")?.value as string;
+
+  it("the first person is locked out once the owner signs in with LinkedIn", async () => {
+    const first = await signup(ctx.app, ctx.sql, { verify: false });
+    const mail = (await lastEmail(ctx.sql, first.email))!.body.match(/token=([\w-]+)/)![1];
+    await ctx.sql`UPDATE users SET google_sub = 'someone-elses-google' WHERE id = ${first.id}`;
+    const r = await linkedin("owner-sub", first.email);
+    expect((await ctx.app.inject({ method: "GET", url: "/me", cookies: { sid: sid(r) } })).statusCode).toBe(200);
+    expect((await first.req("GET", "/me")).status).toBe(401);
+    expect(await login(first.email)).toBe(401);
+    expect((await ctx.app.inject({ method: "POST", url: "/auth/verify-email", payload: { token: mail } })).statusCode).toBe(400);
+    const [u] = await ctx.sql`SELECT google_sub, linkedin_sub, password_hash, email_verified_at FROM users WHERE id = ${first.id}`;
+    expect(u).toMatchObject({ google_sub: null, linkedin_sub: "owner-sub", password_hash: null });
+    expect(u.email_verified_at).not.toBeNull();
+    expect((await lastEmail(ctx.sql, first.email))!.subject).toBe("Your Cohort password was removed");
+  });
+
+  it("the same holds when the first person came through another, unconfirmed LinkedIn account", async () => {
+    const first = await signup(ctx.app, ctx.sql, { verify: false });
+    await ctx.sql`UPDATE users SET linkedin_sub = 'not-the-owner', password_hash = NULL WHERE id = ${first.id}`;
+    expect(sid(await linkedin("owner-sub-2", first.email))).toBeTruthy();
+    expect((await first.req("GET", "/me")).status).toBe(401);
+    expect((await ctx.sql`SELECT linkedin_sub FROM users WHERE id = ${first.id}`)[0].linkedin_sub).toBe("owner-sub-2");
+  });
+
+  it("a member who confirmed their email keeps their password and sessions", async () => {
+    const me = await signup(ctx.app, ctx.sql);
+    expect(sid(await linkedin("member-sub", me.email))).toBeTruthy();
+    expect((await me.req("GET", "/me")).status).toBe(200);
+    expect(await login(me.email)).toBe(200);
+  });
+
+  it("a LinkedIn account with an unconfirmed email is not let into an existing account", async () => {
+    const me = await signup(ctx.app, ctx.sql, { verify: false });
+    const r = await linkedin("unconfirmed-sub", me.email, false);
+    expect(r.headers.location).toMatch(/social=email_unverified/);
+    expect(await login(me.email)).toBe(200);
+  });
+
+  it("a password reset on an unconfirmed account removes a linked sign-in", async () => {
+    const first = await signup(ctx.app, ctx.sql, { verify: false });
+    await ctx.sql`UPDATE users SET linkedin_sub = 'not-the-owner-3' WHERE id = ${first.id}`;
+    await ctx.app.inject({ method: "POST", url: "/auth/forgot-password", payload: { email: first.email } });
+    const token = (await lastEmail(ctx.sql, first.email))!.body.match(/token=([\w-]+)/)![1];
+    expect((await ctx.app.inject({ method: "POST", url: "/auth/reset-password", payload: { token, password: "a brand new password" } })).statusCode).toBe(200);
+    expect((await ctx.sql`SELECT linkedin_sub FROM users WHERE id = ${first.id}`)[0].linkedin_sub).toBeNull();
+  });
+
+  it("the one-time clean-up reaches accounts linked before the fix, and only those", async () => {
+    const before = await signup(ctx.app, ctx.sql, { verify: false }); // linked without ever opening an email link
+    const opened = await signup(ctx.app, ctx.sql, { verify: false }); // confirmed by email, linked later
+    const reset = await signup(ctx.app, ctx.sql, { verify: false }); // linked, then set a password from a reset link
+    const token = (await lastEmail(ctx.sql, opened.email))!.body.match(/token=([\w-]+)/)![1];
+    await ctx.app.inject({ method: "POST", url: "/auth/verify-email", payload: { token } });
+    for (const p of [before, opened, reset]) await ctx.sql`UPDATE users SET google_sub = ${"g-" + p.id}, email_verified_at = coalesce(email_verified_at, now() - interval '1 day') WHERE id = ${p.id}`;
+    await ctx.sql`INSERT INTO one_time_codes (user_id, purpose, code_hash, expires_at, used_at) VALUES (${reset.id}, 'reset_password', 'x', now(), now())`;
+    await ctx.sql.unsafe(await readFile(new URL("../src/db/migrations/028_unconfirmed_signups.sql", import.meta.url), "utf8"));
+    expect(await login(before.email)).toBe(401);
+    expect((await before.req("GET", "/me")).status).toBe(401);
+    for (const p of [opened, reset]) {
+      expect(await login(p.email)).toBe(200);
+      expect((await p.req("GET", "/me")).status).toBe(200);
+    }
   });
 });
