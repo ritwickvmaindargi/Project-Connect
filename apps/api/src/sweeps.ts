@@ -168,8 +168,8 @@ export async function runAllSweeps(sql: Sql, now = new Date(), mailPauseMs = 0) 
 export const MAIL_PAUSE_MS = 600;
 
 /**
- * Runs the sweeps inside the API process: the free host has no separate worker. It sleeps between hourly pings, so they run
- * shortly after each wake-up (when starting has woken the database anyway) and then hourly. SWEEPS=off turns this off.
+ * Runs the sweeps inside the API process: there is no separate worker. They run shortly
+ * after each start (when starting has woken the database anyway) and then hourly. SWEEPS=off turns this off.
  */
 export function startSweepTimer(sql: Sql, log: (o: object) => void = (o) => console.log(JSON.stringify(o))) {
   let running = false;
