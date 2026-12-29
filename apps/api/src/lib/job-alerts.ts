@@ -181,8 +181,8 @@ export async function sendJobAlerts(sql: Sql, now = new Date(), pauseMs = 0) {
 }
 
 /**
- * Runs the alerts inside the API process, like the job import (the free host runs no separate worker). The API sleeps between
- * hourly pings, so alerts go out the first time it is awake after 8 AM India time. JOB_ALERTS=off turns this off.
+ * Runs the alerts inside the API process, like the job import (there is no separate worker). Alerts go out after
+ * 8 AM India time. JOB_ALERTS=off turns this off.
  */
 export function startJobAlertTimer(sql: Sql, log: (o: object) => void = (o) => console.log(JSON.stringify(o))) {
   let running = false;
