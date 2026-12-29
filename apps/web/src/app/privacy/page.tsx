@@ -9,7 +9,7 @@ const OWNER = {
   grievanceOfficer: "Ritwick, Founder", // name and designation of the Grievance Officer
   privacyEmail: "thatritwick@gmail.com", // until an official address such as privacy@procohort.com exists
 };
-const UPDATED = "26 December 2026";
+const UPDATED = "29 December 2026";
 
 function Blank({ value, label }: { value: string; label: string }) {
   return value ? <>{value}</> : <mark className="rounded bg-amber-100 px-1 text-amber-900">[{label}]</mark>;
@@ -93,6 +93,7 @@ export default function Privacy() {
       <H2 id="see">4. Who can see what</H2>
       <ul className="list-disc space-y-1 pl-5">
         <li><b>Public:</b> your name, photo, headline, confirmed work history, education, certifications, course badges, recommendations you have not hidden, and your posts.</li>
+        <li><b>Search engines:</b> your public profile and your own posts can appear on Google and other search engines, unless you turn off <a href="/settings#google" className="underline">Settings → Show my profile on Google</a>. After you turn it off, search engines can take a few days or weeks to remove what they already list. Members who joined before this was added are listed only after they have seen a notice about it.</li>
         <li><b>Private by default:</b> your email address and phone number. A company&apos;s recruiters see them only when you apply to their job or accept their interview invitation.</li>
         <li><b>Open to work</b> is shown only to recruiters at verified companies, and never to your current employer.</li>
         <li><b>Applications</b> are seen only by you and the hiring company&apos;s team. If a colleague referred you, they are told only if you are hired.</li>
@@ -130,6 +131,7 @@ export default function Privacy() {
         <li><b>Correct and update</b> it: edit your profile at any time. A company-confirmed employment entry can be changed by asking the company again.</li>
         <li><b>Erase</b> it and <b>withdraw consent</b>: use <a href="/settings" className="underline">Settings → Delete my account</a>. Withdrawing consent does not affect what we did before you withdrew it.</li>
         <li><b>Control notifications</b>, mute topics, block people and turn off Open to work in Settings.</li>
+        <li><b>Stay off search engines</b>: turn off <a href="/settings#google" className="underline">Settings → Show my profile on Google</a>.</li>
         <li><b>Nominate</b> someone to use these rights for you if you die or become unable to: email us at {email}.</li>
         <li><b>Complain</b> to our Grievance Officer (section 13) and, if you are not satisfied, to the Data Protection Board of India.</li>
       </ul>

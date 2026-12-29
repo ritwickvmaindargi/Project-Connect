@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { companyPath, personPath } from "@/lib/links";
 import { useEffect, useState } from "react";
 import { api, qs } from "@/lib/api";
 import { TopicPicker } from "@/components/topic-picker";
@@ -47,13 +48,13 @@ export default function Search() {
             <li key={x.id} className="py-3">
               {type === "people" ? (
                 <>
-                  <Link href={`/people/${x.id}`} className="font-medium underline">{x.name}</Link> {x.isFresher && <Badge tone="info">Fresher</Badge>}{x.isStudent && <Badge tone="info">Student</Badge>}
+                  <Link href={personPath(x)} className="font-medium underline">{x.name}</Link> {x.isFresher && <Badge tone="info">Fresher</Badge>}{x.isStudent && <Badge tone="info">Student</Badge>}
                   <div className="text-sm text-muted">{[x.headline, x.role, x.currentCompany, x.location].filter(Boolean).join(" · ")}</div>
                   {suggested && <div className="text-xs text-muted">{[x.colleague && "Works where you work", x.following && "You follow them"].filter(Boolean).join(" · ")}</div>}
                 </>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Link href={`/companies/${x.id}`} className="font-medium underline">{x.name}</Link> <VerifiedBadge verified={x.verified} />
+                  <Link href={companyPath(x)} className="font-medium underline">{x.name}</Link> <VerifiedBadge verified={x.verified} />
                   <span className="text-sm text-muted">{x.type === "agency" ? "Staffing agency" : "Company"} · {industryLabel(x.industry)} · {x.sizeBand}</span>
                 </div>
               )}

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { companyPath, jobPath, personPath, postPath } from "@/lib/links";
 import { useEffect, useState } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import { LIMITS, MEDIA_PATH_RE, diaryLinkProblem, youtubeId } from "@connect/shared";
@@ -55,7 +56,7 @@ export function Markdown({ text }: { text: string }) {
 
 function AuthorLine({ post }: { post: any }) {
   const a = post.author;
-  const href = a.type === "company" ? `/companies/${a.id}` : `/people/${a.id}`;
+  const href = a.type === "company" ? companyPath(a) : personPath(a);
   return (
     <div className="flex min-w-0 items-center gap-3">
     <Link href={href} tabIndex={-1} aria-hidden><Avatar src={a.type === "company" ? a.logoUrl : a.avatarUrl} name={a.name} size={40} square={a.type === "company"} /></Link>
@@ -65,7 +66,7 @@ function AuthorLine({ post }: { post: any }) {
       {a.type === "user" && a.isFresher && <Badge tone="info">Fresher</Badge>}
       {a.type === "user" && a.isStudent && <Badge tone="info">Student</Badge>}
       {a.headline && <span className="truncate text-muted">· {a.headline}</span>}
-      <span className="text-muted">· <Link href={`/posts/${post.id}`} className="hover:underline" title={post.publishedAt ? new Date(post.publishedAt).toLocaleString("en-IN") : ""}>{post.publishedAt ? timeAgo(post.publishedAt) : "Draft"}</Link></span>
+      <span className="text-muted">· <Link href={postPath(post)} className="hover:underline" suppressHydrationWarning title={post.publishedAt ? new Date(post.publishedAt).toLocaleString("en-IN") : ""}>{post.publishedAt ? timeAgo(post.publishedAt) : "Draft"}</Link></span>
       {post.editedAt && <span className="text-muted">· Edited</span>}
     </div>
     </div>
@@ -84,12 +85,12 @@ function DiaryTags({ post, onChanged }: { post: any; onChanged?: () => void }) {
       <p className="flex flex-wrap items-center gap-1">
         {people.length > 0 && <span>With</span>}
         {people.map((t, i) => (
-          <span key={t.id}><Link href={`/people/${t.id}`} className="font-medium text-ink hover:underline">{t.name}</Link>{i < people.length - 1 ? "," : ""}</span>
+          <span key={t.id}><Link href={personPath(t)} className="font-medium text-ink hover:underline">{t.name}</Link>{i < people.length - 1 ? "," : ""}</span>
         ))}
         {companies.map((c) => (
           <span key={c.id} className="flex items-center gap-1">
             <span>{people.length ? "at" : "At"}</span>
-            <Link href={`/companies/${c.id}`} className="inline-flex items-center gap-1 font-medium text-ink hover:underline"><Avatar src={c.logoUrl} name={c.name} size={18} square />{c.name}</Link>
+            <Link href={companyPath(c)} className="inline-flex items-center gap-1 font-medium text-ink hover:underline"><Avatar src={c.logoUrl} name={c.name} size={18} square />{c.name}</Link>
             {c.viewerCanRemove && <button className="ml-1 text-xs text-brand-700 underline" disabled={busy} onClick={() => untag(`/posts/${post.id}/company-tags/${c.id}`)}>Remove company tag</button>}
           </span>
         ))}
@@ -122,7 +123,7 @@ function TeamPhotoBlock({ post, onChanged }: { post: any; onChanged?: () => void
         <p className="flex flex-wrap items-center gap-1 text-sm text-muted">
           <span>With</span>
           {post.tagged.map((t: any, i: number) => (
-            <span key={t.id}><Link href={`/people/${t.id}`} className="font-medium text-ink hover:underline">{t.name}</Link>{i < post.tagged.length - 1 ? "," : ""}</span>
+            <span key={t.id}><Link href={personPath(t)} className="font-medium text-ink hover:underline">{t.name}</Link>{i < post.tagged.length - 1 ? "," : ""}</span>
           ))}
           {post.viewerTagged && (
             <button className="ml-2 text-xs text-brand-700 underline" disabled={busy}
@@ -268,9 +269,9 @@ export function PostCard({ post, full, embedded, onChanged }: { post: any; full?
             // eslint-disable-next-line @next/next/no-img-element
             <img src={post.coverUrl} alt="" className={cx("mb-3 w-full rounded-md object-cover", full ? "max-h-80" : "max-h-48")} loading="lazy" />
           )}
-          {full ? <h1 className="text-2xl font-semibold">{post.title}</h1> : <Link href={`/posts/${post.id}`} className="text-lg font-semibold hover:underline">{post.title}</Link>}
+          {full ? <h1 className="text-2xl font-semibold">{post.title}</h1> : <Link href={postPath(post)} className="text-lg font-semibold hover:underline">{post.title}</Link>}
           {full ? <div className="mt-3"><Markdown text={post.body ?? ""} /></div> : <>
-            <p className="mt-1 text-sm text-muted">{post.excerpt} <Link href={`/posts/${post.id}`} className="text-brand-700 underline">Read</Link></p>
+            <p className="mt-1 text-sm text-muted">{post.excerpt} <Link href={postPath(post)} className="text-brand-700 underline">Read</Link></p>
             {post.videoId && <YouTubeEmbed id={post.videoId} title={post.title} />}
           </>}
         </div>
@@ -299,7 +300,7 @@ export function PostCard({ post, full, embedded, onChanged }: { post: any; full?
       {embedded ? (
         <p className="mt-2 text-xs text-muted">
           {post.likeCount > 0 && `${post.likeCount} like${post.likeCount === 1 ? "" : "s"} · `}
-          <Link href={`/posts/${post.id}`} className="text-brand-700 hover:underline">Open the original post</Link>
+          <Link href={postPath(post)} className="text-brand-700 hover:underline">Open the original post</Link>
         </p>
       ) : <>
       <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-line pt-2">
@@ -349,12 +350,12 @@ export function JobFeedCard({ job }: { job: any }) {
     <article className="rounded-lg border border-line border-l-4 border-l-brand-600 bg-white p-5">
       <div className="flex items-center gap-2 text-sm">
         {job.listedByPlatform ? <><span className="font-medium">{job.employerName}</span> <ListedByBadge name={job.company.name} /></> : <>
-        <Link href={`/companies/${job.company.id}`} className="font-medium hover:underline">{job.company.name}</Link>
+        <Link href={companyPath(job.company)} className="font-medium hover:underline">{job.company.name}</Link>
         <VerifiedBadge verified={job.company.verified} /></>}
-        <span className="text-muted">· is hiring · {timeAgo(job.publishedAt)}</span>
+        <span className="text-muted" suppressHydrationWarning>· is hiring · {timeAgo(job.publishedAt)}</span>
         <span className="ml-auto"><Badge tone="info">Job</Badge></span>
       </div>
-      <Link href={`/jobs/${job.id}`} className="mt-2 block text-lg font-semibold hover:underline">{job.title}</Link>
+      <Link href={jobPath(job)} className="mt-2 block text-lg font-semibold hover:underline">{job.title}</Link>
       <p className="text-sm text-muted">
         {[job.locations.join(", "), label("workMode", job.workMode), label("employmentType", job.employmentType)].filter(Boolean).join(" · ")}
       </p>
@@ -547,9 +548,9 @@ function CommentItem({ c, postId, companies, reload, parentId }: { c: any; postI
     <div>
       <div className="flex flex-wrap items-center gap-x-2 text-sm">
         <Avatar src={a.type === "company" ? a.logoUrl : a.avatarUrl} name={a.name} size={24} square={a.type === "company"} />
-        <Link href={a.type === "company" ? `/companies/${a.id}` : `/people/${a.id}`} className="font-medium hover:underline">{a.name}</Link>
+        <Link href={a.type === "company" ? companyPath(a) : personPath(a)} className="font-medium hover:underline">{a.name}</Link>
         {a.type === "company" && <VerifiedBadge verified={a.verified} />}
-        <span className="text-xs text-muted">{timeAgo(c.createdAt)}{c.editedAt && " · Edited"}</span>
+        <span className="text-xs text-muted" suppressHydrationWarning>{timeAgo(c.createdAt)}{c.editedAt && " · Edited"}</span>
       </div>
       {mode === "edit" ? (
         <CommentForm postId={postId} commentId={c.id} initial={c.body} companies={[]} autoFocus onDone={() => { setMode(null); reload(); }} />

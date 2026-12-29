@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { useAction, useApi } from "@/lib/hooks";
+import { GoogleListingCard } from "@/components/google-listing";
 import { TopicPicker } from "@/components/topic-picker";
 import { useTaxonomy } from "@/lib/taxonomy";
 import { isStaff, useSession } from "@/lib/session";
@@ -115,6 +116,7 @@ export default function Settings() {
     <div className="space-y-6">
       <PageHeader title="Settings" subtitle={me.account.email} />
       <Prefs />
+      {!isStaff(me) && <GoogleListingCard />}
       {!isStaff(me) && <Topics />}
       <Security />
       {!isStaff(me) && <Data />}
