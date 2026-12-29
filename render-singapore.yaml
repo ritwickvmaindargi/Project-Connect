@@ -1,0 +1,39 @@
+# Render Blueprint for the API in Singapore (nearer India). Used once, to create the server that replaces
+# connect-api in Oregon: a Render region cannot be changed on an existing service. Steps: docs/DEPLOY.md.
+# Copy the database BEFORE creating this service: an empty database would be filled with fresh lists on first start.
+services:
+  - type: web
+    name: cohort-api
+    runtime: node
+    region: singapore
+    plan: 0.5c-512mb # $7 a month, formerly Starter
+    branch: phase-1
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false
+    # Applies migrations and loads taxonomy lists on every start (no demo data), then serves the API.
+    startCommand: pnpm --filter @connect/api start:demo
+    # /ping skips the database: Render checks health every few seconds, and /health would keep Neon awake all month.
+    healthCheckPath: /ping
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: WEB_ORIGIN
+        value: https://procohort.com
+      - key: MAIL_FROM
+        value: "Cohort <no-reply@procohort.com>"
+      # Render asks for these when the service is created.
+      - key: DATABASE_URL
+        sync: false # the NEW Neon (Singapore) connection string
+      - key: RESEND_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: LINKEDIN_CLIENT_ID
+        sync: false
+      - key: LINKEDIN_CLIENT_SECRET
+        sync: false
