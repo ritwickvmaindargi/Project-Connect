@@ -198,6 +198,7 @@ export const LIMITS = {
   referralExpiryDays: 7, // Referrals: no reply after 7 days counts as "not available"
   referralAsksPerDay: 5, // Referrals (guess): per person, per India calendar day
   profileViewDays: 90, // Who viewed your profile (26 Dec, guess): visits are shown, and kept, this long
+  seoPageMinJobs: 5, // Role and city job pages (29 Dec): fewer open jobs than this and Google is told not to list the page
   offTopicFlagThreshold: 20, // Q4: readers' off-topic flags before a post leaves its topic (raised from 3, Ritwick 17 Dec)
 } as const;
 
@@ -714,6 +715,15 @@ export const QuestionSchema = z.object({
   correct: z.array(z.number().int().min(0)).min(1),
   chapterId: id.nullable().optional(),
 }).refine((q) => q.correct.every((i) => i < q.options.length), { message: "A correct answer must point to one of the options", path: ["correct"] });
+/** Words of a page address: "C++ Developer, Pune" -> "c-developer-pune". */
+export const slugify = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80).replace(/-+$/, "");
+export const JobPageSchema = z.object({
+  role: z.string().trim().min(1).max(80).optional(),
+  city: z.string().trim().min(1).max(80).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+}).refine((q) => q.role || q.city, "Choose a role or a city");
+export const GoogleListingSchema = z.object({ on: z.boolean() });
+
 export const CourseListSchema = z.object({
   view: z.enum(["suggested", "all", "mine"]).default("all"),
   industry: z.enum(INDUSTRIES).optional(),

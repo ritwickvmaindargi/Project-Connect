@@ -12,6 +12,8 @@ export interface Me {
   unreadMessages: number;
   /** Not told yet that members see who viewed their profile. */
   profileViewsNotice: boolean;
+  /** Not told yet that profiles can appear on Google. */
+  googleListingNotice: boolean;
 }
 interface Session {
   me: Me | null;

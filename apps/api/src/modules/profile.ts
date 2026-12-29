@@ -9,6 +9,7 @@ import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { notify } from "../lib/notify.js";
 import { buildProfile, profileGaps } from "../lib/profile.js";
 import { assertCleanText, assertNoPersonalVideo } from "../lib/posts.js";
+import { isGoogleListed } from "../lib/google.js";
 import { doc, params, parse } from "../lib/validate.js";
 import { SESSION_COOKIE } from "../lib/auth.js";
 
@@ -46,7 +47,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       SELECT m.company_id, m.role, c.name, c.verification_status, c.type FROM company_members m JOIN companies c ON c.id = m.company_id
       WHERE m.user_id = ${u.id} ORDER BY c.name`;
     const [unread] = await db<{ n: number }[]>`SELECT count(*)::int AS n FROM notifications WHERE user_id = ${u.id} AND read_at IS NULL`;
-    const [told] = await db<{ at: Date | null }[]>`SELECT profile_views_told_at AS at FROM users WHERE id = ${u.id}`;
+    const [told] = await db<{ at: Date | null; google_at: Date | null }[]>`SELECT profile_views_told_at AS at, google_listing_told_at AS google_at FROM users WHERE id = ${u.id}`;
     const unreadMessages = u.platformRole === "user" ? await unreadChats(db, u.id) : 0;
     return {
       account: { id: u.id, email: u.email, emailVerified: u.emailVerified, adultConfirmed: u.adultConfirmed, platformRole: u.platformRole },
@@ -56,6 +57,7 @@ export default async function profileRoutes(app: FastifyInstance) {
       unreadNotifications: unread.n,
       unreadMessages,
       profileViewsNotice: u.platformRole === "user" && !told.at, // not told yet that profile visits are shown (PV2)
+      googleListingNotice: u.platformRole === "user" && !told.google_at, // not told yet that profiles can appear on Google (GS6)
     };
   });
 
@@ -224,13 +226,13 @@ export default async function profileRoutes(app: FastifyInstance) {
     }
     // Direct messages: the Message button shows when both people follow each other (staff never message).
     const viewerCanMessage = !!viewer && viewer !== id && req.user?.platformRole === "user" && !(await messageBlocker(db, viewer, id));
-    return { ...p, viewerFollows, viewerCanMessage, viewerRecommendation };
+    return { ...p, viewerFollows, viewerCanMessage, viewerRecommendation, googleListed: await isGoogleListed(db, id) };
   });
 
   // ACC-04: data export and account deletion (DPDP Act / GDPR).
   app.get("/me/export", { schema: doc({ tags, summary: "Download all personal data as JSON (ACC-04)" }) }, async (req, reply) => {
     const u = requireUser(req);
-    const [account] = await db`SELECT id, email, platform_role, email_verified_at, terms_accepted_at, age_confirmed_at, created_at FROM users WHERE id = ${u.id}`;
+    const [account] = await db`SELECT id, email, platform_role, email_verified_at, terms_accepted_at, age_confirmed_at, google_listing, created_at FROM users WHERE id = ${u.id}`;
     const data = {
       exportedAt: new Date().toISOString(),
       account,

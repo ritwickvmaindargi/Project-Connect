@@ -118,6 +118,8 @@ export default async function companyRoutes(app: FastifyInstance) {
     return { ...companyView(c), policies: policyView(pol), followers: counts.followers, verifiedEmployees: counts.employees, openJobs: counts.open_jobs,
       replyScore: publicReplyScore(reply),
       replyScoreDetail: reply && hiringTeam ? { counted: reply.counted, answered: reply.answered, waiting: reply.waiting, overdue: reply.overdue } : null,
+      // GS8: search engines list verified companies, not the platform's own row.
+      googleListed: c.verification_status === "verified" && c.status === "active" && !c.is_platform,
       viewerRole, viewerFollows: !!viewerFollows };
   });
 

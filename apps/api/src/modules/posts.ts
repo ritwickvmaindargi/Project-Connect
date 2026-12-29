@@ -14,6 +14,7 @@ import {
   visibleTo, withinEditWindow,
 } from "../lib/posts.js";
 import { emailOffTopic } from "../lib/report-email.js";
+import { googleListedPost } from "../lib/google.js";
 import { doc, params, parse } from "../lib/validate.js";
 import { attachBlogImages } from "./media.js";
 
@@ -285,7 +286,8 @@ export default async function postRoutes(app: FastifyInstance) {
     const [active] = await db`SELECT 1 FROM users u LEFT JOIN companies c ON c.id = ${p.author_company_id}
                               WHERE u.id = ${p.author_user_id} AND u.status = 'active' AND (c.status = 'active' OR (c.id IS NULL AND u.platform_role = 'user'))`;
     if (!active || (await blockedByAuthor(db, p, viewer))) throw notFound("Post");
-    return (await shapePosts(db, [p.id], viewer, { full: true }))[0];
+    const listed = await db`SELECT 1 FROM posts p WHERE p.id = ${p.id} AND ${googleListedPost(db)}`;
+    return { ...(await shapePosts(db, [p.id], viewer, { full: true }))[0], googleListed: listed.length > 0 };
   });
 
   app.get("/users/:id/posts", { schema: doc({ tags, summary: "A person's diaries, achievements and reshares, newest first", query: FeedQuerySchema, auth: false }) }, async (req) => {

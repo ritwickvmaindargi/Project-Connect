@@ -1,22 +1,25 @@
-"use client";
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useApi } from "@/lib/hooks";
-import { Alert, Loading } from "@/components/ui";
-import { Comments, PostCard } from "@/components/posts";
+import { PostView } from "@/components/PostView";
+import { Seed } from "@/components/Seed";
+import { idFrom, postPath } from "@/lib/links";
+import { JsonLd, abs, clip, loadPublic, pageMeta } from "@/lib/public-page";
 
-export default function PostPage() {
-  const { id } = useParams<{ id: string }>();
-  const router = useRouter();
-  const { data: post, error, reload } = useApi<any>(`/posts/${id}`);
-  if (error) return <Alert tone="bad">{error.status === 404 ? "This post is not available. It may have been deleted." : error.message}</Alert>;
-  if (!post) return <Loading />;
+type Props = { params: Promise<{ id: string }> };
+const load = async (p: Props) => { const id = encodeURIComponent(idFrom((await p.params).id)); return { id, p: await loadPublic(`/posts/${id}`) }; };
+
+export async function generateMetadata(props: Props) {
+  const { id, p } = await load(props);
+  if (!p) return pageMeta({ title: "Post · Cohort", path: `/posts/${id}` });
+  const title = p.title ?? `${p.author.name}: ${clip(p.body || p.achievement?.name || p.achievement?.degree || "a post", 60)}`;
+  return pageMeta({ title: `${title} · Cohort`, description: p.excerpt || p.body || `${p.author.name} on Cohort`, path: postPath(p), image: p.coverUrl, type: "article", index: !!p.googleListed });
+}
+
+export default async function Page(props: Props) {
+  const { id, p } = await load(props);
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Link href="/" className="text-sm text-brand-700 underline">← Back to feed</Link>
-      {post.status === "draft" && <Alert tone="warn">This is a draft. Only your company&apos;s posters can see it. <Link href={`/companies/${post.author.id}/blogs/${post.id}`} className="underline">Edit and publish</Link></Alert>}
-      <PostCard post={post} full onChanged={() => (post.canDelete ? router.push("/") : reload())} />
-      {post.status === "published" && <Comments post={post} />}
-    </div>
+    <Seed key={id} data={p ? { [`/posts/${id}`]: p } : {}}>
+      {p?.googleListed && p.type === "blog" && <JsonLd data={{ "@type": "BlogPosting", headline: p.title, datePublished: p.publishedAt, dateModified: p.editedAt ?? p.publishedAt, url: abs(postPath(p)),
+        ...(p.coverUrl ? { image: abs(p.coverUrl) } : {}), author: { "@type": "Organization", name: p.author.name, url: abs(`/companies/${p.author.id}`) } }} />}
+      <PostView />
+    </Seed>
   );
 }

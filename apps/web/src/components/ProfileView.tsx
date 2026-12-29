@@ -2,12 +2,14 @@
 import { OUTSIDE_ENTRY_LABEL } from "@connect/shared";
 import { industryLabel } from "@/lib/taxonomy";
 import Link from "next/link";
+import { companyPath } from "@/lib/links";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/hooks";
 import { fmtDate } from "@/lib/api";
 import { Alert, Avatar, Badge, Button, ButtonLink, Card, Loading, VerifiedBadge } from "@/components/ui";
 import { EntryStatus, label } from "@/components/status";
 import { BlockButton, FollowButton, ReportButton } from "@/components/ReportButton";
+import { ShareProfile } from "@/components/share";
 import { ProfileViewsLink, ProfileVisit } from "@/components/profile-views";
 import { PostList } from "@/components/posts";
 import { useState } from "react";
@@ -59,7 +61,7 @@ export function ProfileView({ id }: { id: string }) {
           <div className="mt-4 rounded-md bg-canvas p-4">
             <div className="text-xs uppercase tracking-wide text-muted">Current job</div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span className="font-medium">{cj.title}</span> at <Link href={`/companies/${cj.company.id}`} className="underline">{cj.company.name}</Link>
+              <span className="font-medium">{cj.title}</span> at <Link href={companyPath(cj.company)} className="underline">{cj.company.name}</Link>
               <VerifiedBadge verified={cj.company.verified} /> <EntryStatus status={cj.status} />
             </div>
             <div className="mt-1 text-sm text-muted">Since {fmtDate(cj.startDate)}</div>
@@ -78,6 +80,7 @@ export function ProfileView({ id }: { id: string }) {
         {p.summary && <p className="mt-4 whitespace-pre-line text-sm">{p.summary}</p>}
         {p.skills.length > 0 && <div className="mt-3 flex flex-wrap gap-1">{p.skills.map((s: any) => <Badge key={s.id}>{s.name}</Badge>)}</div>}
       </Card>
+      {self && <ShareProfile p={p} />}
       {panel && <PeoplePanel p={p} panel={panel} self={self} onClose={() => setPanel("")} />}
       {p.highlightedRecommendations.length > 0 && (
         <Card title="Recommendations" actions={p.recommendations > p.highlightedRecommendations.length
@@ -94,7 +97,7 @@ export function ProfileView({ id }: { id: string }) {
               <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <div>
                   <div className="font-medium">{e.title}</div>
-                  <div className="text-sm text-muted"><Link href={`/companies/${e.company.id}`} className="underline">{e.company.name}</Link> · {label("employmentType", e.employmentType)} · {fmtDate(e.startDate)} – {e.isCurrent ? "Present" : fmtDate(e.endDate)}</div>
+                  <div className="text-sm text-muted"><Link href={companyPath(e.company)} className="underline">{e.company.name}</Link> · {label("employmentType", e.employmentType)} · {fmtDate(e.startDate)} – {e.isCurrent ? "Present" : fmtDate(e.endDate)}</div>
                 </div>
                 <EntryStatus status={e.status} exitStatus={e.exitStatus} />
               </li>
