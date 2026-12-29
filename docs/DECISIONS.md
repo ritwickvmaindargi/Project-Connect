@@ -422,3 +422,13 @@ Ritwick asked for "Who viewed your profile for users". Later the same day: "No n
 - PV6. Not recorded: people who are not signed in, admin and moderator accounts, a member's own visits, and visits between people who blocked each other. A recruiter opening an application or a Find candidates result is recorded only if they open the full profile page.
 - PV7. No notification or email for each visit.
 - PV8. It is free for everyone. The privacy policy describes it, and visits are in the data download and removed with the account.
+
+## Sign-up security fixes (29 Dec, Ritwick)
+Ritwick: "Someone who signed up with another person's email can still get in after the real owner uses Google or LinkedIn" and "Anyone can register a well-known company with a Gmail address and be marked verified. This has to be a company domain name for email id, can't be just any mail id."
+
+- SF1. When Google or LinkedIn confirms an email whose Cohort account never confirmed it, the old password, sessions, unused links and any other linked sign-in are removed before the person is let in. They get an email saying so and asking them to check the profile. Resetting the password on such an account also removes a linked Google or LinkedIn sign-in. Profile details typed earlier are kept, because it is often the same person.
+- SF2. Accounts already linked this way are cleaned up once (migration 028): the old password and all sessions are removed. The owner signs in again with Google or LinkedIn, or uses "Forgot password".
+- SF3. A company needs its own email domain. Free and throwaway mail providers (about 35,000, from the `free-email-domains` package, pinned) are refused when a page is created and when a work email is confirmed.
+- SF4. Guess: the company website must be on the same domain as the email, so an unrelated domain cannot sit beside a well-known company's website. A company whose email and website use different domains has to enter the website on its email domain.
+- SF5. Guess: companies already verified with a free email address lose verification when the API starts. Employment verified there becomes "Not verified by company", their jobs leave search and take no new applications, and Owners and Admins are told.
+- SF6. Not covered: a person can still give a page any name if they own some domain (nobody reviews names, A3). The domain is shown on the company page.

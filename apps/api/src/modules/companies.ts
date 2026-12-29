@@ -12,6 +12,7 @@ import {
 import type { Db } from "../db/index.js";
 import { audit } from "../lib/audit.js";
 import { requireUser, requireVerified } from "../lib/auth.js";
+import { assertCompanyDomain, assertWebsiteOnDomain } from "../lib/company-domain.js";
 import { getCompany, memberRole, requireCompanyRole } from "../lib/company.js";
 import { newCode, sha256 } from "../lib/crypto.js";
 import { badRequest, conflict, forbidden, HttpError, notFound } from "../lib/errors.js";
@@ -73,6 +74,8 @@ export default async function companyRoutes(app: FastifyInstance) {
   app.post("/companies", { schema: doc({ tags, summary: "Create a company profile; the creator becomes Owner (COM-01, COM-04)", body: CompanyCreateSchema }) }, async (req, reply) => {
     const u = requireVerified(req);
     const b = parse(CompanyCreateSchema, req.body);
+    assertCompanyDomain(b.domain);
+    assertWebsiteOnDomain(b.website, b.domain);
     await assertCanAddExperience(db, u.id); // creating a company also adds your employment there
     const [existing] = await db`SELECT id, name FROM companies WHERE domain = ${b.domain}`;
     if (existing) {
@@ -123,6 +126,7 @@ export default async function companyRoutes(app: FastifyInstance) {
     const id = params(req.params);
     const { company } = await requireCompanyRole(db, u, id, "admin");
     const b = parse(CompanyUpdateSchema, req.body);
+    if (b.website !== undefined && b.website !== company.website) assertWebsiteOnDomain(b.website, company.domain);
     const map: Record<string, string> = { name: "name", industry: "industry", sizeBand: "size_band", website: "website", hqLocationId: "hq_location_id", about: "about" };
     const fields: Record<string, unknown> = {};
     for (const [k, col] of Object.entries(map)) if ((b as any)[k] !== undefined) fields[col] = (b as any)[k];
@@ -161,6 +165,7 @@ export default async function companyRoutes(app: FastifyInstance) {
     const id = params(req.params);
     const c = await getCompany(db, id);
     const b = parse(WorkEmailStartSchema, req.body);
+    assertCompanyDomain(c.domain, "workEmail");
     if (b.workEmail.split("@")[1] !== c.domain) throw badRequest(`Use an email address ending in @${c.domain}`);
     const [usedByOther] = await db`SELECT 1 FROM work_emails WHERE company_id = ${id} AND email = ${b.workEmail} AND user_id <> ${u.id}`;
     if (usedByOther) throw conflict("This work email is already linked to another account");
@@ -176,6 +181,7 @@ export default async function companyRoutes(app: FastifyInstance) {
     const u = requireVerified(req);
     const id = params(req.params);
     const b = parse(WorkEmailConfirmSchema, req.body);
+    assertCompanyDomain((await getCompany(db, id)).domain, "code"); // a code sent before the rule cannot verify either
     const [code] = await db<{ id: string; code_hash: string; email: string; attempts: number }[]>`
       SELECT id, code_hash, email, attempts FROM one_time_codes
       WHERE user_id = ${u.id} AND purpose = 'work_email' AND company_id = ${id} AND used_at IS NULL AND expires_at > now()

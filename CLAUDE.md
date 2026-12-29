@@ -34,4 +34,6 @@ pnpm openapi    # regenerate docs/openapi.json after API changes
 - Tests hit a real Postgres (`apps/api/test`). Each BRD acceptance criterion has a test; keep it that way.
 - SQL `date` columns are returned as `YYYY-MM-DD` strings.
 - Courses: exam scoring happens only on the server; never send `correct` to learners. Course times use the database clock (`now()`), so tests move time by editing rows.
+- Companies are verified only by an email at their own domain: `lib/company-domain.ts` refuses free mail providers and websites on another domain (DECISIONS SF3-SF6).
+- Linking Google or LinkedIn to an existing account goes through `linkByVerifiedEmail()` in `modules/auth.ts`, which removes the old password and sessions when the email was never confirmed (SF1).
 - Images go through `storeImage()` (lib/media.ts): never store an upload without re-encoding it. Uploads are raw request bodies with an image Content-Type.
