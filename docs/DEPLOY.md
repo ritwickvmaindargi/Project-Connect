@@ -33,7 +33,7 @@ Emails (verification links, password resets, work-email codes) go through [Resen
 
 ## Steps
 1. **Neon**: create a project, copy its connection string.
-2. **Render**: New > Blueprint, pick this repo. When asked, set `DATABASE_URL` to the Neon string and `WEB_ORIGIN` to the web address (now https://procohort.com) (any value first, fix it after step 3). On every start the API runs migrations and loads the taxonomy lists (`pnpm --filter @connect/api start:demo`; despite the name it no longer loads demo data).
+2. **Render**: New > Blueprint, pick this repo. `render.yaml` names no plan, so a new service starts on the paid $7 plan; to change the plan later, use the service's Compute page in Render. When asked, set `DATABASE_URL` to the Neon string and `WEB_ORIGIN` to the web address (now https://procohort.com) (any value first, fix it after step 3). On every start the API runs migrations and loads the taxonomy lists (`pnpm --filter @connect/api start:demo`; despite the name it no longer loads demo data).
 3. **Vercel**: import this repo, Root Directory `apps/web`, add env var `API_URL` = the Render address (e.g. `https://connect-api.onrender.com`). Set the production branch to `phase-1` under Settings > Environments, then redeploy.
 4. Back in Render, set `WEB_ORIGIN` to the web address (now https://procohort.com).
 

@@ -3,7 +3,8 @@ services:
   - type: web
     name: connect-api
     runtime: node
-    plan: free
+    # No `plan` on purpose: Render then keeps the plan picked in its dashboard. `plan: free` here could undo a paid upgrade.
+    # A NEW service made from this file starts on the paid $7 plan (0.5c-512mb, formerly Starter), not free.
     branch: phase-1
     buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false
     # Applies migrations and loads taxonomy lists on every start (no demo data), then serves the API.
