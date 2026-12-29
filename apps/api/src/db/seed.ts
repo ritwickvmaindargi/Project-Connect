@@ -8,6 +8,7 @@ import { sharedCompanies } from "../modules/recommendations.js";
 import { platformCompanyId } from "../modules/platform-jobs.js";
 import { INDUSTRIES } from "@connect/shared";
 import { createDb, type Sql } from "./index.js";
+import { unverifyPublicMailCompanies } from "../lib/company-domain.js";
 import { ensurePlatformAdmin, removeDemoData } from "./remove-demo.js";
 import { CERTIFICATIONS, LOCATIONS, ROLES, SHARED_SKILLS, SKILLS, TOPICS } from "./taxonomy.js";
 
@@ -342,6 +343,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       // The live site (21 Dec): take the sample data off, once, as soon as a real platform admin exists.
       const a = await ensurePlatformAdmin(sql);
       if (a === "created" || a === "promoted") console.log(`platform admin ${a}`);
+      const n = await unverifyPublicMailCompanies(sql);
+      if (n.length) console.log(`companies verified with a free email address, now unverified: ${n.length}`);
       const r = await removeDemoData(sql);
       console.log(r.ran ? `removed demo data (real admin: ${r.admin}) ${JSON.stringify(r.counts)}` : `demo data not removed: ${r.reason}`);
     }
