@@ -33,7 +33,8 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
 export const qs = (o: Record<string, unknown>) =>
   new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v]) => [k, String(v)])).toString();
 
-export const fmtDate = (d?: string | null) => (d ? new Date(d.length === 10 ? d + "T00:00:00" : d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
+/** Dates in India time, so the server and every browser write the same text. */
+export const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: d.length === 10 ? "UTC" : "Asia/Kolkata" }) : "");
 
 export function fmtMoney(n: number | null, currency = "INR") {
   if (n == null) return "";

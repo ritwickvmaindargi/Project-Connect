@@ -432,3 +432,18 @@ Ritwick: "Someone who signed up with another person's email can still get in aft
 - SF4. Guess: the company website must be on the same domain as the email, so an unrelated domain cannot sit beside a well-known company's website. A company whose email and website use different domains has to enter the website on its email domain.
 - SF5. Guess: companies already verified with a free email address lose verification when the API starts. Employment verified there becomes "Not verified by company", their jobs leave search and take no new applications, and Owners and Admins are told.
 - SF6. Not covered: a person can still give a page any name if they own some domain (nobody reviews names, A3). The domain is shown on the company page.
+
+## Getting found on Google (29 Dec, Ritwick)
+Ritwick asked to build everything on the "Getting Cohort found on Google" list that needs no help from them, and chose "Yes, with an off switch" for member profiles on Google. The rest are guesses.
+
+- GS1. **Readable pages.** Welcome page, jobs, companies, courses, people, posts and certificates are sent with their text, title, description and share card already filled in for visitors. The data is kept for up to 5 minutes. If the API is asleep, a search engine gets an error rather than an empty page, so it tries again later; people get the page as before.
+- GS2. **One address.** `https://procohort.com` is the main address; the old vercel.app address forwards to it (except `/api`). `/sitemap.xml` and `/robots.txt` exist, missing pages answer "not found", and private pages (messages, settings, admin and so on) are marked noindex. Titles say "Cohort (ProCohort)" on the welcome page because "Cohort" alone is a common word.
+- GS3. **Role and city pages** (`/jobs/roles/…`, `/jobs/cities/…`) are listed only from 5 open jobs, with facts counted from the jobs. Google's job label goes only on jobs a company posted on Cohort. Imported jobs and jobs listed by the platform do not carry it, because Google wants the employer's permission and the full text.
+- GS4. **Readable links**, such as `/jobs/software-engineer-acme-<id>`. The id at the end is what counts, so old links still work.
+- GS5. **Profile switch** (Ritwick): "Show my profile on Google" in Settings, on by default. Profiles with nothing filled in, unconfirmed emails, staff and "Cohort Admin" (SS4) are never listed.
+- GS6. The privacy policy promises to tell members before a change in how their data is used. So members who joined earlier are listed only after they have seen a one-time notice.
+- GS7. A person's diaries and achievements follow the switch of the author and of everyone tagged. Reshares and team photos are not listed. Comments and recommendations are left out of what search engines get.
+- GS8. Only verified companies are listed.
+- GS9. The blog (`/blog`) stays hidden until the first article has a publish date in `apps/web/src/content/articles.ts`. Articles need real experience added and Ritwick's OK. No bulk writing.
+- GS10. Members can copy a link or website code for their profile, and a link for a certificate. Certificate pages stay off Google.
+- Dates on the site are shown in India time for everyone, so the server and the browser print the same date.

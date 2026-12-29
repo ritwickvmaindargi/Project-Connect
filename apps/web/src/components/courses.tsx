@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { coursePath } from "@/lib/links";
 import { LABELS } from "@connect/shared";
 import { fmtDate, fmtMoney } from "@/lib/api";
 import { industryLabel } from "@/lib/taxonomy";
@@ -22,7 +23,7 @@ export function EnrolmentBadge({ c }: { c: any }) {
 /** A course in the Courses tab list. */
 export function CourseCard({ c }: { c: any }) {
   return (
-    <Link href={`/courses/${c.id}`} className="flex flex-col overflow-hidden rounded-lg border border-line bg-white shadow-sm transition hover:border-brand-300 hover:shadow">
+    <Link href={coursePath(c)} className="flex flex-col overflow-hidden rounded-lg border border-line bg-white shadow-sm transition hover:border-brand-300 hover:shadow">
       {c.coverUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={c.coverUrl} alt="" className="h-32 w-full object-cover" />
@@ -56,7 +57,7 @@ export function CourseSuggestions({ limit = 3 }: { limit?: number }) {
       <ul className="divide-y divide-line">
         {items.map((c: any) => (
           <li key={c.id} className="py-2">
-            <Link href={`/courses/${c.id}`} className="block text-sm font-medium hover:underline">{c.title}</Link>
+            <Link href={coursePath(c)} className="block text-sm font-medium hover:underline">{c.title}</Link>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
               <Badge tone={c.free ? "good" : "info"}>{priceText(c)}</Badge>
               {c.certification && <Badge tone="warn">Earns {c.certification.name}</Badge>}

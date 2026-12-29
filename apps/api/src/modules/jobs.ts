@@ -73,11 +73,11 @@ export function jobView(j: any, extra: Record<string, unknown> = {}) {
 export async function withLists(db: Db, jobs: any[]) {
   if (!jobs.length) return jobs;
   const ids = jobs.map((j) => j.id);
-  const locs = await db`SELECT jl.job_id, l.id, l.name FROM job_locations jl JOIN locations l ON l.id = jl.location_id WHERE jl.job_id = ANY(${ids}::uuid[]) ORDER BY l.name`;
+  const locs = await db`SELECT jl.job_id, l.id, l.name, l.state, l.country FROM job_locations jl JOIN locations l ON l.id = jl.location_id WHERE jl.job_id = ANY(${ids}::uuid[]) ORDER BY l.name`;
   const skills = await db`SELECT js.job_id, s.id, s.name FROM job_skills js JOIN skills s ON s.id = js.skill_id WHERE js.job_id = ANY(${ids}::uuid[]) ORDER BY s.name`;
   const certs = await db`SELECT jr.job_id, cc.id, cc.name, cc.issuer FROM job_required_certs jr JOIN cert_catalog cc ON cc.id = jr.catalog_id WHERE jr.job_id = ANY(${ids}::uuid[]) ORDER BY cc.name`;
   for (const j of jobs) {
-    j.locations = locs.filter((l) => l.job_id === j.id).map((l) => ({ id: l.id, name: l.name }));
+    j.locations = locs.filter((l) => l.job_id === j.id).map((l) => ({ id: l.id, name: l.name, state: l.state, country: l.country }));
     j.skills = skills.filter((s) => s.job_id === j.id).map((s) => ({ id: s.id, name: s.name }));
     j.required_certs = certs.filter((c) => c.job_id === j.id).map((c) => ({ id: c.id, name: c.name, issuer: c.issuer }));
   }

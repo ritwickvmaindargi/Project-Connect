@@ -1,65 +1,30 @@
-"use client";
-import { industryLabel } from "@/lib/taxonomy";
-import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useApi } from "@/lib/hooks";
-import { salaryText } from "@/lib/api";
-import { Alert, Badge, ButtonLink, Card, Loading, PageHeader, VerifiedBadge } from "@/components/ui";
-import { label } from "@/components/status";
-import { BlockButton, FollowButton, ReportButton } from "@/components/ReportButton";
-import { PostList } from "@/components/posts";
-import { ReplyScoreCard } from "@/components/reply-score";
+import { CompanyView } from "@/components/CompanyView";
+import { Seed } from "@/components/Seed";
+import { companyPath, idFrom } from "@/lib/links";
+import { JsonLd, breadcrumbs, loadPublic, pageMeta } from "@/lib/public-page";
+import { LABELS } from "@connect/shared";
 
-const yn = (v: boolean | null) => (v == null ? "Not stated" : v ? "Yes" : "No");
+type Props = { params: Promise<{ id: string }> };
+const load = async (p: Props) => { const id = encodeURIComponent(idFrom((await p.params).id)); return { id, c: await loadPublic(`/companies/${id}`) }; };
 
-export default function Company() {
-  const { id } = useParams<{ id: string }>();
-  const { data: c, error, reload } = useApi<any>(`/companies/${id}`);
-  const jobs = useApi<any[]>(`/companies/${id}/jobs`);
-  if (error) return <Alert tone="bad">{error.message}</Alert>;
-  if (!c) return <Loading />;
-  const p = c.policies ?? {};
+export async function generateMetadata(props: Props) {
+  const { id, c } = await load(props);
+  if (!c) return pageMeta({ title: "Company · Cohort", path: `/companies/${id}` });
+  const jobs = c.openJobs ? `${c.openJobs} open job${c.openJobs === 1 ? "" : "s"}` : null;
+  return pageMeta({
+    title: `${c.name}: ${jobs ? "jobs, " : ""}policies and verified employees · Cohort`,
+    description: [`${c.name}${c.hqLocation?.name ? `, ${c.hqLocation.name}` : ""}. ${LABELS.industry[c.industry as keyof typeof LABELS.industry] ?? ""}, ${c.sizeBand} employees.`, jobs && `${jobs} on Cohort.`, c.about].filter(Boolean).join(" "),
+    path: companyPath(c), index: !!c.googleListed,
+  });
+}
+
+export default async function Page(props: Props) {
+  const { id, c } = await load(props);
+  const jobs = c ? await loadPublic<any[]>(`/companies/${id}/jobs`) : null;
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={<span className="flex items-center gap-2">{c.name} <VerifiedBadge verified={c.verified} />{c.type === "agency" && <Badge>Staffing agency</Badge>}</span>}
-        subtitle={<>{industryLabel(c.industry)} · {c.sizeBand} employees{c.hqLocation?.name && ` · ${c.hqLocation.name}`} · <a href={c.website} className="underline" rel="noopener nofollow">{c.domain}</a> · {c.followers} followers · {c.verifiedEmployees} verified employees</>}
-        actions={<>
-          <FollowButton targetType="company" targetId={c.id} following={c.viewerFollows} onChange={reload} />
-          {["owner", "admin", "content_editor"].includes(c.viewerRole) && <ButtonLink href={`/companies/${c.id}/blogs`} variant="secondary">Posts</ButtonLink>}
-          {c.viewerRole && c.viewerRole !== "content_editor" && <ButtonLink href={`/companies/${c.id}/manage`} variant="secondary">Manage</ButtonLink>}
-        </>}
-      />
-      {!c.verified && <Alert tone="warn">This company is not verified yet. It cannot approve employment or publish jobs until it is.</Alert>}
-      {c.about && <Card><p className="whitespace-pre-line text-sm">{c.about}</p></Card>}
-      <Card title="Policies">
-        <dl className="grid gap-3 text-sm sm:grid-cols-3">
-          <div><dt className="text-muted">Notice period</dt><dd>{p.noticePeriodDays != null ? `${p.noticePeriodDays} days` : "Not stated"}</dd></div>
-          <div><dt className="text-muted">Notice buyout</dt><dd>{yn(p.buyoutAllowed)}</dd></div>
-          <div><dt className="text-muted">Work mode</dt><dd>{p.workMode ? label("workMode", p.workMode) : "Not stated"}</dd></div>
-          <div><dt className="text-muted">Probation</dt><dd>{p.probationMonths != null ? `${p.probationMonths} months` : "Not stated"}</dd></div>
-          <div><dt className="text-muted">Relocation support</dt><dd>{yn(p.relocationSupport)}</dd></div>
-          <div><dt className="text-muted">Visa sponsorship (default)</dt><dd>{yn(p.defaultVisaSponsorship)}</dd></div>
-        </dl>
-      </Card>
-      <ReplyScoreCard score={c.replyScore} />
-      <Card title={`Open jobs (${c.openJobs})`}>
-        <ul className="divide-y divide-line">
-          {(jobs.data ?? []).filter((j) => j.status === "open").map((j) => (
-            <li key={j.id} className="py-3">
-              <Link href={`/jobs/${j.id}`} className="font-medium hover:underline">{j.title}</Link>
-              <div className="text-sm text-muted">{j.locations.map((l: any) => l.name).join(", ")} · {label("workMode", j.workMode)} · {salaryText(j.salary)}</div>
-            </li>
-          ))}
-          {jobs.data && !jobs.data.some((j) => j.status === "open") && <li className="py-2 text-sm text-muted">No open jobs.</li>}
-        </ul>
-      </Card>
-      <div>
-        <h2 className="mb-3 text-base font-semibold">Posts</h2>
-        <PostList path={`/companies/${c.id}/posts`} empty="No posts yet." />
-      </div>
-      <p className="text-sm text-muted">Work here? <Link href="/me?edit=1" className="underline">Add it to your experience</Link> and the company&apos;s admins will be asked to approve it.</p>
-      <div className="flex gap-2"><ReportButton targetType="company" targetId={c.id} /><BlockButton targetType="company" targetId={c.id} /></div>
-    </div>
+    <Seed key={id} data={{ ...(c ? { [`/companies/${id}`]: c } : {}), ...(jobs ? { [`/companies/${id}/jobs`]: jobs } : {}) }}>
+      {c?.googleListed && <JsonLd data={breadcrumbs([["Companies", "/search"], [c.name, companyPath(c)]])} />}
+      <CompanyView />
+    </Seed>
   );
 }

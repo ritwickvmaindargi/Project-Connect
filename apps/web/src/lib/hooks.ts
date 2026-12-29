@@ -1,12 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useSeed } from "@/components/Seed";
 import { api, ApiError } from "./api";
 
 /** Loads data from the API and exposes a reload function. */
 export function useApi<T = any>(path: string | null) {
-  const [data, setData] = useState<T | null>(null);
+  const seed = useSeed<T>(path);
+  const [data, setData] = useState<T | null>(seed);
   const [error, setError] = useState<ApiError | null>(null);
-  const [loading, setLoading] = useState(!!path);
+  const [loading, setLoading] = useState(!!path && !seed);
   const load = useCallback(async () => {
     if (!path) return;
     setLoading(true);
@@ -14,11 +16,13 @@ export function useApi<T = any>(path: string | null) {
       setData(await api<T>(path));
       setError(null);
     } catch (e) {
+      // Text the server already sent stays up when this read fails, unless the API says it is gone or not allowed.
+      if (seed && !(e instanceof ApiError && e.status >= 400 && e.status < 429)) return;
       setError(e as ApiError);
     } finally {
       setLoading(false);
     }
-  }, [path]);
+  }, [path, seed]);
   useEffect(() => {
     load();
   }, [load]);
