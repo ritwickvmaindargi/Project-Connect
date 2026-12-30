@@ -7,7 +7,7 @@ import { CAREER_STAGES, CAREER_STAGE_LABELS, EMPLOYMENT_TYPES, LIMITS, OUTSIDE_E
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/hooks";
 import { isStaff, useSession } from "@/lib/session";
-import { industryOptions, locationOptions, roleOptions, useTaxonomy } from "@/lib/taxonomy";
+import { industryOptions, locationOptions, roleOptions, skillChoices, useTaxonomy } from "@/lib/taxonomy";
 import { Alert, Avatar, Badge, Button, ButtonLink, Card, Checkbox, ErrorText, ImagePickButton, Loading, MultiPick, PageHeader, Select, TextArea, TextInput } from "@/components/ui";
 import { uploadImage } from "@/lib/upload";
 import { CompanyPicker } from "@/components/CompanyPicker";
@@ -33,8 +33,8 @@ function Basics() {
   const { busy, error, run } = useAction();
   const fe = error?.fields ?? {};
   if (!tax) return <Loading />;
-  const roles = tax.roles.filter((r) => !f.industry || r.industry === f.industry);
-  const skills = tax.skills.filter((s) => !f.industry || !s.industry || s.industry === f.industry || f.skillIds.includes(s.id)); // chosen ones stay removable
+  const roles = roleOptions(tax.roles.filter((r) => !f.industry || r.industry === f.industry));
+  const skills = skillChoices(tax.skills, f.industry);
   const save = () => run(async () => {
     await api("/me/profile", { method: "PATCH", body: {
       name: f.name, headline: f.headline || null, summary: f.summary || null, phone: f.phone || null, careerStage: f.careerStage,

@@ -11,6 +11,9 @@ import { z } from "zod";
 /** Industries (17 Dec: more than IT and Marketing). Adding one needs a migration that widens the industry CHECKs. */
 export const INDUSTRIES = [
   "it", "marketing", "hr", "finance", "sales", "operations", "consulting", "healthcare", "education", "engineering", "media", "legal",
+  // 30 Dec: every field of work, not only office jobs.
+  "arts", "hospitality", "retail", "construction", "agriculture", "energy", "transport", "government", "nonprofit",
+  "science", "sports", "fashion", "beauty", "trades", "telecom",
 ] as const;
 /** 17 Dec: Students and Freshers cannot add work experience; only Working professionals can. */
 export const CAREER_STAGES = ["working", "fresher", "student"] as const;
@@ -787,9 +790,14 @@ export const LABELS = {
   employmentType: { full_time: "Full-time", contract: "Contract", intern: "Intern" },
   companyRole: { owner: "Owner", admin: "Admin", recruiter: "Recruiter", content_editor: "Content editor" },
   industry: {
-    it: "IT", marketing: "Marketing", hr: "HR and recruiting", finance: "Finance and accounting", sales: "Sales and business development",
+    it: "IT", marketing: "Marketing", hr: "HR and recruiting", finance: "Finance, banking and insurance", sales: "Sales and business development",
     operations: "Operations and supply chain", consulting: "Consulting", healthcare: "Healthcare and life sciences", education: "Education and training",
     engineering: "Manufacturing and engineering", media: "Media and creative", legal: "Legal and compliance",
+    arts: "Music, arts and culture", hospitality: "Hospitality, travel and tourism", retail: "Retail and e-commerce",
+    construction: "Construction, architecture and real estate", agriculture: "Agriculture and food", energy: "Energy, utilities and environment",
+    transport: "Aviation, shipping and transport", government: "Government, defence and public safety", nonprofit: "Non-profit and social work",
+    science: "Science and research", sports: "Sports and fitness", fashion: "Fashion and textiles",
+    beauty: "Beauty and wellness", trades: "Skilled trades and home services", telecom: "Telecommunications",
   },
   postType: { diary: "Diary", achievement: "Achievement", blog: "Blog", team_photo: "Team photo", reshare: "Reshare" },
   courseLevel: { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" },
