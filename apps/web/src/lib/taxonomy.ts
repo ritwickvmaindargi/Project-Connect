@@ -16,10 +16,16 @@ export function useTaxonomy() {
   return t;
 }
 
-/** Industry names and choices (17 Dec: more than IT and Marketing). */
+/** Industry names and choices, A to Z (30 Dec: 27 of them). */
 export const INDUSTRY_LABEL: Record<string, string> = LABELS.industry;
 export const industryLabel = (i?: string | null) => (i ? INDUSTRY_LABEL[i] ?? i : null);
-export const industryOptions = INDUSTRIES.map((i) => ({ value: i, label: INDUSTRY_LABEL[i] }));
+export const industryOptions = INDUSTRIES.map((i) => ({ value: i, label: INDUSTRY_LABEL[i] })).sort((a, b) => a.label.localeCompare(b.label));
+
+/** Every skill, with the member's own industry and the shared skills first: many skills fit several fields (30 Dec). */
+export function skillChoices(skills: Item[], industry?: string | null) {
+  const other = (s: Item) => (industry && s.industry && s.industry !== industry ? 1 : 0);
+  return [...skills].sort((a, b) => other(a) - other(b) || a.name.localeCompare(b.name));
+}
 
 /** One topic list with no industry step (28 Dec): the member's own industry first, the rest A to Z, narrowed by typed text. */
 export function topicChoices(topics: Item[], industry?: string | null, query = "") {
