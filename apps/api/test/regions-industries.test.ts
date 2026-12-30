@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { INDUSTRIES, hasYouTubeLink, youtubeId } from "@connect/shared";
+import { INDUSTRIES, LABELS, hasYouTubeLink, youtubeId } from "@connect/shared";
 import { addMember, setup, signup, verifiedCompany } from "./helpers.js";
-import { ROLES, SHARED_SKILLS, SKILLS } from "../src/db/taxonomy.js";
+import { ROLES, SHARED_SKILLS, SKILLS, TOPICS } from "../src/db/taxonomy.js";
+import { loadLists, matchRole } from "../src/lib/job-import.js";
 
 // 17 Dec (Ritwick): more regions, more industries (HR and recruiting among them), "my role is not listed",
 // and YouTube links for companies only.
@@ -42,6 +43,40 @@ describe("Regions and industries", () => {
     for (const n of names) expect(stored.has(n), n).toBe(true);
     for (const n of ["Scrum", "Jira", "Project Management", "Excel"]) expect(tax.skills.find((s: any) => s.name === n)?.industry ?? null, n).toBeNull();
     for (const ind of INDUSTRIES) for (const n of ROLES[ind]) expect(roles(ind), `${ind}: ${n}`).toContain(n);
+  });
+
+  it("covers every field of work (30 Dec): music, lawyers, education and more, each with a real choice", async () => {
+    const roles = (ind: string) => tax.roles.filter((r: any) => r.industry === ind).map((r: any) => r.name);
+    expect(roles("arts")).toEqual(expect.arrayContaining(["Musician", "Singer", "Music Producer"]));
+    expect(roles("legal")).toEqual(expect.arrayContaining(["Lawyer", "Advocate", "Criminal Lawyer", "Judge"]));
+    expect(roles("education")).toEqual(expect.arrayContaining(["Teacher", "Preschool Teacher", "Maths Teacher", "Music Teacher"]));
+    for (const ind of INDUSTRIES) {
+      expect(LABELS.industry[ind], ind).toBeTruthy();
+      expect(roles(ind).length, `roles ${ind}`).toBeGreaterThanOrEqual(20);
+      expect(new Set(ROLES[ind]).size, `repeated role in ${ind}`).toBe(ROLES[ind].length);
+      const u = await signup(ctx.app, ctx.sql);
+      expect((await u.req("PATCH", "/me/profile", { industry: ind, primaryRoleId: tax.roles.find((r: any) => r.industry === ind).id })).status, ind).toBe(200);
+    }
+    // Names that differ only in capitals would look like the same choice twice.
+    for (const list of [[...Object.values(SKILLS).flat(), ...SHARED_SKILLS], Object.values(TOPICS).flat()])
+      expect(new Set(list.map((n) => n.toLowerCase())).size).toBe(list.length);
+  });
+
+  it("follow suggestions name the shared industry", async () => {
+    const [a, b] = [await signup(ctx.app, ctx.sql), await signup(ctx.app, ctx.sql)];
+    for (const u of [a, b]) await u.req("PATCH", "/me/profile", { industry: "telecom", primaryRoleId: null });
+    const people = (await a.req("GET", "/me/suggestions")).body.people;
+    expect(people.find((p: any) => p.id === b.id)?.reason).toBe("Also in Telecommunications");
+  });
+
+  it("job imports keep reading office titles as before", async () => {
+    const lists = await loadLists(ctx.sql);
+    const name = (t: string) => { const r = lists.roles.find((x) => x.id === matchRole(lists, t)); return r && `${r.name}/${r.industry}`; };
+    expect(name("Network Engineer")).toBe("Network Engineer/it");
+    expect(name("Data Platform Architect")).toBe("Solutions Architect/it");
+    expect(name("QA Automation Engineer")).toBe("QA Engineer/it");
+    expect(name("Influencer Marketing Lead")).toBe("Marketing Manager/marketing");
+    expect(name("Executive Assistant to CEO")).toBe("Executive Assistant/operations");
   });
 
   it("profiles and companies accept the new industries", async () => {

@@ -202,14 +202,16 @@ export interface Lists {
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const word = (s: string, flags = "i") => new RegExp(`(?<![A-Za-z0-9])${escapeRe(s)}(?![A-Za-z0-9])`, flags);
 const INDUSTRY_ORDER = ["it", "marketing", "sales", "hr", "finance", "operations", "consulting", "media", "legal", "education", "engineering", "healthcare"];
+/** Industries outside the list above (30 Dec) come last, so a role name they share keeps its first industry. */
+const industryRank = (i: string) => (INDUSTRY_ORDER.indexOf(i) + INDUSTRY_ORDER.length + 1) % (INDUSTRY_ORDER.length + 1);
 
 /** Tools whose names are also ordinary words. */
-const WORDLIKE_SKILLS = new Set(["Excel", "Spark", "React", "Workday", "Blender"]);
+const WORDLIKE_SKILLS = new Set(["Excel", "Spark", "React", "Workday", "Blender", "Unity", "Rhino", "Nuke", "Broadcasting", "Leasing", "Diplomacy", "Dispensing"]);
 
 export async function loadLists(db: Db): Promise<Lists> {
   const locations = await db<{ id: number; name: string }[]>`SELECT id, name FROM locations WHERE country = 'IN' AND active`;
   const roles = await db<{ id: number; name: string; industry: string }[]>`SELECT id, name, industry FROM roles WHERE active`;
-  roles.sort((a, b) => INDUSTRY_ORDER.indexOf(a.industry) - INDUSTRY_ORDER.indexOf(b.industry));
+  roles.sort((a, b) => industryRank(a.industry) - industryRank(b.industry));
   const roleByName = new Map<string, number>();
   for (const r of roles) if (!roleByName.has(r.name.toLowerCase())) roleByName.set(r.name.toLowerCase(), r.id);
   // Short skill names (SQL, AWS, Git) and tools that are also everyday words ("you excel at") must match in capitals;
@@ -265,7 +267,9 @@ const ROLE_SYNONYMS: [RegExp, string][] = [
   [/\b(operations|ops)\b/i, "Operations Manager"], [/\bengineer\b/i, "Software Engineer"],
 ];
 /** One-word or vague role names that lose to a more specific other spelling ("Talent Acquisition Partner" is a Recruiter). */
-const GENERIC_ROLES = new Set(["partner", "analyst", "senior associate", "associate partner", "editor", "producer", "senior consultant", "associate consultant"]);
+const GENERIC_ROLES = new Set(["partner", "analyst", "senior associate", "associate partner", "editor", "producer", "senior consultant", "associate consultant",
+  "architect", "automation engineer", "research scientist", "research associate", "research assistant", "writer", "author", "publisher", "influencer",
+  "trader", "founder", "contractor", "volunteer", "veteran", "managing director", "entrepreneur"]);
 
 /** The Cohort role for a job title: the longest role name found in the title, else a known other spelling (JI4). */
 export function matchRole(lists: Lists, title: string): number | null {

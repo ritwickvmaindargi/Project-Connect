@@ -4,6 +4,7 @@ import { notFound } from "../lib/errors.js";
 import { skillFits } from "../lib/fit.js";
 import { doc, params } from "../lib/validate.js";
 import { jobView, loadJob } from "./jobs.js";
+import { LABELS, type Industry } from "@connect/shared";
 
 /** Phase 3: saved jobs (SRCH-05) and follow suggestions (FOL-03). */
 export default async function discoveryRoutes(app: FastifyInstance) {
@@ -82,13 +83,13 @@ export default async function discoveryRoutes(app: FastifyInstance) {
         id: p.user_id, name: p.name, headline: p.headline, avatarUrl: p.avatar_url,
         reason: p.shared?.length ? `Also worked at ${p.shared[0]}`
           : p.primary_role_id && p.primary_role_id === me?.primary_role_id ? `${p.role_name}, like you`
-          : `Also in ${p.industry === "it" ? "IT" : "Marketing"}`,
+          : `Also in ${LABELS.industry[p.industry as Industry]}`,
       })),
       companies: companies.map((c) => ({
         id: c.id, name: c.name, logoUrl: c.logo_url,
         reason: c.worked_here ? "You work or worked here"
           : c.followed_staff ? `${c.followed_staff} ${c.followed_staff === 1 ? "person" : "people"} you follow work here`
-          : c.industry === me?.industry ? `In ${c.industry === "it" ? "IT" : "Marketing"}` : "Verified company",
+          : c.industry === me?.industry ? `In ${LABELS.industry[c.industry as Industry]}` : "Verified company",
       })),
     };
   });
