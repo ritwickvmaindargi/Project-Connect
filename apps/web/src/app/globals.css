@@ -30,6 +30,13 @@ html { color: var(--color-ink); background: var(--color-canvas); }
 :focus-visible { outline: 2px solid var(--color-brand-600); outline-offset: 2px; }
 ::selection { background: var(--color-brand-100); }
 
+/* Phones: room under the page for the bottom tab bar. The bar steps aside while the keyboard is open for typing. */
+.tab-bar { padding-bottom: env(safe-area-inset-bottom); }
+@media (max-width: 47.99rem) {
+  body:has(.tab-bar) { padding-bottom: calc(3.75rem + env(safe-area-inset-bottom)); }
+  body:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea):focus) .tab-bar { display: none; }
+}
+
 /* Inline text links take the brand colour unless a component sets its own. */
 @layer base {
   a.underline { color: var(--color-brand-700); text-underline-offset: 2px; }
