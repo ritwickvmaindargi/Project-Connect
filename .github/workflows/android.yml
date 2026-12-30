@@ -46,3 +46,10 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: phone-pictures, path: shots }
+      # Small copies in the log, for reading a failure without downloading the pictures.
+      - if: failure()
+        run: |
+          sudo apt-get install -y imagemagick >/dev/null
+          for f in shots/*.png; do echo "PIC $f"; convert "$f" -resize 360x -quality 45 jpg:- | base64 -w0; echo; done
+          grep -E "cr_|chromium|procohort|TWA|AndroidRuntime" shots/log.txt | tail -60 || true
+          head -c 3000 shots/02-welcome.xml || true

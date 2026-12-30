@@ -2,6 +2,7 @@
 # Installs the app on a running emulator, opens it, and fails if it crashes or does not reach the site.
 set -euo pipefail
 APK=$1; APP=com.procohort.app; mkdir -p shots
+adb shell dumpsys package com.android.chrome | grep -m1 versionName || { echo "This emulator has no Chrome"; exit 1; }
 # Emulator only: skip Chrome's welcome screens, and trust the site link, because this build is not signed with the real key.
 adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run --disable-digital-asset-link-verification-for-url=\"https://procohort.com\"' > /data/local/tmp/chrome-command-line"
 adb shell am set-debug-app --persistent com.android.chrome
