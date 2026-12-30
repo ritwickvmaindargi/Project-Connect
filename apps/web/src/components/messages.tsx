@@ -33,7 +33,7 @@ export function Messages({ userId }: { userId?: string }) {
       <PageHeader title="Messages" subtitle="Private chats with people you follow who follow you back."
         actions={<Button variant="secondary" onClick={() => setPicking((v) => !v)}>New message</Button>} />
       {picking && <ContactPicker onClose={() => setPicking(false)} />}
-      <div className="grid overflow-hidden rounded-lg border border-line bg-white shadow-sm md:grid-cols-[18rem_1fr]" style={{ minHeight: "32rem" }}>
+      <div className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-lg border border-line bg-white shadow-sm md:grid-cols-[18rem_minmax(0,1fr)]" style={{ minHeight: "32rem" }}>
         <aside className={cx("border-line md:border-r", userId && "hidden md:block")} aria-label="Chats">
           {chats.error && <div className="p-3"><Alert tone="bad">{chats.error.message}</Alert></div>}
           {!chats.data && !chats.error && <Loading />}
