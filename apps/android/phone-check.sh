@@ -14,10 +14,11 @@ visible() { adb exec-out uiautomator dump /dev/tty 2>/dev/null || true; }
 
 adb shell monkey -p $APP -c android.intent.category.LAUNCHER 1
 sleep 2; shot 01-opening
-for _ in $(seq 1 20); do sleep 3; visible | grep -q "Join free" && break; done
+for _ in $(seq 1 45); do sleep 3; visible | grep -q "Join free" && break; done
 shot 02-welcome
 visible > shots/02-welcome.xml
 grep -q "Join free" shots/02-welcome.xml || { adb logcat -d > shots/log.txt; echo "The site did not open in the app"; exit 1; }
+if grep -q "com.android.chrome:id/url_bar" shots/02-welcome.xml; then echo "The address bar is showing"; exit 1; fi
 adb shell am start -W -a android.intent.action.VIEW -d "https://procohort.com/jobs" $APP
 sleep 8; shot 03-link-to-jobs
 adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | tee shots/activity.txt

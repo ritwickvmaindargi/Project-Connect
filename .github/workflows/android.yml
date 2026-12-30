@@ -46,8 +46,8 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: phone-pictures, path: shots }
-      # Small copies in the log, for reading a failure without downloading the pictures.
-      - if: failure()
+      # Small copies in the log, for looking at a run without downloading the pictures.
+      - if: always()
         run: |
           sudo apt-get install -y imagemagick >/dev/null
           for f in shots/*.png; do echo "PIC $f"; convert "$f" -resize 360x -quality 45 jpg:- | base64 -w0; echo; done
